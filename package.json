@@ -1,0 +1,23 @@
+{
+  "name": "super-stuffed-adventures",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit && node tools/check-assets.mjs",
+    "build": "npm run check && vite build && node tools/finish-build.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "4.3.0"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}
