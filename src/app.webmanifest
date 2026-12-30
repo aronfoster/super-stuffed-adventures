@@ -1,0 +1,11 @@
+{
+  "name": "Super Stuffed Adventures",
+  "short_name": "Super Stuffed",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#161735",
+  "theme_color": "#161735",
+  "icons": [
+    { "src": "/heart.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
