@@ -1,6 +1,6 @@
 # Super Stuffed Adventures
 
-A family-built, single-player JRPG starring Baba Bunny, a bee, and an owl inspired by a favorite blanket. The kids who know these toys best are helping design the game.
+A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game.
 
 **Current build** — a pixel-art title screen that runs in a browser and reloads offline. It exercises Phaser, TypeScript, and the production PWA build. There is no playable adventure or narration yet.
 
@@ -32,7 +32,7 @@ For Android installation tests, use a dedicated HTTPS origin with the build at i
 - **Touch first.** Target Android tablets, with desktop browsers for development. Explore the look of late 16-bit pixel art. The preview's resolution and artwork are provisional.
 - **Play before fluent reading.** Include spoken guidance for menus, prompts and other essential text as well as dialogue. Keep text visible and plan for replay and offline listening.
 - **Single player first.** Keep game state independent of Phaser and input devices. That leaves room for future multiplayer without requiring accounts or a server now.
-- **Design with the kids.** Compare character sketches at tablet size and ask which details make each toy recognizable. Keep the reference photos and playtest notes private.
+- **Design with the kids.** Use the [character sprite notes](SPRITES.md) to compare sketches at tablet size and ask which details make each toy recognizable. Keep the reference photos and playtest notes private.
 
 Retelling classic Western literature is one direction under consideration. The first story, character roles and mechanics are open.
 
