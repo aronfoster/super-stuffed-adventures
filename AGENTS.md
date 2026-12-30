@@ -5,7 +5,7 @@ Read [README.md](README.md) and [ASSETS.md](ASSETS.md) first. These instructions
 ## Keep the creative decisions open
 
 - The current goal is a single-player, touch-first Phaser and TypeScript PWA for Android tablets. Keep the public build self-contained and usable offline.
-- The family is co-designing the game. Baba Bunny, the bee and the owl are the starting references. Leave the story, character roles, visual designs and game mechanics open until the owner chooses them. Label experiments as provisional.
+- The family is co-designing the game. Start with Baba Bunny, Bee-Bee and Green Dragon. See [SPRITES.md](SPRITES.md) for the provisional art workflow. Leave the story, character roles, visual designs and game mechanics open until the owner chooses them. Label experiments as provisional.
 - Treat spoken access as a requirement for independent play. For each new screen, identify what a beginning reader must understand, how to hear it again, and what still works offline. Keep visible text alongside speech. Flag missing narration explicitly.
 
 ## Protect private material
