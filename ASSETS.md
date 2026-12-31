@@ -1,6 +1,6 @@
 # Creative assets and credits
 
-The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The title preview draws the scenery in code. No commercial art pack, family reference image, recording or third-party story is included.
+The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The title artwork, named characters and other scenery drawn in code are original. The story is an original retelling of the ancient Lotus Eaters episode in Book 9 of Homer's *Odyssey*. No modern translation, other third-party text, commercial art pack, family reference image or recording is included.
 
 This policy grants no blanket license to future artwork, writing, characters, fonts, music, sound effects or voices. Rights remain with the respective holders except as specified in each grant. Missing or unclear terms mean the file stays out of this public project.
 
@@ -24,5 +24,7 @@ This policy grants no blanket license to future artwork, writing, characters, fo
 Run `npm run check` to catch missing fields, duplicate records, missing files and unlisted exports. The check cannot establish permission or detect sensitive content. Review those manually.
 
 ## What ships
+
+The provisional Lotus Island environment atlas is a compact CC0-1.0 export assembled from selected Kenney and Shade pixel tiles. CC0 permits modified files to be redistributed in this public repository and served as part of the offline game, without required attribution. The build credits the creators, and [`src/art/lotusEnvironment.ts`](src/art/lotusEnvironment.ts) maps game keys to the atlas frames.
 
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.

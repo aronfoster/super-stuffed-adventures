@@ -6,5 +6,13 @@
     "license": "MIT",
     "evidence": "LICENSE",
     "credit": "Copyright (c) 2026 aronfoster"
+  },
+  {
+    "path": "lotus-environment.png",
+    "creator": "Kenney (Kenney Vleugels), with 16×16 Roguelike conversion by Lynn Evers; Kurt Gabriel Sotelo (Shade)",
+    "source": "Selected 16×16 art from Kenney Tiny Town 1.1 (https://opengameart.org/content/tiny-town), Tiny Dungeon 1.0 (https://opengameart.org/content/tiny-dungeon), Roguelike/RPG pack (2015-03-19 release, https://opengameart.org/content/roguelikerpg-pack-1700-tiles), and Shade's Puny World v1 overworld sheet (https://opengameart.org/content/16x16-puny-world-tileset). Cropped and repacked; selected tiles recolored, adjoining hut tiles assembled, and selected ground tiles composited.",
+    "license": "CC0-1.0",
+    "evidence": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.en (linked by the included License.txt in each Kenney download; Puny World is marked CC0 on the creator's source page)",
+    "credit": "Attribution optional. Art by Kenney (www.kenney.nl), Lynn Evers (Roguelike conversion), and Kurt Gabriel Sotelo (Shade)."
   }
 ]

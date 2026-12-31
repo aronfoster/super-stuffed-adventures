@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "title": "Island of the Lotus Eaters",
+  "start": {
+    "at": {
+      "map": "harbor_cove",
+      "x": 12,
+      "y": 12,
+      "dir": "up"
+    },
+    "party": ["baba"],
+    "gold": 25,
+    "items": {
+      "clover_cookie": 2,
+      "mint_tea": 1
+    },
+    "steps": [
+      { "t": "backdrop", "asset": "backdrop.arrival" },
+      { "t": "say", "text": "A wild summer squall blew Baba Bunny's little boat across the sea." },
+      { "t": "say", "text": "When the clouds cleared, warm golden sun shone over a quiet island." },
+      { "t": "pause" },
+      { "t": "say", "who": "baba", "text": "Phew, my ears are still damp! Wait, where are Bee-Bee and Green Dragon?" },
+      { "t": "say", "who": "baba", "text": "They were right beside me before the waves rolled in. I hope they are safe." },
+      { "t": "backdrop", "asset": null },
+      { "t": "flag", "flag": "intro_done" },
+      { "t": "quest", "id": "lotus_island" },
+      { "t": "safe" }
+    ]
+  },
+  "levels": [0, 22, 55, 100, 160, 235, 325, 430]
+}

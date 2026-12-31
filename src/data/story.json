@@ -1,0 +1,143 @@
+{
+  "quests": {
+    "lotus_island": {
+      "name": "The Golden Bloom",
+      "description": "Find Bee-Bee and Green Dragon on the sunny island and bring everyone home.",
+      "stages": [
+        {
+          "text": "Walk north from Driftwood Cove to Honeyblossom Village.",
+          "goal": { "kind": "reach", "map": "lotus_village" }
+        },
+        {
+          "text": "Step inside the Sunbeam Teahouse in the village.",
+          "goal": { "kind": "reach", "map": "teahouse_interior" }
+        },
+        {
+          "text": "Talk to Nori inside the Sunbeam Teahouse.",
+          "goal": { "kind": "talk", "entity": "npc_nori" }
+        },
+        {
+          "text": "Check on Bee-Bee in the east flower garden.",
+          "goal": { "kind": "talk", "entity": "npc_beebee" }
+        },
+        {
+          "text": "Visit Green Dragon west in Breezeclover Meadow.",
+          "goal": { "kind": "talk", "entity": "npc_green_dragon" }
+        },
+        {
+          "text": "Find the Patchwork Star in the northwest meadow.",
+          "goal": { "kind": "find", "item": "patchwork_star", "count": 1 }
+        },
+        {
+          "text": "Bring the Patchwork Star to Bee-Bee in the village.",
+          "goal": { "kind": "deliver", "entity": "npc_beebee", "item": "patchwork_star", "count": 1 }
+        },
+        {
+          "text": "Visit Heartblossom Grove to the north and choose home.",
+          "goal": { "kind": "battle", "encounter": "story_clinging_briar" }
+        },
+        {
+          "text": "Quiet the Great Lotus Heart at the top of the grove.",
+          "goal": { "kind": "battle", "encounter": "boss_great_lotus" }
+        },
+        {
+          "text": "Meet your friends at the boat in Driftwood Cove.",
+          "goal": { "kind": "talk", "entity": "prop_boat" }
+        }
+      ],
+      "reward": {
+        "xp": 40,
+        "gold": 50,
+        "items": { "sun_berry_tart": 2 }
+      }
+    }
+  },
+  "scenes": {
+    "scene_temptation": [
+      { "t": "say", "who": "elder_calla", "text": "Ah, little bunny, you found a memory from far away." },
+      { "t": "say", "who": "elder_calla", "text": "Before you cross the bridge, listen to what the Great Lotus offers you." },
+      { "t": "backdrop", "asset": "backdrop.dream_nest" },
+      { "t": "pause" },
+      { "t": "say", "who": "great_lotus", "text": "Sweet, tired Baba. You washed ashore all alone, with salt in your fur." },
+      { "t": "say", "who": "great_lotus", "text": "You always try so hard to be brave when thunder rolls and waves grow tall." },
+      { "t": "say", "who": "great_lotus", "text": "Take one golden lotus berry. Here waits your own Ever-Warm Clover Nest." },
+      { "t": "say", "who": "great_lotus", "text": "Soft sunlit moss for your drooping ears. No dark sea, no storms, no missing anyone." },
+      {
+        "t": "choice",
+        "who": "baba",
+        "text": "The golden sweetness tugs at Baba's paws. What do you choose?",
+        "options": [
+          {
+            "text": "Choose home and my friends!",
+            "steps": [
+              { "t": "say", "who": "baba", "text": "No! A warm nest without Bee-Bee and Green Dragon is not cozy. It is lonely!" },
+              { "t": "say", "who": "baba", "text": "Storms end, and we face them together. We are going home!" },
+              { "t": "backdrop", "asset": null },
+              { "t": "flag", "flag": "lotus_refused" },
+              { "t": "say", "who": "great_lotus", "text": "Unwise little guest. Then stay until you grow too sleepy to walk!" },
+              { "t": "say", "text": "Thick golden vines twist across the bridge. Sleepy petals drift through the grove!" },
+              { "t": "battle", "encounter": "story_clinging_briar" },
+              { "t": "flag", "flag": "briar_cleared" },
+              { "t": "say", "who": "baba", "text": "The clinging vines uncurled! The path up to the Great Lotus Heart is open." },
+              { "t": "say", "who": "elder_calla", "text": "Oh my, the bloom has never tangled a guest before. Watch the golden petals ahead!" }
+            ]
+          },
+          {
+            "text": "Stay a little longer...",
+            "steps": [
+              { "t": "say", "who": "baba", "text": "It really does look so warm and quiet. Maybe just for a little while." },
+              { "t": "pause" },
+              { "t": "backdrop", "asset": null },
+              { "t": "say", "who": "elder_calla", "text": "Take all the time you wish, little bunny. Return to this bridge whenever you choose to leave." }
+            ]
+          }
+        ]
+      }
+    ],
+    "scene_briar_rematch": [
+      { "t": "say", "who": "baba", "text": "The Lotus Briar still blocks the bridge. Steady ears, let us push through!" },
+      { "t": "battle", "encounter": "story_clinging_briar" },
+      { "t": "flag", "flag": "briar_cleared" },
+      { "t": "say", "who": "baba", "text": "We did it! Now onward to the Sacred Terrace." }
+    ],
+    "scene_boss_lotus": [
+      { "t": "say", "who": "great_lotus", "text": "Why fight a peaceful dream, little bunny? Nobody cries here. Nobody leaves." },
+      { "t": "say", "who": "baba", "text": "Because home is real, and my friends deserve to choose for themselves!" },
+      { "t": "pause" },
+      { "t": "battle", "encounter": "boss_great_lotus" },
+      { "t": "flag", "flag": "lotus_defeated" },
+      { "t": "run", "scene": "scene_grove_resolution" }
+    ],
+    "scene_grove_resolution": [
+      { "t": "say", "text": "With a gentle chime, the towering golden petals fold into a quiet, harmless bud." },
+      { "t": "say", "text": "A crisp sea breeze sweeps through Heartblossom Grove, lifting the heavy honey haze!" },
+      { "t": "pause" },
+      { "t": "say", "who": "beebee", "text": "Baba! Wait up! We hurried as fast as our legs could go." },
+      { "t": "say", "who": "beebee", "text": "I held onto our Patchwork Star and showed Green Dragon. I did not want to stay asleep!" },
+      { "t": "say", "who": "green_dragon", "text": "My head feels clear again! That sunny rock was nice, until I remembered stories on our shelf." },
+      { "t": "say", "who": "green_dragon", "text": "A cozy spot only feels right with my real friends beside me. I choose to go home, Baba." },
+      { "t": "say", "who": "baba", "text": "Bee-Bee! Green Dragon! I am so glad you both came!" },
+      { "t": "say", "who": "elder_calla", "text": "Thank you, brave little bunny. The great bloom hushed our island too. We never meant harm." },
+      { "t": "say", "who": "elder_calla", "text": "Now its fruit is only sweet honey again, and guests will always remember their way home." },
+      { "t": "say", "who": "beebee", "text": "Come on, Baba! Green Dragon and I will race you down to our boat at Driftwood Cove!" }
+    ],
+    "scene_ending": [
+      { "t": "backdrop", "asset": "backdrop.sail_home" },
+      { "t": "say", "who": "beebee", "text": "Patchwork sail is up! Look how smooth the waves are today!" },
+      { "t": "say", "who": "green_dragon", "text": "I packed a whole tin of Nori's peppermint tea, and zero sleepy lotus berries!" },
+      { "t": "say", "who": "baba", "text": "Thank you for waving us off, everyone! Goodbye, Honeyblossom Island!" },
+      { "t": "say", "text": "Pebble, Nori, Pippa, and Elder Calla wave bright garlands from the sunny pier." },
+      { "t": "pause" },
+      { "t": "say", "text": "Baba steers home, with Bee-Bee humming and Green Dragon's tail curled happily at the stern." },
+      { "t": "backdrop", "asset": null },
+      { "t": "flag", "flag": "sailed_home" },
+      {
+        "t": "card",
+        "card": {
+          "kind": "note",
+          "text": "You finished Island of the Lotus Eaters! Feel free to keep exploring the island."
+        }
+      }
+    ]
+  }
+}

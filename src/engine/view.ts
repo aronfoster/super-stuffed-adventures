@@ -1,0 +1,117 @@
+import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroView, Id, ItemView, Mode, SkillView, Slot } from './types.ts';
+import { heroSkills, heroStats, isSolid, present, sellPrice, tappable } from './rules.ts';
+import { fighterName, fighterStats, roundOrder } from './battle.ts';
+
+export function modeOf(s: GameState): Mode {
+  if (s.battle) return s.battle.results ? 'results' : s.battle.phase === 'defeat' ? 'defeat' : 'battle';
+  const first = s.queue[0]?.t;
+  return first === 'say' || first === 'choice' || first === 'pause' || first === 'card' || first === 'shop' ? first : 'explore';
+}
+
+function itemView(data: GameData, s: GameState, id: Id): ItemView {
+  const item = data.items[id];
+  const buy = item.price ?? null;
+  return {
+    id, name: item.name, description: item.description, count: s.bag[id] ?? 0,
+    buy, sell: sellPrice(item), canBuy: buy !== null && s.gold >= buy,
+    slot: item.gear?.slot ?? null, bonus: item.gear?.bonus ?? {}, usable: !!(item.use?.hp || item.use?.mp),
+  };
+}
+
+const skillView = (data: GameData, id: Id, mp: number): SkillView => {
+  const { name, description, cost, target } = data.skills[id];
+  return { id, name, description, cost, target, ready: mp >= cost };
+};
+
+function cardView(data: GameData, card: Card): CardView {
+  const items = (list: Record<Id, number>) =>
+    Object.entries(list).map(([id, n]) => data.items[id].name + (n > 1 ? ` x${n}` : ''));
+  const coins = (n = 0) => (n ? [`${n} ${n === 1 ? 'coin' : 'coins'}`] : []);
+  const { kind } = card;
+  if (kind === 'found') return { kind, title: 'You found...', lines: [...items(card.items), ...coins(card.gold)] };
+  if (kind === 'note') return { kind, title: '', lines: [card.text] };
+  if (kind === 'level') {
+    return {
+      kind, title: `Level ${card.level}!`,
+      lines: [`${data.characters[card.hero].name} grew stronger!`, ...card.skills.map((id) => `New skill: ${data.skills[id].name}`)],
+    };
+  }
+  const quest = data.quests[card.quest];
+  const reward = quest.reward ?? {};
+  return card.done
+    ? { kind, title: 'Quest complete!', lines: [quest.name, ...(reward.xp ? [`${reward.xp} experience`] : []), ...items(reward.items ?? {}), ...coins(reward.gold)] }
+    : { kind, title: 'New quest', lines: [quest.name, quest.description] };
+}
+
+function battleView(data: GameData, s: GameState, b: BattleState): BattleView {
+  const encounter = data.encounters[b.encounter];
+  const first = b.phase === 'command' ? b.fighters.find((f) => f.id === b.order[0]) : undefined;
+  const hero = first && s.party.find((h) => h.id === first.ref);
+  const standing = b.order.filter((id) => b.fighters.some((f) => f.id === id && f.hp > 0));
+  return {
+    phase: b.phase, backdrop: encounter.backdrop ?? null, intro: encounter.intro ?? '',
+    fighters: b.fighters.map((f) => {
+      const max = fighterStats(data, s, f);
+      const def = data.heroes[f.ref];
+      return {
+        id: f.id, name: fighterName(data, b, f), side: f.side,
+        asset: f.side === 'enemy' ? data.enemies[f.ref].asset : def.battleAsset ?? def.asset,
+        hp: f.hp, maxHp: max.hp, mp: f.mp, maxMp: max.mp, guarding: f.guarding, ko: f.hp <= 0,
+      };
+    }),
+    order: [...standing, ...roundOrder(data, s, b)],
+    actor: first?.id ?? null,
+    skills: hero ? heroSkills(data, hero).map((id) => skillView(data, id, first.mp)) : [],
+    items: Object.keys(s.bag).filter((id) => data.items[id].use).map((id) => itemView(data, s, id)),
+    results: b.results && {
+      won: b.results.won, xp: b.results.xp, gold: b.results.gold,
+      items: Object.entries(b.results.items).map(([id, count]) => ({ name: data.items[id].name, count })),
+    },
+  };
+}
+
+export function buildView(data: GameData, s: GameState): GameView {
+  const map = data.maps[s.at.map];
+  const mode = modeOf(s);
+  const first = s.battle ? undefined : s.queue[0];
+  const who = first?.t === 'say' || first?.t === 'choice' ? first.who : undefined;
+  const speaker = who === undefined ? undefined : data.characters[who];
+  const bag = Object.keys(s.bag).map((id) => itemView(data, s, id));
+
+  const party = s.party.map((h): HeroView => {
+    const def = data.heroes[h.id];
+    const character = data.characters[h.id];
+    const worn = (slot: Slot) => (h.gear[slot] ? itemView(data, s, h.gear[slot]) : null);
+    return {
+      id: h.id, name: character.name, description: character.description ?? '', portrait: character.portrait ?? null,
+      asset: def.asset, level: h.level, xp: h.xp, nextXp: data.levels[h.level] ?? null, hp: h.hp, mp: h.mp,
+      stats: heroStats(data, h), skills: heroSkills(data, h).map((id) => skillView(data, id, h.mp)),
+      gear: { hat: worn('hat'), tool: worn('tool'), charm: worn('charm') },
+      strengths: def.strengths ?? '', weaknesses: def.weaknesses ?? '',
+    };
+  });
+
+  return {
+    mode, party, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
+    map: {
+      id: s.at.map, name: map.name, indoor: !!map.indoor,
+      width: map.tiles[0].length, height: map.tiles.length, tiles: map.tiles, legend: map.legend,
+    },
+    player: { x: s.at.x, y: s.at.y, dir: s.at.dir, asset: data.heroes[s.party[0].id].asset },
+    entities: present(map, s).map((e) => ({
+      id: e.id, name: e.name ?? '', x: e.x, y: e.y, w: e.w ?? 1, h: e.h ?? 1, solid: isSolid(e), tappable: tappable(e, s),
+      asset: (s.opened.includes(e.id) && e.chest?.opened) || (e.asset ?? null),
+    })),
+    say: first?.t === 'say' || first?.t === 'choice' ? { name: speaker?.name ?? '', portrait: speaker?.portrait ?? null, text: first.text } : null,
+    choices: first?.t === 'choice' ? first.options.map((o) => o.text) : [],
+    card: first?.t === 'card' ? cardView(data, first.card) : null,
+    shop: first?.t === 'shop'
+      ? { name: data.shops[first.shop].name, stock: data.shops[first.shop].stock.map((id) => itemView(data, s, id)), sellable: bag.filter((i) => i.sell !== null) }
+      : null,
+    battle: s.battle && battleView(data, s, s.battle),
+    quests: Object.entries(s.quests).map(([id, stage]) => {
+      const def = data.quests[id];
+      return { id, name: def.name, description: def.description, goal: stage === 'done' ? null : def.stages[stage].text, done: stage === 'done' };
+    }),
+  };
+}

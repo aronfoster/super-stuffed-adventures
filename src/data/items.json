@@ -1,0 +1,99 @@
+{
+  "items": {
+    "clover_cookie": {
+      "name": "Clover Cookie",
+      "description": "Crisp clover biscuit. Heals 18 health.",
+      "price": 10,
+      "use": { "hp": 18 }
+    },
+    "mint_tea": {
+      "name": "Peppermint Tea",
+      "description": "Cool island tea. Restores 10 magic.",
+      "price": 14,
+      "use": { "mp": 10 }
+    },
+    "sun_berry_tart": {
+      "name": "Sun-Berry Tart",
+      "description": "Warm citrus tart. Heals 36 health and 6 magic.",
+      "price": 24,
+      "use": { "hp": 36, "mp": 6 }
+    },
+    "home_bell": {
+      "name": "Second-Wind Bell",
+      "description": "Rings by itself on knockout and wakes you with 24 health.",
+      "price": 30,
+      "use": { "revive": 24 }
+    },
+    "pearl_pebble": {
+      "name": "Shiny Sea-Pebble",
+      "description": "Smooth pearly cove stone. Traders pay well for these.",
+      "price": 20,
+      "sell": 15
+    },
+    "driftwood_wand": {
+      "name": "Driftwood Stick",
+      "description": "Smooth sea-washed stick. Raises attack by 3.",
+      "price": 18,
+      "gear": { "slot": "tool", "bonus": { "attack": 3 } }
+    },
+    "coral_paddle": {
+      "name": "Carved Oar Paddle",
+      "description": "Light island paddle. Raises attack by 5 and speed by 1.",
+      "price": 36,
+      "gear": { "slot": "tool", "bonus": { "attack": 5, "speed": 1 } }
+    },
+    "sunbeam_bell_staff": {
+      "name": "Sunbeam Wand",
+      "description": "Clear chiming wand. Raises attack by 8 and magic by 4.",
+      "price": 64,
+      "gear": { "slot": "tool", "bonus": { "attack": 8, "mp": 4 } }
+    },
+    "straw_sunhat": {
+      "name": "Woven Sunhat",
+      "description": "Shady woven hat. Raises defense by 2 and health by 4.",
+      "price": 24,
+      "gear": { "slot": "hat", "bonus": { "defense": 2, "hp": 4 } }
+    },
+    "star_bonnet": {
+      "name": "Star-Stitch Hood",
+      "description": "Soft starry hood. Raises defense 4, health 8, magic 3.",
+      "price": 56,
+      "gear": { "slot": "hat", "bonus": { "defense": 4, "hp": 8, "mp": 3 } }
+    },
+    "shell_locket": {
+      "name": "Sea-Shell Locket",
+      "description": "Cool ocean locket. Raises defense by 2 and speed by 2.",
+      "price": 28,
+      "gear": { "slot": "charm", "bonus": { "defense": 2, "speed": 2 } }
+    },
+    "clover_ribbon": {
+      "name": "Clover Ribbon",
+      "description": "Braided clover charm. Raises health 6, attack 2, speed 2.",
+      "price": 42,
+      "gear": { "slot": "charm", "bonus": { "hp": 6, "attack": 2, "speed": 2 } }
+    },
+    "patchwork_charm": {
+      "name": "Homeward Charm",
+      "description": "Cedar stitch charm. Raises health 10, attack 3, defense 3.",
+      "gear": { "slot": "charm", "bonus": { "hp": 10, "attack": 3, "defense": 3 } }
+    },
+    "patchwork_star": {
+      "name": "Patchwork Star",
+      "description": "Stitched cloth star from home. Smells of cedar and stories."
+    }
+  },
+  "shops": {
+    "shop_pippa": {
+      "name": "Pippa's Curio Shop",
+      "stock": [
+        "clover_cookie",
+        "mint_tea",
+        "sun_berry_tart",
+        "home_bell",
+        "straw_sunhat",
+        "coral_paddle",
+        "shell_locket"
+      ]
+    }
+  }
+}

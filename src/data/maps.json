@@ -1,0 +1,982 @@
+{
+  "harbor_cove": {
+    "name": "Driftwood Cove",
+    "tiles": [
+      "^^^^^^^^TTTppppTTT^^^^^^^^",
+      "^^^^TTT,,,,pppp,,,,TTT^^^^",
+      "^^^T,,,f,,,pppp,,,f,,,T^^^",
+      "^^T,,,f,,,,pppp,,,,T,,,T^^",
+      "^T,,,,P,,,,pppp,,,,,,,,R^^",
+      "^T,,,,,,,,,pppp,,,f,,,,R^^",
+      "^R,,f......pppp......,,P^^",
+      "^R........pppppp.......P^^",
+      "~R.......pppppppp.....R~~~",
+      "~~....P.pppppppppp.P..~~~~",
+      "~~~.......pppppp.....~~~~~",
+      "~~~~...P...dddd...P.~~~~~~",
+      "~~~~~....R.dddd.R..~~~~~~~",
+      "~~~~~~.....dddd...~~~~~~~~",
+      "~~~~~~~~...~~~~..~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~"
+    ],
+    "legend": {
+      "~": { "asset": "tile.water", "solid": true },
+      ".": { "asset": "tile.sand" },
+      ",": { "asset": "tile.grass" },
+      "p": { "asset": "tile.path" },
+      "d": { "asset": "tile.dock" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "P": { "asset": "tile.palm", "solid": true },
+      "R": { "asset": "tile.rock", "solid": true },
+      "f": { "asset": "tile.flowers" }
+    },
+    "entities": [
+      {
+        "id": "exit_cove_north",
+        "x": 11,
+        "y": 0,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 13, "y": 18, "dir": "up" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_boat",
+        "name": "Little Reed Boat",
+        "x": 12,
+        "y": 14,
+        "w": 2,
+        "h": 1,
+        "asset": "prop.boat",
+        "solid": true,
+        "use": [
+          {
+            "when": { "flags": ["sailed_home"] },
+            "steps": [
+              {
+                "t": "choice",
+                "who": "baba",
+                "text": "Our little boat bobs gently on the sunny cove. Watch the sail-home ending again?",
+                "options": [
+                  { "text": "Yes, sail home together!", "steps": [{ "t": "run", "scene": "scene_ending" }] },
+                  { "text": "Not yet, keep exploring.", "steps": [{ "t": "say", "who": "baba", "text": "Let us stroll around the island a little longer!" }] }
+                ]
+              }
+            ]
+          },
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "run", "scene": "scene_ending" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "baba", "text": "My little woven boat survived the squall! I cannot sail home without Bee-Bee and Green Dragon." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_pebble",
+        "name": "Pebble",
+        "x": 14,
+        "y": 9,
+        "asset": "pebble",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "pebble", "text": "What a clear ocean breeze! You brought your friends back together, Baba Bunny!" },
+              { "t": "say", "who": "pebble", "text": "Come visit Honeyblossom Island again anytime for plain honey biscuits!" }
+            ]
+          },
+          {
+            "when": { "flags": ["learned_truth"] },
+            "steps": [
+              { "t": "say", "who": "pebble", "text": "Wait, the golden lotus makes travelers forget their homes? Oh dear, we only thought it tasted cheerful!" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "pebble", "text": "Welcome, soft little traveler! You landed right in Driftwood Cove." },
+              { "t": "say", "who": "pebble", "text": "Looking for two missing friends? Follow the path north into Honeyblossom Village!" },
+              { "t": "say", "who": "pebble", "text": "Everyone here is happy and safe. Check the beach chests for handy supplies too!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_beebee_cove",
+        "name": "Bee-Bee",
+        "x": 11,
+        "y": 12,
+        "asset": "beebee",
+        "when": { "flags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "I brought our Patchwork Star safely aboard! Come to our boat when you are ready to sail home, Baba." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_dragon_cove",
+        "name": "Green Dragon",
+        "x": 14,
+        "y": 12,
+        "asset": "green_dragon",
+        "when": { "flags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "My tail is all tucked in and ready to go! Let us climb into the boat and head home together." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_cove_sign",
+        "name": "Harbor Sign",
+        "x": 15,
+        "y": 6,
+        "asset": "prop.sign",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "North: Honeyblossom Village. Warm tea, smiling faces, and golden lotus!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_cove_driftwood",
+        "name": "Tidepool Chest",
+        "x": 20,
+        "y": 4,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "driftwood_wand": 1, "home_bell": 1 },
+          "gold": 15,
+          "opened": "chest.open"
+        }
+      },
+      {
+        "id": "chest_cove_pebble",
+        "name": "Driftwood Chest",
+        "x": 4,
+        "y": 7,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "pearl_pebble": 1, "clover_cookie": 2 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "lotus_village": {
+    "name": "Honeyblossom Village",
+    "tiles": [
+      "TTTTTTT^^^^^pppp^^^^^TTTTTTT",
+      "TTT,,,,,,,,fppppf,,,,,,,,TTT",
+      "TT,,P,,,f,,,pppp,,w,,,,w,,TT",
+      "T,,T,AAAAAAApppp,,w,ff,w,,,T",
+      "T,,,,AAAAAAApppp,,w,,,,w,,,T",
+      "T,,,,#######pppp,,ww==ww,,,T",
+      "T,,,,###D###pppp,,ww==ww,,,T",
+      "T,,f,,,,p,,,pppp,,,,pp,,,,,T",
+      "T,,,,,,,pppppppppppppp,,,,,T",
+      "ppppppppppppppppppppppppp,,T",
+      "ppppppppppppppppppppppppp,,T",
+      "ppppppppppppppppp,,,,f,,,f,T",
+      "T,,,f,,,,f,,pppp,,,f,,,f,,,T",
+      "T,,T,CCC,,,,pppp,,P,,f,,,f,T",
+      "T,,T,,,,,,,,pppp,,T,f,,P,,,T",
+      "T,,,,,,f,,,,pppp,,,,,f,,,f,T",
+      "TT,,,P,,,,,,pppp,,T,,f,,,,TT",
+      "TTT,,,,,,,,fppppf,,,,,,,,TTT",
+      "TTTTT,,,,T,,pppp,,T,,,,TTTTT",
+      "TTTTTTTTTTTTppppTTTTTTTTTTTT"
+    ],
+    "legend": {
+      ",": { "asset": "tile.grass" },
+      "p": { "asset": "tile.path" },
+      "w": { "asset": "tile.lotus_water", "solid": true },
+      "=": { "asset": "tile.bridge" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "P": { "asset": "tile.palm", "solid": true },
+      "f": { "asset": "tile.flowers" },
+      "A": { "asset": "tile.roof", "solid": true },
+      "#": { "asset": "tile.wall", "solid": true },
+      "D": { "asset": "tile.door" },
+      "C": { "asset": "tile.counter", "solid": true }
+    },
+    "entities": [
+      {
+        "id": "exit_village_south",
+        "x": 12,
+        "y": 19,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "harbor_cove", "x": 12, "y": 1, "dir": "down" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_village_west",
+        "x": 0,
+        "y": 9,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "sunlit_meadow", "x": 26, "y": 10, "dir": "left" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_village_north",
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_grove", "x": 11, "y": 20, "dir": "up" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_village_teahouse",
+        "x": 8,
+        "y": 6,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "teahouse_interior", "x": 7, "y": 9, "dir": "up" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_village_sign",
+        "name": "Village Signpost",
+        "x": 11,
+        "y": 8,
+        "asset": "prop.sign",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "West: Breezeclover Meadow. North: Heartblossom Grove. Sunbeam Teahouse is right ahead!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_pippa",
+        "name": "Pippa",
+        "x": 6,
+        "y": 14,
+        "asset": "pippa",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "who": "pippa", "text": "Welcome to Pippa's Curio Shop! Need sturdy gear, crisp biscuits, or a Second-Wind Bell?" },
+              { "t": "say", "who": "pippa", "text": "I also buy shiny sea-pebbles and spare gear for fair coins!" },
+              { "t": "shop", "shop": "shop_pippa" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_mira",
+        "name": "Mira",
+        "x": 17,
+        "y": 10,
+        "asset": "mira",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "mira", "text": "Thank you, Baba! I suddenly remembered my grandmother's lighthouse song across the bay." }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "mira", "text": "Isn't Honeyblossom Village dreamy? Nobody hurries, and the golden fruit tastes like sunshine!" },
+              { "t": "say", "who": "mira", "text": "Try crossing the little pond bridge north of here. Someone left a gift chest on the flowers." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_toby",
+        "name": "Toby",
+        "x": 3,
+        "y": 8,
+        "asset": "toby",
+        "use": [
+          {
+            "steps": [
+              {
+                "t": "choice",
+                "who": "toby",
+                "text": "Hey, floppy-ears! Want a friendly practice spar with my Petal Puff? Just for fun!",
+                "options": [
+                  {
+                    "text": "Sure, let's practice!",
+                    "steps": [
+                      { "t": "say", "who": "toby", "text": "Awesome! Choose an attack, a skill, or a snack on your turn. Here we go!" },
+                      { "t": "battle", "encounter": "practice_sparring" },
+                      { "t": "say", "who": "toby", "text": "Nice moves! Come back anytime you feel like another friendly spar." }
+                    ]
+                  },
+                  {
+                    "text": "Maybe later!",
+                    "steps": [
+                      { "t": "say", "who": "toby", "text": "Anytime! I am always ready for a playful tumble." }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_beebee",
+        "name": "Bee-Bee",
+        "x": 22,
+        "y": 13,
+        "asset": "beebee",
+        "when": { "notFlags": ["lotus_defeated"] },
+        "use": [
+          {
+            "when": { "flags": ["grove_opened"] },
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "I am holding onto our Patchwork Star and heading to wake Green Dragon!" },
+              { "t": "say", "who": "beebee", "text": "Wear that Homeward Charm and visit Heartblossom Grove to the north, Baba." }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 6 }, "item": { "id": "patchwork_star", "count": 1 } },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "Bee-Bee, look what washed ashore! Smell the cedar stitches!" },
+              { "t": "say", "who": "beebee", "text": "Wait... I sewed that crooked corner on our rainy Tuesday shelf!" },
+              { "t": "pause" },
+              { "t": "say", "who": "beebee", "text": "Oh, Baba, the golden lotus fruit made everything else feel so fuzzy. I almost forgot home!" },
+              { "t": "say", "who": "beebee", "text": "The sweet hum from Heartblossom Grove to the north is still tugging at my wings." },
+              { "t": "say", "who": "beebee", "text": "I will bring our star to Green Dragon so he wakes up too. Take this charm to stay wide awake!" },
+              { "t": "give", "item": "patchwork_charm", "count": 1 },
+              { "t": "flag", "flag": "grove_opened" }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 5 } },
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "Green Dragon spotted something from home in the northwest meadow? Show me if you find it!" }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 3 } },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "Bee-Bee! I have been looking everywhere for you! Are you okay?" },
+              { "t": "say", "who": "beebee", "text": "Hi, Baba! Better than okay. Look at my honey-blossom garden! Isn't it grand?" },
+              { "t": "say", "who": "baba", "text": "It is pretty, Bee-Bee, but our boat is ready at the cove. Let us find Green Dragon and go home!" },
+              { "t": "say", "who": "beebee", "text": "Go home? Why cross bumpy waves when golden lotus tastes like forever summer? I am staying!" },
+              { "t": "say", "who": "beebee", "text": "Go say hello to Green Dragon in Breezeclover Meadow to the west. He loves it here too!" }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 4 } },
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "Green Dragon is napping west in Breezeclover Meadow! Maybe you will stay forever too!" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "Hum-dee-hum! Oh, hi Baba! Stop by Nori's Sunbeam Teahouse first. She is so welcoming!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_village_pond",
+        "name": "Lily Island Chest",
+        "x": 21,
+        "y": 3,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "mint_tea": 2, "clover_cookie": 1 },
+          "gold": 20,
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "teahouse_interior": {
+    "name": "Sunbeam Teahouse",
+    "indoor": true,
+    "tiles": [
+      "##############",
+      "#____________#",
+      "#_CCC____CCC_#",
+      "#____________#",
+      "#__rrrrrrrr__#",
+      "#__rrrrrrrr__#",
+      "#__rrrrrrrr__#",
+      "#____________#",
+      "#____________#",
+      "#____________#",
+      "######DD######"
+    ],
+    "legend": {
+      "#": { "asset": "tile.wall", "solid": true },
+      "_": { "asset": "tile.floor" },
+      "r": { "asset": "tile.rug" },
+      "C": { "asset": "tile.counter", "solid": true },
+      "D": { "asset": "tile.door" }
+    },
+    "entities": [
+      {
+        "id": "exit_teahouse_out",
+        "x": 6,
+        "y": 10,
+        "w": 2,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 8, "y": 7, "dir": "down" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_nori",
+        "name": "Nori",
+        "x": 6,
+        "y": 2,
+        "asset": "nori",
+        "use": [
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 2 } },
+            "steps": [
+              { "t": "say", "who": "nori", "text": "Welcome to Sunbeam Teahouse, dear bunny! You must be looking for your two cozy companions." },
+              { "t": "say", "who": "nori", "text": "Your buzzing friend Bee-Bee tends flowers in our east garden, so happy after tasting golden lotus!" },
+              { "t": "say", "who": "nori", "text": "And your long green dragon wandered west to sunbathe in Breezeclover Meadow. Neither wants to leave!" },
+              { "t": "say", "who": "baba", "text": "Wait, they do not want to leave? Thank you, Nori! I had better talk to Bee-Bee right away." },
+              { "t": "say", "who": "nori", "text": "Come back anytime for a free nap on our warm cushion!" }
+            ]
+          },
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "nori", "text": "Bless your brave ears, Baba! From now on I will brew crisp peppermint tea for every sailor!" },
+              {
+                "t": "choice",
+                "who": "nori",
+                "text": "Would you like a cozy free rest before heading to the cove?",
+                "options": [
+                  {
+                    "text": "Yes, rest and recover!",
+                    "steps": [
+                      { "t": "rest", "cost": 0 },
+                      { "t": "say", "who": "nori", "text": "All refreshed and bright-eyed!" }
+                    ]
+                  },
+                  {
+                    "text": "No thanks, I'm ready!",
+                    "steps": [
+                      { "t": "say", "who": "nori", "text": "Safe winds, little friend!" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "steps": [
+              {
+                "t": "choice",
+                "who": "nori",
+                "text": "Warm peppermint tea and a soft nap are always free for guests! Rest now?",
+                "options": [
+                  {
+                    "text": "Yes, take a warm rest!",
+                    "steps": [
+                      { "t": "rest", "cost": 0 },
+                      { "t": "say", "who": "nori", "text": "Your health and magic are full again! Off you hop!" }
+                    ]
+                  },
+                  {
+                    "text": "Just saying hello!",
+                    "steps": [
+                      { "t": "say", "who": "nori", "text": "My kettle is always humming if your paws get tired!" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_rest_cushion",
+        "name": "Patchwork Cushion",
+        "x": 11,
+        "y": 5,
+        "asset": "prop.cushion",
+        "use": [
+          {
+            "steps": [
+              {
+                "t": "choice",
+                "text": "A soft sun-warmed patchwork cushion invites a quick nap. Rest to recover health and magic?",
+                "options": [
+                  {
+                    "text": "Curl up and rest (Free)",
+                    "steps": [
+                      { "t": "rest", "cost": 0 },
+                      { "t": "say", "who": "baba", "text": "Ahhh, my ears feel bouncy and fresh again!" }
+                    ]
+                  },
+                  {
+                    "text": "Not right now",
+                    "steps": [
+                      { "t": "say", "who": "baba", "text": "Maybe after a little more exploring." }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_lotus_bowl",
+        "name": "Golden Lotus Bowl",
+        "x": 2,
+        "y": 3,
+        "asset": "prop.lotus_bowl",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "A sunny clay bowl holds three glowing golden lotus blooms. They smell like warm summer naps." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_teahouse_basket",
+        "name": "Welcome Basket",
+        "x": 11,
+        "y": 8,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "sun_berry_tart": 1, "mint_tea": 1 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "sunlit_meadow": {
+    "name": "Breezeclover Meadow",
+    "tiles": [
+      "^^^^^^TTTTTTTTTTTTTTTTTTTTTT",
+      "^^^R,,,,,w,,,,,,,f,,,,,f,,TT",
+      "^^R,,ff,,w,,;;;;;,,,f,,,,,,T",
+      "^R,,f,,f,w,,;;;;;,,,,,f,,,,T",
+      "^,,,R,,,,w,,;;;;;,,,ppppp,,T",
+      "^,,,,,,,,==,,;;;,,,,p,,,p,,T",
+      "^,,;;;;,,w,,,,,,,,,,p,,,f,,T",
+      "^,,;;;;,,w,,f,,,,pppp,,,,,,T",
+      "^,,;;;;,,w,,,,,ppp,,,,,,,,,T",
+      "^R,,,,,,,w,,,ppp,,,;;;;;pppp",
+      "^R,f,,,,,w,,pp,,,,,;;;;;pppp",
+      "^,,,,,,,,w,,p,,,,,,;;;;;pppp",
+      "^,,R,,,,,w,,pp,,,f,,,,,,,,,T",
+      "^,,,,,,,,w,,,pp,,,,,,,,,,,,T",
+      "^,,;;;;,,==,,,ppp,,;;;;,,,,T",
+      "^,,;;;;,,w,,,,,pp,,;;;;,,,,T",
+      "^,,f,,,,,w,,f,,,p,,;;;;,,,TT",
+      "^^R,,,,,,w,,,,,,pp,,,,,,,TTT",
+      "^^^RR,,,,w,,,,T,,T,,,,,,TTTT",
+      "^^^^^^^^^wTTTTTTTTTTTTTTTTTT"
+    ],
+    "legend": {
+      ",": { "asset": "tile.grass" },
+      ";": { "asset": "tile.clover", "wild": true },
+      "p": { "asset": "tile.path" },
+      "w": { "asset": "tile.lotus_water", "solid": true },
+      "=": { "asset": "tile.bridge" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "R": { "asset": "tile.rock", "solid": true },
+      "f": { "asset": "tile.flowers" }
+    },
+    "wild": [
+      {
+        "when": { "flags": ["lotus_refused"] },
+        "chance": 0.18,
+        "quiet": 6,
+        "encounters": [
+          "wild_meadow_puff",
+          "wild_meadow_hopper",
+          "wild_meadow_crab",
+          "wild_meadow_duo"
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_meadow_east",
+        "x": 27,
+        "y": 9,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 1, "y": 10, "dir": "right" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_meadow_sign",
+        "name": "Meadow Post",
+        "x": 23,
+        "y": 12,
+        "asset": "prop.sign",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "Breezeclover Meadow: Quiet under the golden haze. Bouncy clover pals spar once the hush lifts!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_green_dragon",
+        "name": "Green Dragon",
+        "x": 22,
+        "y": 4,
+        "asset": "green_dragon",
+        "when": { "notFlags": ["lotus_defeated"] },
+        "use": [
+          {
+            "when": { "flags": ["grove_opened"] },
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "Hmm, Bee-Bee is coming over with that cloth star? My tail feels weirdly tingly." }
+            ]
+          },
+          {
+            "when": { "flags": ["learned_truth"] },
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "That odd cloth star was across the north bridge in the west wildflowers. Too crisp for my nap!" }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 4 } },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "Green Dragon! There you are! Come on, let us get Bee-Bee and sail home!" },
+              { "t": "say", "who": "green_dragon", "text": "Heya, Baba. Stretch out beside me! This sun-stone is warm as toast, and the clouds look like pillows." },
+              { "t": "say", "who": "green_dragon", "text": "One bite of golden lotus fruit and all that fussing about going home just melts away." },
+              { "t": "pause" },
+              { "t": "say", "who": "baba", "text": "Wait, THAT is what the lotus fruit does? It makes visitors forget the wish to go home!" },
+              { "t": "say", "who": "green_dragon", "text": "Maybe! Honestly, I do not even miss our shelf anymore. Well, except a cloth star past the north bridge." },
+              { "t": "say", "who": "green_dragon", "text": "It smelled sharp like cedar and rain, so I left it in the northwest flowers." },
+              { "t": "say", "who": "baba", "text": "Our Patchwork Star! If I find it and show Bee-Bee, maybe it will help you both remember!" },
+              { "t": "flag", "flag": "learned_truth" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "Yaaawn, hi Baba! Have you checked on Bee-Bee in the village garden yet? The lotus berries are heavenly!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_patchwork_star",
+        "name": "Patchwork Star",
+        "x": 5,
+        "y": 2,
+        "asset": "prop.star",
+        "when": { "notFlags": ["got_star"] },
+        "use": [
+          {
+            "when": { "flags": ["learned_truth"] },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "There it is! Our stitched Patchwork Star from home, untouched by the sweet lotus mist." },
+              { "t": "say", "who": "baba", "text": "It smells of warm cedar and bedtime stories. Let us bring this straight to Bee-Bee!" },
+              { "t": "flag", "flag": "got_star" },
+              { "t": "give", "item": "patchwork_star", "count": 1 }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "baba", "text": "Something blue and stitched is glinting in the clover. I should check on Green Dragon first!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_meadow_ribbon",
+        "name": "Clover Chest",
+        "x": 4,
+        "y": 16,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "clover_ribbon": 1, "clover_cookie": 2 },
+          "gold": 18,
+          "opened": "chest.open"
+        }
+      },
+      {
+        "id": "chest_meadow_pebbles",
+        "name": "Brookside Chest",
+        "x": 15,
+        "y": 16,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "pearl_pebble": 2, "home_bell": 1 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "lotus_grove": {
+    "name": "Heartblossom Grove",
+    "tiles": [
+      "^^^^^^^wwwwwwwwww^^^^^^^",
+      "^^^^wwwmmmmmmmmmmwww^^^^",
+      "^^^wmmmmmmmmmmmmmmmmw^^^",
+      "^^wmmm**mmmmmmmm**mmmw^^",
+      "^^wmm***mmmmmmmm***mmw^^",
+      "^Tmm****mmm**mmm****mmT^",
+      "^Tm*****mmm**mmm*****mT^",
+      "^Tmm,,***mmmmmm***,,mmT^",
+      "^Tmm,,****mmmm****,,mmT^",
+      "^^T******mmmmmm******T^^",
+      "^^Tw****mmmmmmmm****wT^^",
+      "^^Tww***mm****mm***wwT^^",
+      "^^^Twww**mmmmmm**wwwT^^^",
+      "^^^^wwwwwww==wwwwwww^^^^",
+      "^^^Twww,,,mmmm,,,wwwT^^^",
+      "^^Tww,,,,mmmmmm,,,,wwT^^",
+      "^^T,,f,,,mmmmmm,,,f,,T^^",
+      "^T,,f,,,,mmmmmm,,,,f,,T^",
+      "^T,,,,,,,,mmmm,,,,,,,,T^",
+      "^^T,,,,,,mmmmmm,,,,,,T^^",
+      "^^^TT,,,,mmmmmm,,,,TT^^^",
+      "^^^^^TTTTTmmmmTTTTT^^^^^"
+    ],
+    "legend": {
+      ",": { "asset": "tile.grass" },
+      "m": { "asset": "tile.marble" },
+      "*": { "asset": "tile.petals", "wild": true },
+      "w": { "asset": "tile.lotus_water", "solid": true },
+      "=": { "asset": "tile.bridge" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "f": { "asset": "tile.flowers" }
+    },
+    "wild": [
+      {
+        "when": { "flags": ["lotus_refused"], "notFlags": ["lotus_defeated"] },
+        "chance": 0.22,
+        "quiet": 7,
+        "encounters": [
+          "wild_grove_dew",
+          "wild_grove_vine",
+          "wild_grove_pair"
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_grove_south",
+        "x": 10,
+        "y": 21,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 13, "y": 1, "dir": "down" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_elder_calla",
+        "name": "Elder Calla",
+        "x": 9,
+        "y": 15,
+        "asset": "elder_calla",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "The air feels light and clear again. Your friends are already racing down to Driftwood Cove!" }
+            ]
+          },
+          {
+            "when": { "flags": ["briar_cleared"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "The Great Lotus Heart waits at the top of the marble steps. Check the side alcoves for helpful chests!" }
+            ]
+          },
+          {
+            "when": { "flags": ["lotus_refused"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "If you feel worn out, Nori's Sunbeam Teahouse is always free for a rest. Return to the bridge when ready!" }
+            ]
+          },
+          {
+            "when": { "flags": ["grove_opened"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "Step up to the golden bridge vines when you are ready to hear the Lotus's offer, little bunny." }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "Peace to you, soft traveler. This is Heartblossom Grove, home of our ancient Golden Lotus." },
+              { "t": "say", "who": "elder_calla", "text": "Visit your friends in the village and meadow first. The inner bridge opens when your heart knows its wish." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_vine_arch",
+        "name": "Golden Vine Arch",
+        "x": 11,
+        "y": 13,
+        "w": 2,
+        "h": 1,
+        "asset": "prop.lotus_arch",
+        "solid": true,
+        "when": { "notFlags": ["grove_opened"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "Gentle golden vines weave across the bridge. Talk to your friends in the village and meadow first." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_clinging_briar",
+        "name": "Lotus Briar",
+        "x": 11,
+        "y": 13,
+        "w": 2,
+        "h": 1,
+        "asset": "prop.briar",
+        "solid": true,
+        "when": { "flags": ["grove_opened"], "notFlags": ["briar_cleared"] },
+        "use": [
+          {
+            "when": { "notFlags": ["lotus_refused"] },
+            "steps": [
+              { "t": "run", "scene": "scene_temptation" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "run", "scene": "scene_briar_rematch" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_lotus_heart",
+        "name": "Great Lotus Heart",
+        "x": 11,
+        "y": 3,
+        "w": 2,
+        "h": 2,
+        "asset": "great_lotus",
+        "solid": true,
+        "when": { "notFlags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "run", "scene": "scene_boss_lotus" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_lotus_bud",
+        "name": "Quiet Lotus Bud",
+        "x": 11,
+        "y": 3,
+        "w": 2,
+        "h": 2,
+        "asset": "prop.lotus_bud",
+        "solid": true,
+        "when": { "flags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "The Great Lotus rests as a peaceful golden bud. Its scent is warm summer honey, nothing more." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_grove_bonnet",
+        "name": "West Grove Chest",
+        "x": 3,
+        "y": 7,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "star_bonnet": 1, "sun_berry_tart": 1 },
+          "opened": "chest.open"
+        }
+      },
+      {
+        "id": "chest_grove_wand",
+        "name": "East Grove Chest",
+        "x": 20,
+        "y": 7,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "sunbeam_bell_staff": 1, "mint_tea": 1 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  }
+}

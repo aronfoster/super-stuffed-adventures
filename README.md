@@ -2,9 +2,11 @@
 
 A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game.
 
-**Current build** — a pixel-art title screen that runs in a browser and reloads offline. It exercises Phaser, TypeScript, and the production PWA build. There is no playable adventure or narration yet.
+**Current build: Island of the Lotus Eaters.** A short, complete, turn-based adventure for touch screens. A storm washes Baba Bunny ashore on a sunny island, and he sets out to find his friends and get everyone home. You tap to walk, talk to islanders, open chests, shop, rest, and fight friendly turn-based battles that lead to an ending. Baba Bunny is the only playable character. Bee-Bee and Green Dragon appear in the story. The art, balance, and story are provisional. [V1.md](V1.md) lists what this version includes and how to check each feature.
 
-## Run locally
+The story is an original retelling of the Lotus Eaters episode in Book 9 of Homer's *Odyssey*, the ancient Greek epic. It is written for this project and does not include any modern translation.
+
+## Play it
 
 Use Node.js 24 and npm on Ubuntu. A clean checkout needs no private art packs, credentials, or backend.
 
@@ -15,27 +17,66 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. The development server leaves the service worker off so edits show up immediately.
+Open the local URL that Vite prints and choose **New Game**.
+
+- **Walk:** Tap a tile. Baba finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. Arrow keys also work on a desktop.
+- **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
+- **Battle:** Pick a command from the menu, then tap a target. The strip at the top shows the turn order.
+- **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
+- **If Baba loses:** Nothing is lost. Try the battle again or wake up somewhere safe. Either way he keeps a little experience.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run check` | Type-check the app and compare the asset inventory with the files on disk |
-| `npm run build` | Run checks and produce the static site, credits and offline worker in `dist/` |
+| `npm run check` | Type-check the app and compare the asset register with the files on disk |
+| `npm test` | Run the rules, data, save, and storage tests without a browser. These include whole-story playthroughs |
+| `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
 | `npm run preview` | Serve the last production build on localhost |
 
-To test offline use, run the build and preview commands. Open the preview, wait for the service worker to activate, then switch the browser to Offline in DevTools and reload. The title should still render. Try both tablet orientations. When testing an updated build, close all tabs for the old preview and reopen it online.
+The development server leaves the service worker off, so edits show up immediately.
 
-For Android installation tests, use a dedicated HTTPS origin with the build at its root. The intended home is on `foster.cool`. This repository has no deployment workflow.
+## Speech, saves, and offline play
+
+- **No speech in this version.** By owner decision, V1 uses on-screen text only. Narration for beginning readers remains a goal for a later version. **Text size** and **Movement** can be changed under Settings.
+- **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden. You can save from the Save page except during a scene. The browser's local storage holds the latest save and keeps the previous one as a backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
+- **Starting over.** **New Game** asks before it replaces the saved game.
+- **Offline.** Only the production build works offline. Run `npm run build` and `npm run preview`, open the preview once while online, and wait for the service worker to activate. Then reload with DevTools set to Offline. When testing a new build, close every tab of the old preview and reopen it online so the update takes effect.
+- For Android installation tests, use a dedicated HTTPS origin with the build at its root. The intended home is on `foster.cool`. This repository has no deployment workflow.
+
+## How the game is put together
+
+Rules, data, and drawing are kept separate. This keeps the whole game small and portable, and the rules can be tested without a screen.
+
+| Path | Contents |
+| --- | --- |
+| `src/data/` | The game itself as plain JSON: maps as rows of tile letters with a legend, people and chests, items and the shop, the hero, skills, enemies and encounters, quests, and scripted scenes |
+| `src/engine/` | Turn-based rules, routes, battles, quests, saves, and a data checker. No browser or Phaser code |
+| `src/map/` | The Phaser map renderer. It also draws the characters, portraits, battle sprites, and backdrops in code |
+| `src/art/` | The table that maps tile names to frames in the environment atlas |
+| `src/ui/` | Screens, menus, battle UI, settings, and browser storage |
+| `tests/` | Node tests for rules, data, saves, and storage |
+
+A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. When a save loads, the game checks it and drops references to content an update removed. There is a path for converting older save formats. It is tested on a made-up older format, because no earlier saves have shipped. A battle is never saved in progress. Saving during a battle keeps the moment before it began. `npm test` checks that every reference in the data resolves and that the story can be finished.
+
+### Replacing art
+
+- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also has a 48×48 hut frame that the game does not use yet. [`src/art/lotusEnvironment.ts`](src/art/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The game needs this file to start. Water, shorelines, and any prop or townsperson key without a frame are drawn in code.
+- **Characters and backdrops:** These are original pixel art drawn in code in `src/map/`. Baba's map sprite is 32×32, anchored at his feet and mirrored for left and right. Battle sprites and portraits are 64×64, the largest foe is 96×96, and scene backdrops are 320×180. The map scales by whole numbers, at least 2×, to stay crisp.
+- **Gear** has no graphics in V1. It changes stats only.
+- Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
+
+## Credits
+
+- **Story:** An original retelling, inspired by the Lotus Eaters in Book 9 of Homer's *Odyssey*.
+- **Environment tiles:** Selected CC0 pixel art by Kenney (www.kenney.nl), Lynn Evers (Roguelike conversion), and Kurt Gabriel Sotelo (Shade), cropped, recolored, and repacked for this game. Attribution is optional under CC0, and the creators are credited here anyway. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms.
+- **Everything else:** The title, characters, portraits, battle art, and backdrops are original to the project. The build writes all credits to `dist/credits.txt`.
 
 ## Design direction
 
-- **Touch first.** Target Android tablets, with desktop browsers for development. Explore the look of late 16-bit pixel art. The preview's resolution and artwork are provisional.
-- **Play before fluent reading.** Include spoken guidance for menus, prompts and other essential text as well as dialogue. Keep text visible and plan for replay and offline listening.
-- **Single player first.** Keep game state independent of Phaser and input devices. That leaves room for future multiplayer without requiring accounts or a server now.
+- **Touch first.** Android tablets are the target, with desktop browsers for development. The look draws on late 16-bit pixel art. The resolution and artwork are provisional.
+- **Play before fluent reading.** Spoken guidance with visible text is still the goal. It is deferred from V1 by owner decision.
+- **Single player first.** Game state is independent of Phaser and input devices. That leaves room for future multiplayer without accounts or a server now.
 - **Design with the kids.** Use the [character sprite notes](SPRITES.md) to compare sketches at tablet size and ask which details make each toy recognizable. Keep the reference photos and playtest notes private.
-
-Retelling classic Western literature is one direction under consideration. The first story, character roles and mechanics are open.
 
 ## Contributing and licensing
 
-Read [AGENTS.md](AGENTS.md) before making changes. The [MIT license](LICENSE) covers the software and associated technical documentation. Creative files have individual terms in the [asset register](assets/manifest.json). See [ASSETS.md](ASSETS.md) before adding art, writing, fonts, music, sound effects or voices.
+Read [AGENTS.md](AGENTS.md) before making changes. The [MIT license](LICENSE) covers the software and associated technical documentation. Creative files have individual terms in the [asset register](assets/manifest.json). See [ASSETS.md](ASSETS.md) before adding art, writing, fonts, music, sound effects, or voices.
