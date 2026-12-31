@@ -53,10 +53,14 @@ function battleView(data: GameData, s: GameState, b: BattleState): BattleView {
     fighters: b.fighters.map((f) => {
       const max = fighterStats(data, s, f);
       const def = data.heroes[f.ref];
+      // Level gains are on the party; the fighter still holds the values from the last beat.
+      const { hp, mp } = b.results?.won && f.side === 'hero' && f.hp > 0
+        ? s.party.find((h) => h.id === f.ref)!
+        : f;
       return {
         id: f.id, name: fighterName(data, b, f), side: f.side,
         asset: f.side === 'enemy' ? data.enemies[f.ref].asset : def.battleAsset ?? def.asset,
-        hp: f.hp, maxHp: max.hp, mp: f.mp, maxMp: max.mp, guarding: f.guarding, ko: f.hp <= 0,
+        hp, maxHp: max.hp, mp, maxMp: max.mp, guarding: f.guarding, ko: f.hp <= 0,
       };
     }),
     order: [...standing, ...roundOrder(data, s, b)],

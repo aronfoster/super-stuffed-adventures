@@ -6,7 +6,7 @@ import { openGame } from './game.mjs'
 // Read the visible numbers and convert actual bar widths back to points.
 // Reduced motion makes the final geometry available on the same frame as the text.
 function readHud(hud, watchHits) {
-  function meter(kind, max) {
+  function meter(kind) {
     const root = hud.querySelector(`.meter-${kind}`)
     const value = root.querySelector('.meter-value')
     const track = root.querySelector('.meter-track')
@@ -15,10 +15,11 @@ function readHud(hud, watchHits) {
     if (!visible(value) || !visible(fill) || !fill.getBoundingClientRect().height) return null
     const style = getComputedStyle(track)
     const width = track.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    const points = max * fill.getBoundingClientRect().width / width
-    return { text: value.innerText, points: Number(points.toFixed(1)) }
+    const text = value.innerText
+    const points = Number(text.split('/')[1]) * fill.getBoundingClientRect().width / width
+    return { text, points: Number(points.toFixed(1)) }
   }
-  const read = () => ({ hp: meter('hp', 38), mp: meter('mp', 16) })
+  const read = () => ({ hp: meter('hp'), mp: meter('mp') })
   if (!watchHits) return read()
 
   // Each hit updates a fighter's HP plate. Sample the separate HUD in the
@@ -34,13 +35,17 @@ function readHud(hud, watchHits) {
   return hits
 }
 
-const expected = (hp, mp) => ({
-  hp: { text: `${hp}/38`, points: hp },
-  mp: { text: `${mp}/16`, points: mp },
+const expected = (hp, mp, maxHp = 38, maxMp = 16) => ({
+  hp: { text: `${hp}/${maxHp}`, points: hp },
+  mp: { text: `${mp}/${maxMp}`, points: mp },
 })
 
-async function practice(t, hp, mp, viewport) {
-  const save = lotusGame({ encounter: 'practice_sparring', hp, mp, bag: { sun_berry_tart: 1 } }).save()
+function practice(t, hp, mp, viewport) {
+  return startBattle(t, { encounter: 'practice_sparring', hp, mp, bag: { sun_berry_tart: 1 } }, viewport)
+}
+
+async function startBattle(t, options, viewport) {
+  const save = lotusGame(options).save()
   const page = await openGame(t, { save, viewport })
   const button = name => page.getByRole('button', { name, exact: true })
   const hud = page.locator('.battle-status')
@@ -51,7 +56,7 @@ async function practice(t, hp, mp, viewport) {
 
   await button(/^Continue/).tap()
   await button('Ready').tap()
-  await atCommands(hp, mp)
+  await atCommands(options.hp ?? 38, options.mp)
   const hits = await hud.evaluateHandle(readHud, true)
   return { page, button, hud, hits, atCommands }
 }
@@ -100,4 +105,26 @@ test('capped Tart and targeted Ear Thump show the caster’s MP at impact in por
     expected(38, 16), expected(33, 16),
     expected(33, 13), expected(28, 13),
   ])
+})
+
+test('victory rewards and the map show the same level-up gains after spending the last MP', async t => {
+  const { page, button, hud, atCommands } = await startBattle(t, { encounter: 'wild_grove_dew', mp: 6 })
+  async function thump() {
+    await button('Skills').tap()
+    await button(/^Ear Thump/).tap()
+    await page.locator('.figure-enemy').tap()
+  }
+  await thump()
+  await atCommands(29, 3)
+  await thump()
+  await page.getByRole('dialog', { name: 'Battle results' }).waitFor()
+  const levelTwo = expected(38, 3, 47, 19)
+  assert.deepEqual(await hud.evaluate(readHud), levelTwo)
+  await button('Next').tap()
+  const card = page.getByRole('dialog', { name: 'Level 2!' })
+  // App.advance ignores double taps for the first 250 ms of each new card.
+  const shown = await card.evaluate(() => performance.now())
+  await page.waitForFunction(start => performance.now() - start >= 250, shown)
+  await card.getByRole('button', { name: 'Next' }).tap()
+  assert.deepEqual(await page.locator('.hud').evaluate(readHud), levelTwo)
 })

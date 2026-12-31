@@ -86,8 +86,18 @@ test('Cozy Breath spends the last 4 MP once; retry after defeat restores full MP
   const [, enemy] = ok(game, { t: 'command', command: { kind: 'attack', target: 'sweetvine_snare#1' } });
   assert.equal(enemy.beat.actorMp, 9);
   assert.equal(game.view().mode, 'defeat');
+  checkFighter(game, 0, 0);
   ok(game, { t: 'retry' });
   checkFighter(game, 38, 16);
+});
+
+test('practice defeat still shows the knockout until results close', () => {
+  const game = battle({ hp: 1, mp: 4 });
+  ok(game, { t: 'command', command: { kind: 'defend' } });
+  const view = game.view();
+  assert.equal(view.battle.results.won, false);
+  assert.partialDeepStrictEqual(view.battle.fighters[0], { hp: 0, mp: 4, ko: true });
+  assert.equal(view.party[0].hp, 1);
 });
 
 test('the winning Ear Thump reports caster MP separately from target MP and level growth', () => {
@@ -99,7 +109,15 @@ test('the winning Ear Thump reports caster MP separately from target MP and leve
   const [last] = ok(game, thump);
   assert.equal(last.beat.actorMp, 0);
   assert.equal(last.beat.hits[0].mpLeft, 12);
-  assert.equal(game.view().battle.results.won, true);
+  const results = game.view();
+  assert.equal(results.battle.results.won, true);
+  const settled = { level: 2, hp: 38, mp: 3, stats: { hp: 47, mp: 19 } };
+  assert.partialDeepStrictEqual(results.party[0], settled);
+  assert.partialDeepStrictEqual(results.battle.fighters[0], { hp: 38, maxHp: 47, mp: 3, maxMp: 19 });
+  assert.partialDeepStrictEqual(game.state.battle.fighters[0], { hp: 29, mp: 0 });
   ok(game, { t: 'closeResults' });
-  assert.partialDeepStrictEqual(game.view().party[0], { level: 2, mp: 3, stats: { mp: 19 } });
+  assert.partialDeepStrictEqual(game.view().party[0], settled);
+  ok(game, { t: 'next' }); // Dismiss the level card.
+  assert.equal(game.view().mode, 'explore');
+  assert.partialDeepStrictEqual(game.view().party[0], settled);
 });
