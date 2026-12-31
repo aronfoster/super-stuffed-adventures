@@ -86,7 +86,7 @@ test('automatic revival keeps the attacking foe’s turn and Continue restarts t
   await button('Defend').tap()
   await button('Attack').waitFor()
   const attack = `${hopper} attacked Baba Bunny.`
-  const revive = 'Second-Wind Bell helped Baba Bunny back up!'
+  const revive = 'Phoenix Feather helped Baba Bunny back up!'
   const reply = guarded(baba, `${puff} attacked Baba Bunny.`, puff, baba, hopper, puff)
   assert.deepEqual(await frames.jsonValue(), [
     guarded(baba, 'Baba Bunny is ready to block.', ...opening),

@@ -400,7 +400,7 @@
               { "t": "say", "who": "beebee", "text": "Up. Down. Up. Down. Baba, it works! Let's show Green Dragon!" },
               { "t": "say", "who": "baba", "text": "Remember our game at the park? Don't Wake the Dragon?" },
               { "t": "say", "who": "beebee", "text": "I'll meet you by him in the meadow. We'll need the swings, the jungle gym and the trampoline." },
-              { "t": "say", "who": "beebee", "text": "Here, wear my Homeward Charm. You can put it on in Gear." },
+              { "t": "say", "who": "beebee", "text": "Baba, look what I made you with the leftover bricks! A Lego Heart. You can put it on in Gear." },
               { "t": "give", "item": "patchwork_charm", "count": 1 },
               { "t": "flag", "flag": "bee_rescued", "autosave": true }
             ]

@@ -74,10 +74,10 @@ test('Escape backs out of targeting and Skills one step at a time and stays in b
   await atCommands(38, 16)
 })
 
-test('Sun-Berry Tart and Cozy Breath update both meters through the enemy turn and return to the map', async t => {
+test('Small Elixir and Cozy Breath update both meters through the enemy turn and return to the map', async t => {
   const { page, button, hud, hits, atCommands } = await practice(t, 1, 2)
   await button('Items').tap()
-  await button(/^Sun-Berry Tart/).tap()
+  await button(/^Small Elixir/).tap()
   await atCommands(32, 8)
 
   // A targeted skill costs nothing until the player commits to a target.
@@ -93,7 +93,7 @@ test('Sun-Berry Tart and Cozy Breath update both meters through the enemy turn a
   await button(/^Cozy Breath/).tap()
   await atCommands(33, 4)
   assert.deepEqual(await hits.jsonValue(), [
-    expected(37, 8), expected(32, 8), // Tart, then Commercial TV
+    expected(37, 8), expected(32, 8), // Small Elixir, then Commercial TV
     expected(38, 4), expected(33, 4), // Cozy Breath caps HP, then Commercial TV
   ])
 
@@ -105,10 +105,10 @@ test('Sun-Berry Tart and Cozy Breath update both meters through the enemy turn a
   assert.deepEqual(await page.locator('.hud').evaluate(readHud), expected(28, 4))
 })
 
-test('capped Tart and targeted Ear Thump show the caster’s MP at impact in portrait', async t => {
+test('capped Small Elixir and targeted Ear Thump show the caster’s MP at impact in portrait', async t => {
   const { page, button, hits, atCommands } = await practice(t, 36, 15, { width: 800, height: 1280 })
   await button('Items').tap()
-  await button(/^Sun-Berry Tart/).tap()
+  await button(/^Small Elixir/).tap()
   await atCommands(33, 16)
   await button('Skills').tap()
   await button(/^Ear Thump/).tap()

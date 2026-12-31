@@ -235,7 +235,7 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   walkTo(game, 7, 10)
   assert.equal(game.view().map.id, 'lotus_village')
 
-  // Shop at Pip's stall: sell sea-pebble, buy Woven Sunhat, equip it
+  // Shop at Pip's stall: sell Sea Glass, buy a Sailor's Cap, equip it
   walkTo(game, 6, 14)
   drainStory(game)
   assert.equal(game.view().mode, 'shop')
@@ -318,7 +318,7 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   walkTo(game, 27, 10)
   game.dispatch({ t: 'equip', hero: 'baba', item: 'patchwork_charm' })
 
-  // Buy Carved Oar Paddle before heading north
+  // Buy a Spare Oar before heading north
   walkTo(game, 6, 14)
   drainStory(game)
   if (game.state.gold >= 36) {
@@ -401,7 +401,7 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   assert.equal(restored.state.gold, gold, 'rereading the book does not repeat the reward')
 })
 
-test('solo revive Second-Wind Bell triggers automatically on KO in battle', () => {
+test('Phoenix Feather triggers automatically on KO in battle', () => {
   const game = new Game(data, { random: () => 0.5 })
   drainStory(game)
   // Start with a home_bell and low HP in a boss fight
@@ -418,7 +418,7 @@ test('solo revive Second-Wind Bell triggers automatically on KO in battle', () =
   const evs = g.dispatch({ t: 'begin' })
   // Boss is faster than Lv1 Baba, so it strikes first and triggers home_bell.
   const reviveBeat = evs.find(e => e.t === 'beat' && e.beat.kind === 'revive')
-  assert.ok(reviveBeat, 'Second-Wind Bell automatically revived solo Baba')
+  assert.ok(reviveBeat, 'Phoenix Feather automatically revived solo Baba')
   assert.equal(reviveBeat.beat.id, 'home_bell')
   assert.equal(g.state.bag.home_bell ?? 0, 0)
   assert.ok(g.view().battle.fighters.find(f => f.id === 'baba').hp > 0)

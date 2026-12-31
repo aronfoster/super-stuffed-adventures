@@ -24,6 +24,7 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 - **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
 - **Battle:** Pick a command, then tap a target if asked. **Defend** shows a guard outline and reduces damage until Baba's next turn. The strip at the top shows the turn order.
 - **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
+- **Recovery:** Use a Sm Healing Potion for Health, a Small Mana Potion for Magic, or a Small Elixir for both. A Phoenix Feather works automatically if Baba is knocked out. Look for these in **Bag** or at Pip's shop.
 - **If Baba loses:** In practice, including screen encounters in the cove, village and meadow, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
 
 | Command | Purpose |
@@ -98,7 +99,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 The game retells stories from Western literature, mythology, fables, and similar sources. Play is turn-based on tile maps with tap-to-walk movement, beginning with one playable character.
 
-The V1 preview lets us try the screen-time retelling with Baba Bunny as the hero. The Boathouse and several battles retain their original internal IDs for save and battle lab compatibility. [`resumeStory`](src/data/resume.ts) maps the two previous drafts' quest stages to the current story before the engine checks pending dialogue and rewards.
+The V1 preview lets us try the screen-time retelling with Baba Bunny as the hero. The Boathouse, battles and items retain their original internal IDs for save and battle lab compatibility. For example, `sun_berry_tart` selects the Small Elixir. [`resumeStory`](src/data/resume.ts) maps the two previous drafts' quest stages to the current story before the engine checks pending dialogue and rewards.
 
 ## Contributing and licensing
 

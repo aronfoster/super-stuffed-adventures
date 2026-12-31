@@ -42,7 +42,7 @@ async function healInOtherTab(page) {
   await button(other, /^Continue/).tap()
   await button(other, 'Menu').tap()
   await button(other, 'Bag').tap()
-  await button(other, /^Use Clover Cookie/).tap()
+  await button(other, /^Use Sm Healing Potion/).tap()
   await saveNow(other)
   const saved = await slots(other)
   assert.deepEqual(saved.map(text => JSON.parse(text).state.party[0].hp), [38, 20])

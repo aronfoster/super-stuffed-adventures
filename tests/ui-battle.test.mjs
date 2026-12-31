@@ -12,11 +12,11 @@ function battle(hp, mp) {
 }
 const foe = game => game.view().battle.fighters.find(fighter => fighter.side === 'enemy').id
 
-test('a tart shows its health and magic on its own beat, before the enemy answers', () => {
+test('a Small Elixir shows its health and magic on its own beat, before the enemy answers', () => {
   const { act } = battle(1, 2)
-  const [tart, answer] = act({ kind: 'item', item: 'sun_berry_tart', target: 'baba' })
-  assert.deepEqual(beatMeters(tart).get('baba'), { hp: 37, mp: 8 })
-  assert.deepEqual(hitFloats(tart.hits[0]).map(float => float.text), ['+36 HP', '+6 MP'])
+  const [elixir, answer] = act({ kind: 'item', item: 'sun_berry_tart', target: 'baba' })
+  assert.deepEqual(beatMeters(elixir).get('baba'), { hp: 37, mp: 8 })
+  assert.deepEqual(hitFloats(elixir.hits[0]).map(float => float.text), ['+36 HP', '+6 MP'])
   assert.equal(beatMeters(answer).get('baba').mp, 8)
 })
 

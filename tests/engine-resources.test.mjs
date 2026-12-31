@@ -6,8 +6,8 @@ import { ok, refused } from './helpers/actions.mjs';
 import { lotusGame, lotusState } from './helpers/lotus.mjs';
 
 const bag = { sun_berry_tart: 1 };
-const tart = { t: 'command', command: { kind: 'item', item: 'sun_berry_tart', target: 'baba' } };
-const fieldTart = { t: 'useItem', item: 'sun_berry_tart', hero: 'baba' };
+const elixir = { t: 'command', command: { kind: 'item', item: 'sun_berry_tart', target: 'baba' } };
+const fieldElixir = { t: 'useItem', item: 'sun_berry_tart', hero: 'baba' };
 const cozy = { t: 'command', command: { kind: 'skill', skill: 'cozy_breath', target: 'baba' } };
 const cozyReady = (game) => game.view().battle.skills.find((s) => s.id === 'cozy_breath').ready;
 
@@ -29,9 +29,9 @@ for (const [hp, mp, heal, gain] of [
   [1, 16, 36, 0],
   [36, 15, 2, 1],
 ]) {
-  test(`Sun-Berry Tart at ${hp} HP, ${mp} MP restores ${heal} HP and ${gain} MP in battle and in the field`, () => {
+  test(`Small Elixir at ${hp} HP, ${mp} MP restores ${heal} HP and ${gain} MP in battle and in the field`, () => {
     const game = battle({ hp, mp, bag });
-    const [item, enemy] = ok(game, tart);
+    const [item, enemy] = ok(game, elixir);
     assert.equal(item.beat.actorMp, mp + gain);
     assert.partialDeepStrictEqual(item.beat.hits[0], { target: 'baba', heal, mp: gain, hp: hp + heal, mpLeft: mp + gain });
     const reply = enemy.beat.hits[0];
@@ -40,16 +40,16 @@ for (const [hp, mp, heal, gain] of [
     assert.deepEqual(game.state.bag, {});
 
     const field = lotusGame({ hp, mp, bag });
-    ok(field, fieldTart);
+    ok(field, fieldElixir);
     assert.partialDeepStrictEqual(field.state.party[0], { hp: hp + heal, mp: mp + gain });
     assert.partialDeepStrictEqual(field.view().party[0], { hp: hp + heal, mp: mp + gain });
     assert.deepEqual(field.state.bag, {});
   });
 }
 
-test('a full hero refuses the Tart without consuming it or a turn', () => {
-  refused(battle({ bag }), tart);
-  refused(lotusGame({ bag }), fieldTart);
+test('a full hero refuses the Small Elixir without consuming it or a turn', () => {
+  refused(battle({ bag }), elixir);
+  refused(lotusGame({ bag }), fieldElixir);
 });
 
 test('a full hero refuses pure healing without spending magic, a turn or a roll', () => {
@@ -85,12 +85,12 @@ test('Defend lasts through automatic revival and the second foe, until the next 
   assert.equal(game.view().battle.fighters[0].guarding, false);
 });
 
-test('Tart enables Cozy Breath; its cost survives the enemy reply, next turns and victory', () => {
+test('Small Elixir enables Cozy Breath; its cost survives the enemy reply, next turns and victory', () => {
   const game = battle({ hp: 1, mp: 2, bag });
   assert.equal(cozyReady(game), false);
   refused(game, cozy);
-  ok(game, tart);
-  refused(game, tart);
+  ok(game, elixir);
+  refused(game, elixir);
   assert.equal(cozyReady(game), true);
   const [skill, enemy] = ok(game, cozy);
   assert.equal(skill.beat.actorMp, 4);
