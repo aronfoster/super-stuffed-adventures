@@ -44,7 +44,7 @@ To diagnose a play session, append `#debug` to the game URL, enable **Verbose** 
 
 ### Manual battle testing
 
-Run `npm run dev:battle`, choose an encounter, optionally set starting HP and MP or add a consumable, then choose **Start battle**. To open a setup directly, append `/tools/battle.html?encounter=practice_sparring&hp=1&mp=2&item=sun_berry_tart#debug` to the dev server's origin.
+Run `npm run dev:battle`, choose an encounter, then choose **Start battle**. You can set the level, equip gear, adjust HP and MP, and add a consumable. The form shows available skills and full HP and MP for that setup. For a direct link, append `/tools/battle.html?encounter=practice_sparring&hp=1&mp=2&item=sun_berry_tart#debug` to the dev server's origin. Omit `hp` and `mp` to start at full strength. For a geared boss fight, use `/tools/battle.html?encounter=boss_great_lotus&level=4&gear.hat=star_bonnet&gear.tool=sunbeam_bell_staff&gear.charm=patchwork_charm#debug`.
 
 **Restart** repeats the same setup; **Change setup** returns to the form. Every run starts with fresh, isolated in-memory storage for saves and settings. The lab is development-only and is excluded from the production build.
 

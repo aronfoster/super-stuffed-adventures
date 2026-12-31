@@ -22,6 +22,9 @@ test('the dev form lists the game data, rejects invalid links and starts a chose
     'encounter=constructor', 'hp=5', 'encounter=practice_sparring&hp=0',
     'encounter=practice_sparring&mp=17', 'encounter=practice_sparring&hp=1.5',
     'encounter=practice_sparring&mp=0&mp=1', 'encounter=practice_sparring&item=pearl_pebble',
+    'encounter=practice_sparring&level=0', `encounter=practice_sparring&level=${data.levels.length + 1}`,
+    'encounter=practice_sparring&gear.hat=coral_paddle', 'encounter=practice_sparring&gear.other=star_bonnet',
+    'encounter=practice_sparring&level=4&gear.hat=star_bonnet&hp=74',
   ]) {
     await page.goto(`${url}?${query}`)
     await page.getByRole('alert').waitFor()
@@ -42,6 +45,39 @@ test('the dev form lists the game data, rejects invalid links and starts a chose
   assert.deepEqual(await page.locator('.battle-status .meter-value').allTextContents(), ['38/38', '0/16'])
   await page.getByRole('link', { name: 'Change setup' }).tap()
   await button('Start battle').waitFor()
+})
+
+test('a geared boss link unlocks skills, restores on retry and repeats the setup on restart', async t => {
+  const { page, button, url } = await lab(t)
+  await page.goto(`${url}#debug`)
+  await page.getByLabel('Encounter').selectOption('boss_great_lotus')
+  await page.getByLabel('Level').selectOption('4')
+  await page.getByLabel('Hat').selectOption('star_bonnet')
+  await page.getByLabel('Tool').selectOption('sunbeam_bell_staff')
+  await page.getByLabel('Charm').selectOption('patchwork_charm')
+  assert.match(await page.locator('#skills').innerText(), /Homeward Heart/)
+  assert.equal(await page.getByLabel('HP').getAttribute('max'), '83')
+  assert.equal(await page.getByLabel('MP').getAttribute('max'), '32')
+  await page.getByLabel('HP').fill('1')
+  await button('Start battle').tap()
+
+  const link = `${url}?encounter=boss_great_lotus&level=4&hp=1&gear.hat=star_bonnet&gear.tool=sunbeam_bell_staff&gear.charm=patchwork_charm#debug`
+  async function checkIntro(hp) {
+    await button('Ready').waitFor()
+    assert.equal(page.url(), link)
+    assert.equal(await page.locator('.battle-message').innerText(), data.encounters.boss_great_lotus.intro)
+    assert.deepEqual(await page.locator('.battle-status .meter-value').allTextContents(), [`${hp}/83`, '32/32'])
+  }
+  await checkIntro(1)
+  await button('Ready').tap()
+  await button('Skills').tap()
+  await button(/^Brave Chime/).tap()
+  await page.locator('.figure-enemy').tap()
+  await button('Try again').tap()
+  await checkIntro(83)
+  await button('Ready').tap()
+  await button('Restart').tap()
+  await checkIntro(1)
 })
 
 test('a direct battle link restarts cleanly and keeps autosaves and settings in memory', async t => {
@@ -89,6 +125,11 @@ test('a direct battle link restarts cleanly and keeps autosaves and settings in 
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await button('Menu').tap()
+  await button('Bag').tap()
+  await button(/^Use Clover Cookie/).tap()
+  const toolbar = await page.locator('#trial > nav').boundingBox()
+  const notice = await page.locator('#trial #notices .notice').boundingBox()
+  assert.ok(notice.y >= toolbar.y + toolbar.height)
   await button('Settings').tap()
   await page.getByRole('radio', { name: 'Large', exact: true }).tap()
   assert.equal(await page.locator('html').getAttribute('data-text'), 'large')
