@@ -78,8 +78,8 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 ### Replacing art
 
-- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also includes a few extra frames that the game does not use yet (the 48×48 hut, `tile.water.ripple`, and three `npc.*` sprites). [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The Lotus adapter needs this file to start. Water, shorelines, and any prop or townsperson key without a frame are drawn in code.
-- **Characters and backdrops:** These are original pixel art drawn in code in `src/art/lotus/`. Baba's map sprite is 32×32, anchored at his feet and mirrored for left and right. Battle sprites and portraits are 64×64, the largest foe is 96×96, and scene backdrops are 320×180. The map scales by whole numbers, at least 2×, to stay crisp.
+- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also includes a few extra frames that the game does not use yet (the 48×48 hut, `tile.water.ripple`, and three `npc.*` sprites). [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The Lotus adapter needs this file to start. The map still draws water, shorelines and terrain details in code.
+- **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The older script and battle names still run against the new pictures while the story rewrite is in progress.
 - **Gear** has no graphics in V1. It changes stats only.
 - Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
 
@@ -87,7 +87,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 - **Story:** An original retelling, inspired by the Lotus Eaters in Book 9 of Homer's *Odyssey*.
 - **Environment tiles:** Selected CC0 pixel art by Kenney (www.kenney.nl), Lynn Evers (Roguelike conversion), and Kurt Gabriel Sotelo (Shade), cropped, recolored, and repacked for this game. Attribution is optional under CC0, and the creators are credited here anyway. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms.
-- **Everything else:** The title, characters, portraits, battle art, and backdrops are original to the project. The build writes all credits to `dist/credits.txt`.
+- **Everything else:** The provisional title, characters, portraits, props, battle art and backdrops are AI-assisted project illustrations. The build writes all credits to `dist/credits.txt`.
 
 ## Design direction
 

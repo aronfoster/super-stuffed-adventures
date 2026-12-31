@@ -1,6 +1,6 @@
 # Creative assets and credits
 
-The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The title artwork, named characters and other scenery drawn in code are original. The story is an original retelling of the ancient Lotus Eaters episode in Book 9 of Homer's *Odyssey*. No modern translation, other third-party text, commercial art pack, family reference image or recording is included.
+The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The project uses provisional PNGs for characters and illustrated scenes. The map also draws terrain details and water in code. The story is an original retelling of the ancient Lotus Eaters episode in Book 9 of Homer's *Odyssey*. No modern translation, other third-party text, commercial art pack, family reference image or recording is included.
 
 This policy grants no blanket license to future artwork, writing, characters, fonts, music, sound effects or voices. Rights remain with the respective holders except as specified in each grant. Missing or unclear terms mean the file stays out of this public project.
 
@@ -28,3 +28,9 @@ Run `npm run check` to catch missing fields, duplicate records, missing files an
 The provisional Lotus Island environment atlas is a compact CC0-1.0 export assembled from selected Kenney and Shade pixel tiles. CC0 permits modified files to be redistributed in this public repository and served as part of the offline game, without required attribution. The build credits the creators, and [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps game keys to the atlas frames.
 
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.
+
+## Lotus Screens exports
+
+The [art guide](LOTUS-ART.md) covers the provisional Lotus Screens exports. These project illustrations were created with OpenAI image generation using project character descriptions, then cropped, resized, palette-reduced and stripped of metadata. Only the public game exports belong here. The console and toy bricks are unbranded. No commercial sprite packs were used.
+
+The [OpenAI Services Agreement](https://openai.com/policies/services-agreement/) effective January 1, 2026, section 4.1, covers rights in generated output. These exports are included for this public repository and its downloadable offline game. The project reserves any other rights it holds in the art. The software MIT license and the environment tiles’ CC0 dedication do not extend to these exports.

@@ -1,20 +1,13 @@
 import { LOTUS_ENVIRONMENT_FRAMES } from './lotusEnvironment.ts'
-import { TILE_SIZE as T, type Dir, type EntityView } from '../../engine/types.ts'
+import { TILE_SIZE as T, type EntityView } from '../../engine/types.ts'
 import type { MapView } from '../../map/index.ts'
 import { pixels, noise, type Pixels } from '../../map/pixels.ts'
-import { drawBaba, drawFriend } from './characters.ts'
+import { drawSprite, sprite, type Sheets } from './characters.ts'
 import { lotus, palm } from './scenery.ts'
 
 type Island = MapView['map']
 const water = (id: string) => id === 'water' || id === 'lotus_water'
 const tileAt = (map: Island, x: number, y: number) => map.legend[map.tiles[y]?.[x]]?.asset.slice(5)
-
-export async function loadAtlas() {
-  const image = new Image()
-  image.src = `${import.meta.env.BASE_URL}lotus-environment.png`
-  await image.decode()
-  return image
-}
 
 function stamp(p: Pixels, atlas: HTMLImageElement, asset: string, x: number, y: number) {
   const frame = LOTUS_ENVIRONMENT_FRAMES[asset]
@@ -32,12 +25,6 @@ function glint({ box }: Pixels, x: number, y: number, frame: number) {
     box('#fffde4', x, y - 2, 1, 5)
     box('#fffde4', x - 2, y, 5)
   }
-}
-
-export function surf(p: Pixels, frame: number) {
-  const { width, height } = p.canvas
-  for (let x = 0; x < width; x += 8)
-    glint(p, x, Math.floor(height * .56) + noise(x, 2) % Math.floor(height * .16), frame)
 }
 
 export function sea(p: Pixels, x: number, y: number, frame: number, land: HTMLCanvasElement) {
@@ -236,62 +223,6 @@ export function terrain(map: Island, atlas: HTMLImageElement) {
   return p.canvas
 }
 
-function prop(p: Pixels, id: string, x: number, y: number) {
-  const { box, oval, line } = p
-  if (id === 'boat') {
-    oval('#116788', x, y - 3, 20, 3)
-    for (let k = 0; k < 8; k++) box(k % 3 ? '#c27446' : '#743b49', x - 20 + k, y - 10 + k, 41 - k * 2)
-    box('#613847', x - 2, y - 30, 2, 21)
-    for (let i = 0; i < 18; i++) {
-      box('#fff6cf', x - 3 - Math.floor(i * .75), y - 28 + i, 1 + Math.floor(i * .75))
-      box('#e95453', x, y - 28 + i, 1 + Math.floor(i * .65))
-    }
-    box('#f7445b', x, y - 30, 8, 3)
-  } else if (id === 'lotus_bowl') {
-    oval('#96444a', x, y - 5, 8, 5)
-    oval('#ea8b52', x, y - 6, 8, 4)
-    for (const d of [-1, 1, 0]) {
-      const v = y - (d ? 9 : 13)
-      oval('#f79221', x + d * 5, v, 3)
-      oval('#fff07d', x + d * 5, v - 1, 2)
-      box('#fff', x + d * 5 - 1, v - 2, 2)
-    }
-  } else if (id === 'lotus_arch') {
-    for (const d of [-1, 1]) {
-      box('#237450', x + d * 15 - 1, y - 22, 4, 22)
-      line('#57b354', x + d * 15 - 1, y - 22, x - 1, y - 28, 4)
-      lotus(p, x + d * 12, y - 21)
-    }
-    lotus(p, x, y - 26)
-  } else if (id === 'cushion') {
-    oval('#88394f', x, y - 4, 10, 5)
-    oval('#fa7872', x, y - 6, 9, 4)
-    box('#ffda78', x - 5, y - 7, 11)
-  } else if (id === 'star') {
-    for (const [dx, dy] of [[0, -7], [-6, -2], [6, -2], [4, 5], [-4, 5]])
-      line('#d07a28', x - 1, y - 9, x + dx - 1, y + dy - 9, 3)
-    oval('#ffdc43', x, y - 8, 5, 4)
-    box('#fff', x - 2, y - 10, 3)
-  } else if (id === 'briar') {
-    for (let i = -16; i <= 16; i++) {
-      const h = Math.round(4 * Math.sin(i / 3))
-      box('#57406a', x + i, y - 10 + h, 1, 8)
-      box('#8f5083', x + i, y - 9 + h, 1, 5)
-      if (i % 4 === 0) box('#f88689', x + i, y - 13 + h, 2, 4)
-    }
-  } else {
-    for (const d of [-1, 1]) lotus(p, x + d * 7, y - 3)
-    lotus(p, x, y - 9)
-  }
-}
-
-function drawSprite(p: Pixels, asset: string, x: number, y: number, dir: Dir = 'down', stride = 0) {
-  const id = asset.split('.').at(-1)!
-  if (asset.startsWith('prop.')) prop(p, id, x, y)
-  else if (id === 'baba') drawBaba(p, x, y, dir, stride)
-  else drawFriend(p, id, x, y)
-}
-
 const bobOffset = (frame: number, x: number) => (frame + x) % 10 < 5 ? 0 : 1
 
 // The mask and the drawing must follow the same animation, including stationary props.
@@ -300,27 +231,25 @@ function spriteFeet(e: EntityView, frame: number) {
   return { x: (e.x + e.w / 2) * T, y: (e.y + e.h) * T - bob }
 }
 
-// Draw each silhouette once, feet at bottom center. Leave the ground shadow out.
-const masks = new Map<string, ImageData>()
-function fieldMask(asset: string) {
-  const cached = masks.get(asset)
-  if (cached) return cached
-  const size = 3 * T
-  const p = pixels(size)
-  drawSprite(p, asset, size / 2, size - 1)
-  const mask = p.ctx.getImageData(0, 0, size, size)
-  masks.set(asset, mask)
-  return mask
+// Cache the same bottom-anchored pixels used for drawing, without the ground shadow.
+export function createHitMask(sheets: Sheets) {
+  const masks = new Map<string, ImageData>()
+  return (e: EntityView, frame: number) => {
+    if (!e.asset || LOTUS_ENVIRONMENT_FRAMES[e.asset]) return
+    let mask = masks.get(e.asset)
+    if (!mask) {
+      const size = sprite(e.asset)[2]
+      const p = pixels(size)
+      drawSprite(p, sheets, e.asset, size / 2, size)
+      mask = p.ctx.getImageData(0, 0, size, size)
+      masks.set(e.asset, mask)
+    }
+    const { x, y } = spriteFeet(e, frame)
+    return { mask, x: x - mask.width / 2, y: y - mask.height }
+  }
 }
 
-export function hitMask(e: EntityView, frame: number) {
-  if (!e.asset || LOTUS_ENVIRONMENT_FRAMES[e.asset]) return
-  const mask = fieldMask(e.asset)
-  const { x, y } = spriteFeet(e, frame)
-  return { mask, x: x - mask.width / 2, y: y - mask.height + 1 }
-}
-
-export function drawActors(p: Pixels, view: MapView, stride: number, frame: number, atlas: HTMLImageElement) {
+export function drawActors(p: Pixels, view: MapView, stride: number, frame: number, atlas: HTMLImageElement, sheets: Sheets) {
   const { box, oval } = p
   const { map, player } = view
   for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) {
@@ -349,9 +278,9 @@ export function drawActors(p: Pixels, view: MapView, stride: number, frame: numb
     oval('#47355855', x, y - 2, 8, 2)
     if (stamp(p, atlas, e.asset, x, y)) continue
     const feet = spriteFeet(e, frame)
-    drawSprite(p, e.asset, feet.x, feet.y)
+    drawSprite(p, sheets, e.asset, feet.x, feet.y)
   }
   const x = Math.round((player.x + .5) * T), y = Math.round((player.y + 1) * T)
   oval('#47355866', x, y - 2, 9, 2)
-  if (!stamp(p, atlas, player.asset, x, y)) drawSprite(p, player.asset, x, y, player.dir, stride)
+  if (!stamp(p, atlas, player.asset, x, y)) drawSprite(p, sheets, player.asset, x, y, player.dir, stride)
 }

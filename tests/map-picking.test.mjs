@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pickTile } from '../src/map/picking.ts'
-import { hitMask } from '../src/art/lotus/world.ts'
+import { createHitMask } from '../src/art/lotus/world.ts'
 
 // Supply one painted pixel relative to the sprite's feet; use the actual art placement.
 function dot(t, dx, dy) {
@@ -9,18 +9,19 @@ function dot(t, dx, dy) {
     fillRect() {}, drawImage() {},
     getImageData(x, y, width, height) {
       const data = new Uint8ClampedArray(width * height * 4)
-      data[((height - 1 + dy) * width + width / 2 + dx) * 4 + 3] = 255
+      data[((height + dy) * width + width / 2 + dx) * 4 + 3] = 255
       return { width, height, data }
     },
   }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   t.after(() => { delete globalThis.document })
+  return createHitMask({})
 }
 
 const person = { x: 4, y: 5, w: 1, h: 1, asset: 'pebble', tappable: true }
 
 test('a head tap follows the drawn bob, while clear pixels still select the path behind', t => {
-  dot(t, 0, -20)
+  const hitMask = dot(t, 0, -20)
   const tap = (x, y, frame) => pickTile([person], x, y, e => hitMask(e, frame))
   assert.deepEqual(tap(72.5, 76.5, 0), { x: 4, y: 5 })
   assert.deepEqual(tap(73, 76, 0), { x: 4, y: 4 })
@@ -29,13 +30,13 @@ test('a head tap follows the drawn bob, while clear pixels still select the path
 })
 
 test('the sail stays still even on an animated frame', t => {
-  dot(t, 4, -21)
+  const hitMask = dot(t, 4, -21)
   const boat = { ...person, asset: 'prop.boat', w: 2 }
   assert.deepEqual(pickTile([boat], 84, 75, e => hitMask(e, 1)), { x: 4, y: 5 })
 })
 
 test('wide sprites use the footprint center and bottom', t => {
-  dot(t, -6, -35)
+  const hitMask = dot(t, -6, -35)
   const boss = { ...person, asset: 'great_lotus', w: 2, h: 2 }
   assert.deepEqual(pickTile([boss], 74, 77, e => hitMask(e, 0)), { x: 4, y: 5 })
 })
