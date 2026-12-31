@@ -36,6 +36,7 @@ export class App {
   private settings: Settings
   private session: Session | null = null
   private battle: BattleScreen | null = null
+  /** Includes a menu requested while the current tile is still animating. */
   private menuOpen = false
   private walking = false
   /** Newest tap made during a walk. */
@@ -192,15 +193,19 @@ export class App {
         const route = session.game.route(goal.x, goal.y)
         if (!route) break
         await follow(session, this.parts.renderer, route, () => this.redirect !== null || this.menuOpen)
-        if (this.session !== session || this.menuOpen || session.view().mode !== 'explore') break
+        if (this.session !== session || session.view().mode !== 'explore') break
         // Put the picture back in step with the engine before the next leg.
         this.parts.renderer.showMap(session.view())
+        if (this.menuOpen) break
       }
     } finally {
       this.walking = false
       this.redirect = null
     }
-    if (this.session === session && !this.menuOpen) this.render()
+    if (this.session !== session) return
+    if (this.menuOpen && session.view().mode === 'explore') return this.showMenu(session)
+    this.menuOpen = false
+    this.render()
   }
 
   private key(event: KeyboardEvent) {
@@ -278,6 +283,10 @@ export class App {
     const session = this.session
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     this.menuOpen = true
+    if (!this.walking) this.showMenu(session)
+  }
+
+  private showMenu(session: Session) {
     this.parts.renderer.setInputEnabled(false)
     this.mount(createMenu({
       art: this.parts.art,
