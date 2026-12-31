@@ -2,7 +2,8 @@ import { CANVAS, Game, Scene, type GameObjects, type Input } from 'phaser'
 import { TILE_SIZE as T, type GameView, type Point as Tile } from '../engine/types.ts'
 import { pixels, type Pixels } from './pixels.ts'
 import { panorama } from './scenery.ts'
-import { terrain, drawActors, surf, loadAtlas, sea } from './world.ts'
+import { terrain, drawActors, surf, loadAtlas, sea, fieldMask } from './world.ts'
+import { pickTile } from './picking.ts'
 export { getBattleBackdrop } from './scenery.ts'
 export { getPortrait, getBattleSprite } from './characters.ts'
 
@@ -45,6 +46,7 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
   let finish: (() => void) | undefined
   let stride = 0
   let time = 0
+  let drawnFrame = 0
   let dirty = true
   let pan: { x: number; y: number; elapsed: number } | undefined
   let mapVisible = false
@@ -83,8 +85,7 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
           observer.observe(container)
           this.input.on('pointerup', (pointer: Input.Pointer) => {
             if (!enabled || paused || !view || pointer.getDistance() > 12) return
-            const x = Math.floor((pointer.x + camera.scrollX) / T)
-            const y = Math.floor((pointer.y + camera.scrollY) / T)
+            const { x, y } = pickTile(view.entities, pointer.x + camera.scrollX, pointer.y + camera.scrollY, drawnFrame, fieldMask)
             if (x >= 0 && y >= 0 && x < view.map.width && y < view.map.height)
               taps.forEach(cb => cb({ x, y }))
           })
@@ -204,6 +205,7 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
         if (view.map.indoor) surface.box('#293454', x, y, width, height)
         else sea(surface, x, y, frame, backdrop)
         ctx.drawImage(backdrop, 0, 0)
+        drawnFrame = frame
         drawActors(surface, view, player, stride, frame, atlas)
         ctx.restore()
       }

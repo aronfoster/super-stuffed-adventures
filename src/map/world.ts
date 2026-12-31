@@ -2,6 +2,7 @@ import { LOTUS_ENVIRONMENT_FRAMES, LOTUS_ENVIRONMENT_URL } from '../art/lotusEnv
 import { TILE_SIZE as T, type GameView } from '../engine/types.ts'
 import { drawBaba, drawFriend } from './characters.ts'
 import { pixels, noise, type Pixels } from './pixels.ts'
+import { bobOffset } from './picking.ts'
 import { lotus, palm } from './scenery.ts'
 
 type Island = GameView['map']
@@ -158,7 +159,7 @@ export function terrain(map: Island, atlas: HTMLImageElement) {
       details.push(() => {
         oval('#d69858', x + 8, y + 13, 8, 2)
         palm(p, x + 8, y + 13, n % 2 ? -4 : 4)
-        tile('flowers')
+        if (green || tileAt(map, i - 1, j) === 'grass' || tileAt(map, i + 1, j) === 'grass') tile('flowers')
       })
     } else if (id === 'tree') {
       details.push(() => {
@@ -284,6 +285,22 @@ function prop(p: Pixels, id: string, x: number, y: number) {
   }
 }
 
+// Draw each silhouette once, feet at bottom center. Leave the ground shadow out.
+const masks = new Map<string, ImageData>()
+export function fieldMask(asset: string) {
+  if (LOTUS_ENVIRONMENT_FRAMES[asset] || (asset.startsWith('prop.') && asset !== 'prop.boat')) return
+  const cached = masks.get(asset)
+  if (cached) return cached
+  const size = 3 * T
+  const p = pixels(size)
+  const id = asset.split('.').at(-1)!
+  if (asset === 'prop.boat') prop(p, id, size / 2, size - 1)
+  else drawFriend(p, id, size / 2, size - 1)
+  const mask = p.ctx.getImageData(0, 0, size, size)
+  masks.set(asset, mask)
+  return mask
+}
+
 export function drawActors(p: Pixels, view: GameView, player: GameView['player'], stride: number, frame: number, atlas: HTMLImageElement) {
   const { box, oval } = p
   const { map } = view
@@ -297,7 +314,7 @@ export function drawActors(p: Pixels, view: GameView, player: GameView['player']
   }
   for (const e of view.entities) {
     const x = (e.x + e.w / 2) * T, y = (e.y + e.h) * T
-    const bob = (frame + e.x) % 10 < 5 ? 0 : 1
+    const bob = bobOffset(frame, e.x)
     if (!e.asset) {
       if (e.id.startsWith('exit')) {
         p.ctx.save()

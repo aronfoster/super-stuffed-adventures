@@ -24,7 +24,7 @@ export function gearFor(bag: ItemView[], slot: Slot): ItemView[] {
   return bag.filter(item => item.slot === slot && item.count > 0)
 }
 
-/** Progress through the current level, from 0 to 1. */
+/** Total experience as a fraction of the next level threshold, from 0 to 1. */
 export function levelProgress(hero: Pick<HeroView, 'xp' | 'nextXp'>): number {
   return hero.nextXp ? Math.min(1, Math.max(0, hero.xp / hero.nextXp)) : 1
 }

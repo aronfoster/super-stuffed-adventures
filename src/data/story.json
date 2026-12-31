@@ -33,7 +33,7 @@
           "goal": { "kind": "deliver", "entity": "npc_beebee", "item": "patchwork_star", "count": 1 }
         },
         {
-          "text": "Visit Heartblossom Grove to the north and choose home.",
+          "text": "Tap the bridge vines in Heartblossom Grove to the north.",
           "goal": { "kind": "battle", "encounter": "story_clinging_briar" }
         },
         {

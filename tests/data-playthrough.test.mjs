@@ -288,7 +288,7 @@ test('solo revive Second-Wind Bell triggers automatically on KO in battle', () =
   drainStory(g)
   assert.equal(g.view().mode, 'battle')
   const evs = g.dispatch({ t: 'begin' })
-  // Boss is faster (speed 10 > Baba Lv1 speed 7), strikes first and triggers home_bell!
+  // Boss is faster than Lv1 Baba, so it strikes first and triggers home_bell.
   const reviveBeat = evs.find(e => e.t === 'beat' && e.beat.kind === 'revive')
   assert.ok(reviveBeat, 'Second-Wind Bell automatically revived solo Baba')
   assert.equal(reviveBeat.beat.id, 'home_bell')
