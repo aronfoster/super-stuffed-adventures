@@ -78,7 +78,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 ### Replacing art
 
-- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also includes a few extra frames that the game does not use yet (the 48×48 hut, `tile.water.ripple`, and three `npc.*` sprites). [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The Lotus adapter needs this file to start. The map still draws water, shorelines and terrain details in code.
+- **Tiles and scenery** use [four PNG sheets](LOTUS-ART.md#map-art). The renderer selects ground, edge and object frames from the map legend. The 16 px movement grid is independent of the art.
 - **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The older script and battle names still run against the new pictures while the story rewrite is in progress.
 - **Gear** has no graphics in V1. It changes stats only.
 - Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
@@ -86,8 +86,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 ## Credits
 
 - **Story:** An original retelling, inspired by the Lotus Eaters in Book 9 of Homer's *Odyssey*.
-- **Environment tiles:** Selected CC0 pixel art by Kenney (www.kenney.nl), Lynn Evers (Roguelike conversion), and Kurt Gabriel Sotelo (Shade), cropped, recolored, and repacked for this game. Attribution is optional under CC0, and the creators are credited here anyway. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms.
-- **Everything else:** The provisional title, characters, portraits, props, battle art and backdrops are AI-assisted project illustrations. The build writes all credits to `dist/credits.txt`.
+- **Art** includes provisional AI-assisted project illustrations for the maps, characters, props, battles and story. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms. The build writes credits to `dist/credits.txt`.
 
 ## Design direction
 

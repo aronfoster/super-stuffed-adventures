@@ -3,11 +3,14 @@ import type { BattlePose } from '../../map/index.ts'
 import { pixels, type Pixels } from '../../map/pixels.ts'
 
 // Four columns per PNG, numbered from zero in reading order.
-type Sheet = 'field' | 'party' | 'villagers' | 'props' | 'enemies' | 'boss'
+type Sheet = 'scenery' | 'field' | 'party' | 'villagers' | 'props' | 'enemies' | 'boss'
 export type Sheets = Record<Sheet, HTMLImageElement>
 type Sprite = readonly [sheet: Sheet, cell: number, fieldSize: number]
 
 const sprites: Record<string, Sprite> = {
+  'chest.closed': ['scenery', 12, 20],
+  'chest.open': ['scenery', 13, 20],
+  'prop.sign': ['scenery', 14, 20],
   baba: ['party', 0, 32],
   beebee: ['party', 4, 32],
   green_dragon: ['party', 5, 32],
@@ -53,6 +56,8 @@ const sprites: Record<string, Sprite> = {
 
 // Keep the current adventure playable while its script and maps are being rewritten.
 const aliases: Record<string, string> = {
+  'npc.villager': 'npc.red', 'npc.merchant': 'npc.shopkeeper', 'npc.innkeeper': 'npc.babysitter',
+  'prop.hut': 'prop.boathouse',
   pebble: 'npc.cap', pippa: 'npc.shopkeeper', mira: 'npc.lilac_screen',
   nori: 'npc.babysitter_screen', toby: 'npc.red_screen', elder_calla: 'npc.sailor',
   'prop.boat': 'prop.ship_damaged', 'prop.cushion': 'prop.couch', 'prop.lotus_bowl': 'prop.tablet',
@@ -72,7 +77,7 @@ export function sprite(asset: string): Sprite {
 const portraits: Record<string, number> = { baba: 8, beebee: 9, green_dragon: 10 }
 const poses = { idle: 0, attack: 1, hurt: 2, down: 3 }
 
-const cellSize = (sheet: Sheet) => sheet === 'field' ? 32 : sheet === 'boss' ? 96 : 64
+const cellSize = (sheet: Sheet) => sheet === 'field' || sheet === 'scenery' ? 32 : sheet === 'boss' ? 96 : 64
 
 function paint(p: Pixels, sheets: Sheets, sheet: Sheet, cell: number, x: number, y: number, size: number) {
   const width = cellSize(sheet)

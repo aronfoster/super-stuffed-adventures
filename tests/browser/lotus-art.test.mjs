@@ -24,13 +24,18 @@ test('the title, story and every sprite sheet are available after an offline rel
   // Decode even the frames reserved for later maps. Transparent gutters prevent atlas bleed.
   const problems = await page.evaluate(async () => {
     const issues = []
-    const rows = { field: 5, party: 4, villagers: 3, enemies: 3, props: 4, effects: 1, boss: 1 }
-    for (const name of [...Object.keys(rows), 'title', 'ending', 'temptation', 'cove', 'meadow', 'grove', 'boathouse']) {
+    const rows = { scenery: 4, field: 5, party: 4, villagers: 3, enemies: 3, props: 4, effects: 1, boss: 1 }
+    const landscape = { environment: [256, 256], edges: [72, 48], village: [128, 160] }
+    for (const name of [...Object.keys(rows), ...Object.keys(landscape), 'title', 'ending', 'temptation', 'cove', 'meadow', 'grove', 'boathouse']) {
       const image = new Image()
       image.src = '/lotus-' + name + '.png'
       await image.decode()
+      if (landscape[name]) {
+        const [w, h] = landscape[name]
+        if (image.width !== w || image.height !== h) issues.push(name)
+      }
       if (!rows[name]) continue
-      const size = name === 'field' ? 32 : name === 'boss' ? 96 : 64
+      const size = name === 'field' || name === 'scenery' ? 32 : name === 'boss' ? 96 : 64
       if (image.width !== size * 4 || image.height !== size * rows[name]) issues.push(name)
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size

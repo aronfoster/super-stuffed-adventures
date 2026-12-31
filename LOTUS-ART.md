@@ -35,6 +35,20 @@ Battle backgrounds and the [title](assets/files/lotus-title.png) are 384×216. B
 
 Effects run left to right as `fx.spark` (also hit and thump), `fx.wind`, `fx.heal` and `fx.glitch` (also petal and vine).
 
+## Map art
+
+The map still uses 16×16 cells. Edit the tile letters and legend in [maps.json](src/data/maps.json) to change the layout. Swap the PNG frames in place to change the look. [The map adapter](src/art/lotus/lotusEnvironment.ts) lists the swatches and fixture rectangles.
+
+| Ground | Transitions | Scenery | Buildings and details |
+| --- | --- | --- | --- |
+| ![Terrain swatches](assets/files/lotus-environment.png) | ![Edges and corners](assets/files/lotus-edges.png) | ![Island scenery](assets/files/lotus-scenery.png) | ![Village and workshop](assets/files/lotus-village.png) |
+| 256×256 | 72×48 | 128×128 | 128×160 |
+
+- **Ground** uses 64×64 swatches. Each continues over four tiles in each direction. The clover and petal fields distinguish encounter zones. Maps with `tile.petals` in the legend use twilight water, cliffs and foliage.
+- **Transitions** have one row each for surf, grassy path, riverbank, marble, pier and sand on a path. Each row holds four 16×8 north edges and one 8×8 northwest corner. The renderer rotates them to fit neighboring tiles.
+- **Scenery** uses 32×32 cells. The last row includes `chest.closed`, `chest.open` and `prop.sign`. Their field sprites share the same tap handling as the cast.
+- **Buildings and details** include the boathouse facade, workshop, rug, benches, dock posts, exit arrow, water animation and shadow. For the facade, place a rectangular roof over same-width walls with the door centered in the bottom row. The current footprint is seven tiles wide by four high. Use a three-tile counter for a stall outside or a bench inside. The rug fits a rectangle of rug tiles.
+
 ## Island
 
 ![Repair pairs and props](assets/files/lotus-props.png)
@@ -69,6 +83,6 @@ The loose `prop.tablet` is in the party sheet. Place art at the bottom center of
 
 ## Replacing a frame
 
-Keep the transparent PNGs in [assets/files](assets/files/). Each sprite sheet has four columns of square cells. Boss cells are 96 px, field cells 32 px and the rest 64 px. Keep the feet at the bottom center. Update the matching small field copy for the first two party rows and all three villager rows. Baba's side view mirrors for left. Check both poses at map size.
+Keep the transparent PNGs in [assets/files](assets/files/). The character, prop and effect sheets have four columns of square cells. Boss cells are 96 px, field cells 32 px and the rest 64 px. For terrain and buildings, use the layouts under [Map art](#map-art). Keep the feet at the bottom center. Update the matching small field copy for the first two party rows and all three villager rows. Baba's side view mirrors for left. Check both poses at map size.
 
 For a layout change, update [sprite lookups](src/art/lotus/characters.ts), [backdrops](src/art/lotus/scenery.ts) or [effects](src/art/lotus/effects.css). Follow [the asset policy](ASSETS.md) and update the register. Run `npm run build` and `npm run test:browser`. The build includes the PNG bytes in the offline cache version.

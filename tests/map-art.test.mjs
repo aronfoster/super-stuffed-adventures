@@ -2,16 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { drawSprite, sprite } from '../src/art/lotus/characters.ts'
 import { drawActors } from '../src/art/lotus/world.ts'
+import { terrain } from '../src/art/lotus/lotusEnvironment.ts'
+import { maps } from '../src/data/index.ts'
 
 // Record the field drawing commands without Phaser or a browser.
 function surface() {
   const calls = []
   const record = name => (...args) => calls.push([name, ...args])
   return {
-    calls, box: record('box'), oval: record('oval'),
+    calls,
     ctx: {
       drawImage: record('drawImage'), save: record('save'), restore: record('restore'),
-      translate: record('translate'), scale: record('scale'),
+      translate: record('translate'), scale: record('scale'), rotate: record('rotate'),
     },
   }
 }
@@ -19,20 +21,22 @@ function surface() {
 function walking(asset, heroId) {
   const p = surface()
   const player = { x: 1.5, y: 2, dir: 'right', asset }
-  drawActors(p, { player, party: [{ id: heroId }], map: { width: 0, height: 0 }, entities: [] }, 3, 0, 'atlas', { field: 'field' })
+  drawActors(p, { player, party: [{ id: heroId }], map: { width: 0, height: 0 }, entities: [] }, 3, 0, { village: 'village', field: 'field' })
   return p.calls
 }
 
 test('the walking asset selects the animated bunny independently of the hero ID', () => {
   const expected = surface()
-  expected.oval('#47355866', 32, 46, 9, 2)
+  expected.ctx.save()
+  expected.ctx.drawImage('village', 32, 146, 18, 5, 23, 43, 18, 5)
+  expected.ctx.restore()
   drawSprite(expected, { field: 'field' }, 'baba', 32, 48, 'right', 3)
   assert.deepEqual(walking('baba', 'someone_else'), expected.calls)
 })
 
 test('a different walking asset replaces the bunny even for the original hero ID', () => {
   const calls = walking('npc.villager', 'baba')
-  assert.deepEqual(calls.at(-1), ['drawImage', 'atlas', 32, 48, 16, 16, 24, 32, 16, 16])
+  assert.deepEqual(calls.at(-1), ['drawImage', 'field', 32, 96, 32, 32, 16, 16, 32, 32])
   assert.deepEqual(walking('npc.villager', 'other'), calls)
 })
 
@@ -58,4 +62,26 @@ test('repairs and putting down a screen switch frames without moving the feet', 
     pair('prop.' + object + '_broken', 'prop.' + object + '_repaired')
   for (const npc of ['babysitter', 'red', 'lilac', 'cap', 'shopkeeper', 'sailor'])
     pair('npc.' + npc + '_screen', 'npc.' + npc)
+})
+
+test('each island map uses in-bounds PNG frames for its terrain and scenery', t => {
+  const sheets = { environment: [256, 256], edges: [72, 48], scenery: [128, 128], village: [128, 160], props: [256, 256] }
+  const layer = surface()
+  const used = new Set()
+  globalThis.document = { createElement: () => ({ getContext: () => layer.ctx }) }
+  t.after(() => { delete globalThis.document })
+  for (const map of Object.values(maps)) {
+    layer.calls.length = 0
+    const height = map.tiles.length, width = map.tiles[0].length
+    terrain({ ...map, height, width }, sheets)
+    let groundTiles = 0
+    for (const [op, sheet, x, y, w, h] of layer.calls) {
+      if (op !== 'drawImage') continue
+      used.add(sheet)
+      if (sheet === sheets.environment) groundTiles++
+      assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= sheet[0] && y + h <= sheet[1], map.name)
+    }
+    assert.ok(groundTiles >= width * height, map.name)
+  }
+  for (const name of ['environment', 'edges', 'scenery', 'village']) assert.ok(used.has(sheets[name]), name)
 })
