@@ -2,6 +2,10 @@
 
 Read [README.md](README.md) and [ASSETS.md](ASSETS.md) first. These instructions apply throughout this public repository.
 
+## Track work
+
+Use YouTrack project `SSA` for tasks and decisions. Check for an existing issue before creating one. Reference the issue key in pull requests and record results and open questions on the issue. Keep private links and local details out of public discussion.
+
 ## Keep the creative decisions open
 
 - The current goal is a single-player, touch-first Phaser and TypeScript PWA for Android tablets. Keep the public build self-contained and usable offline.
@@ -10,6 +14,7 @@ Read [README.md](README.md) and [ASSETS.md](ASSETS.md) first. These instructions
 
 ## Protect private material
 
+- Keep machine-specific notes and personal paths outside the checkout. For work with private originals, capture `git config --local --path --get ssa.assetWorkspace` without printing its value. If configured, read `AGENTS.md` in that directory. If unavailable, use original placeholders. The game and CI must work without this setting.
 - Keep family names, ages, photos, recordings, personal histories, purchase records and private links out of the checkout, issues, PRs, logs, test fixtures and screenshots. Use fictional names or anonymous test data. Review filenames and metadata too.
 - Use only cleared public exports. Keep source packs and reference material outside the repository. Do not upload them to external services or commit them, even temporarily.
 - Before adding any creative file, check its terms and update the asset register. An unresolved asset can be replaced with an original placeholder. Do not make clean builds depend on local files.

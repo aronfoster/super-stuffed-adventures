@@ -12,12 +12,14 @@ test-results/
 .env.*
 !.env.example
 *.local
+*.local.md
 *.pem
 *.key
 *.p12
 *.jks
 private/
 super-stuffed-assets/
+original-artwork/
 reference-photos/
 voice-sources/
 raw/
