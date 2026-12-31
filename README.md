@@ -2,6 +2,8 @@
 
 A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game.
 
+**Planning the game:** Start with the [planning review guide](PLANNING.md) for decisions and open choices, then sort ideas for each version in the [feature checklist](FEATURES.md).
+
 **Current build** — a pixel-art title screen that runs in a browser and reloads offline. It exercises Phaser, TypeScript, and the production PWA build. There is no playable adventure or narration yet.
 
 ## Run locally
@@ -34,7 +36,7 @@ For Android installation tests, use a dedicated HTTPS origin with the build at i
 - **Single player first.** Keep game state independent of Phaser and input devices. That leaves room for future multiplayer without requiring accounts or a server now.
 - **Design with the kids.** Use the [character sprite notes](SPRITES.md) to compare sketches at tablet size and ask which details make each toy recognizable. Keep the reference photos and playtest notes private.
 
-Retelling classic Western literature is one direction under consideration. The first story, character roles and mechanics are open.
+The game will retell stories from Western literature, mythology, fables and similar sources. Play is turn-based on tile maps with tap-to-walk movement, beginning with one playable character. The first story, the starting character and the remaining mechanics are open. See [PLANNING.md](PLANNING.md) and [FEATURES.md](FEATURES.md).
 
 ## Contributing and licensing
 
