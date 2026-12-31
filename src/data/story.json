@@ -1,0 +1,205 @@
+{
+  "quests": {
+    "lotus_island": {
+      "name": "Two Planks and a Box of Nails",
+      "description": "Find Bee-Bee and Green Dragon, break the spell of the Lotus Screens and fix your ship.",
+      "stages": [
+        {
+          "text": "Follow the path north to Honeyblossom Village.",
+          "goal": { "kind": "reach", "map": "lotus_village" }
+        },
+        {
+          "text": "Enter the Boathouse under the red roof on the left.",
+          "goal": { "kind": "reach", "map": "teahouse_interior" }
+        },
+        {
+          "text": "Ask Nori, the babysitter, about your friends.",
+          "goal": { "kind": "talk", "entity": "npc_nori" }
+        },
+        {
+          "text": "Find Bee-Bee in the village garden on the right.",
+          "goal": { "kind": "talk", "entity": "npc_beebee" }
+        },
+        {
+          "text": "Go west to the meadow. Talk to Green Dragon.",
+          "goal": { "kind": "talk", "entity": "npc_green_dragon" }
+        },
+        {
+          "text": "Find Legos in the chest across the north meadow bridge.",
+          "goal": { "kind": "find", "item": "legos" }
+        },
+        {
+          "text": "Take the Legos to Bee-Bee in the village garden.",
+          "goal": { "kind": "deliver", "entity": "npc_beebee", "item": "legos" }
+        },
+        {
+          "text": "Fix the playground. Tap the three signs in the meadow.",
+          "goal": { "kind": "flag", "flag": "playground_ready" }
+        },
+        {
+          "text": "Talk to Green Dragon in the meadow. Time to play!",
+          "goal": { "kind": "talk", "entity": "npc_green_dragon" }
+        },
+        {
+          "text": "Go north from the village. Tap the gate on Signal Hill.",
+          "goal": { "kind": "battle", "encounter": "story_clinging_briar" }
+        },
+        {
+          "text": "Stop the Giant Lotus Screen at the top of Signal Hill.",
+          "goal": { "kind": "battle", "encounter": "boss_great_lotus" }
+        },
+        {
+          "text": "Head south to Driftwood Cove. Tap the boat.",
+          "goal": { "kind": "talk", "entity": "prop_boat" }
+        }
+      ],
+      "reward": {
+        "xp": 40,
+        "gold": 50,
+        "items": { "sun_berry_tart": 2 }
+      }
+    }
+  },
+  "scenes": {
+    "practice": [
+      {
+        "t": "choice",
+        "who": "toby",
+        "text": "Want a practice battle against my cardboard TV?",
+        "options": [
+          {
+            "text": "Let's practice!",
+            "steps": [
+              { "t": "say", "who": "toby", "text": "Try Attack or Skills on your turn. Then tap the TV!" },
+              { "t": "battle", "encounter": "practice_sparring" },
+              { "t": "say", "who": "toby", "text": "Good game! Come back for a rematch anytime." }
+            ]
+          },
+          { "text": "Maybe later!", "steps": [{ "t": "say", "who": "toby", "text": "I'll save you a turn." }] }
+        ]
+      }
+    ],
+    "check_playground": [
+      {
+        "t": "if",
+        "when": { "flags": ["gym_fixed", "trampoline_fixed", "swings_fixed"] },
+        "then": [
+          { "t": "flag", "flag": "playground_ready" },
+          { "t": "say", "who": "baba", "text": "All three fixed! Now we just need three friends." }
+        ],
+        "else": [
+          { "t": "say", "who": "baba", "text": "I'll check the other signs. There's one up north, one in the middle and one down south." }
+        ]
+      }
+    ],
+    "dont_wake_the_dragon": [
+      { "t": "say", "who": "baba", "text": "Bee-Bee! Race you from the swings to the jungle gym. Don't wake the dragon!" },
+      { "t": "say", "who": "beebee", "text": "Who's going to be the dragon?" },
+      { "t": "say", "text": "Baba curls up on the trampoline. He folds one ear over his nose and sticks out the other for a tail." },
+      { "t": "say", "who": "baba", "text": "ROOOOAR!" },
+      { "t": "say", "who": "green_dragon", "text": "That's not how dragons roar." },
+      { "t": "say", "who": "beebee", "text": "Well, you're busy." },
+      { "t": "say", "who": "baba", "text": "ROOOOOOOOOAR!" },
+      { "t": "say", "who": "green_dragon", "text": "Oh, for goodness' sake. Here, I'll show you." },
+      { "t": "say", "text": "Green Dragon puts down his tablet. He takes a deep breath." },
+      { "t": "pause" },
+      { "t": "say", "who": "green_dragon", "text": "RUN!" },
+      { "t": "say", "text": "Three games later, all three friends are lying on the trampoline, out of breath." },
+      { "t": "say", "who": "baba", "text": "So where are the planks and nails?" },
+      { "t": "say", "who": "beebee", "text": "Nori said she'd get them after her show." },
+      { "t": "say", "who": "green_dragon", "text": "We waited for the last one. There wasn't a last one." },
+      { "t": "say", "who": "baba", "text": "Nori said the Giant Lotus Screen on Signal Hill sends out every show and game." },
+      { "t": "say", "who": "beebee", "text": "If you turn it off, she'll hear us! We'll go back to the Boathouse and get the supplies." },
+      { "t": "say", "who": "green_dragon", "text": "Take the path north from the village, Baba. And that was a pretty good tail." },
+      { "t": "flag", "flag": "grove_opened", "autosave": true }
+    ],
+    "scene_temptation": [
+      { "t": "backdrop", "asset": "backdrop.temptation" },
+      { "t": "say", "text": "A little screen slides out of the gate. On it, a tiny ship is racing across a bathtub." },
+      { "t": "say", "who": "baba", "text": "That's just like the boats we used to make out of soap boxes!" },
+      { "t": "say", "who": "great_lotus", "text": "Pick a boat. See who wins." },
+      { "t": "say", "who": "baba", "text": "The red one has a spoon for a rudder. Clever. I could watch one race..." },
+      {
+        "t": "choice",
+        "who": "baba",
+        "text": "My paw's right over PLAY.",
+        "options": [
+          {
+            "text": "Put it down and cross.",
+            "steps": [
+              { "t": "say", "who": "baba", "text": "I've got a ship of my own. And two friends waiting for me." },
+              { "t": "backdrop", "asset": null },
+              { "t": "flag", "flag": "lotus_refused" },
+              { "t": "say", "text": "Baba puts down the screen. A huge PLAY button slams across the bridge." },
+              { "t": "run", "scene": "scene_briar_rematch" }
+            ]
+          },
+          {
+            "text": "Watch one race.",
+            "steps": [
+              { "t": "say", "text": "The red boat wins by a spoonful! PING! The next race starts. PING! And the next." },
+              { "t": "say", "who": "baba", "text": "Hang on. I only picked one." },
+              { "t": "backdrop", "asset": null },
+              { "t": "say", "text": "Baba steps back. The gate is still counting down." },
+              { "t": "flag", "flag": "watched_race", "autosave": true },
+              { "t": "say", "who": "baba", "text": "I'll try the gate again when I'm ready." }
+            ]
+          }
+        ]
+      }
+    ],
+    "scene_briar_rematch": [
+      { "t": "say", "who": "baba", "text": "Let's give that PLAY button a rest." },
+      { "t": "battle", "encounter": "story_clinging_briar" },
+      { "t": "flag", "flag": "briar_cleared" },
+      { "t": "say", "who": "baba", "text": "The gate's down! I'll follow the stones up to the giant screen." }
+    ],
+    "scene_boss_lotus": [
+      { "t": "say", "text": "All over the island, little screens light up in time with the great big one. PING!" },
+      { "t": "say", "who": "great_lotus", "text": "A castle for Bee-Bee. A climbing game for Green Dragon. Another show for Nori." },
+      { "t": "say", "who": "baba", "text": "She's got a job to do. She promised us two planks and a box of nails." },
+      { "t": "say", "who": "great_lotus", "text": "I have a show about fixing ships. You can watch it while you wait." },
+      { "t": "say", "who": "baba", "text": "How long do I have to wait?" },
+      { "t": "say", "who": "great_lotus", "text": "Just until the last show ends." },
+      { "t": "pause" },
+      { "t": "say", "who": "baba", "text": "There isn't a last one. Unless I stop you." },
+      { "t": "battle", "encounter": "boss_great_lotus" },
+      { "t": "flag", "flag": "lotus_defeated" },
+      { "t": "run", "scene": "scene_grove_resolution" }
+    ],
+    "scene_grove_resolution": [
+      { "t": "say", "text": "Click. From the playground to the harbor, every Lotus Screen goes dark." },
+      { "t": "say", "text": "Down at the Boathouse, Nori blinks. A small yellow foot is tapping her on the nose." },
+      { "t": "say", "who": "nori", "text": "Bee-Bee! Are you two still waiting?" },
+      { "t": "say", "who": "green_dragon", "text": "Yes. And I think our ship has a fish living in it now." },
+      { "t": "say", "who": "nori", "text": "Oh, I'm sorry. I forgot all about you. Here are your planks. Bee-Bee, can you carry the nails?" },
+      { "t": "say", "text": "Up on the hill, Baba hears the harbor bell. Then he hears a roar." },
+      { "t": "say", "who": "baba", "text": "Now THAT'S how a dragon does it. See you at the boat!" }
+    ],
+    "scene_ending": [
+      { "t": "say", "text": "Green Dragon holds the new planks steady. Bee-Bee passes the nails, six at a time. Baba hammers." },
+      { "t": "say", "who": "green_dragon", "text": "Wait! Before you put that last plank on..." },
+      { "t": "say", "text": "He leans down to the hole." },
+      { "t": "say", "who": "green_dragon", "text": "Goodbye, fish." },
+      { "t": "say", "text": "TAP, TAP, TAP. The ship is ready." },
+      { "t": "backdrop", "asset": "backdrop.sail_home" },
+      { "t": "say", "text": "As they sail for home, the three friends wave to the island. This time everybody waves back." },
+      {
+        "t": "if",
+        "when": { "flags": ["watched_race"] },
+        "then": [
+          { "t": "say", "who": "baba", "text": "I got stuck watching races at the gate. One boat had a spoon for a rudder." },
+          { "t": "say", "who": "beebee", "text": "We could build three of those. Save your spoons!" }
+        ]
+      },
+      { "t": "say", "who": "beebee", "text": "Tomorrow, let's ride our bicycles to the park." },
+      { "t": "say", "who": "green_dragon", "text": "Can we bring the castle? I want to see if I fit through the drawbridge." },
+      { "t": "say", "who": "baba", "text": "And tonight? Which of our books shall we read?" },
+      { "t": "say", "who": "green_dragon", "text": "The one about the sea monster. I'll do the voice." },
+      { "t": "say", "text": "Something blue swims up beside the boat. It stays for the whole story." },
+      { "t": "backdrop", "asset": null },
+      { "t": "flag", "flag": "sailed_home", "autosave": true },
+      { "t": "card", "card": { "kind": "note", "text": "The End. Keep exploring or tap the boat to see the ending again." } }
+    ]
+  }
+}

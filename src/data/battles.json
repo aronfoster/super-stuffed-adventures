@@ -1,0 +1,193 @@
+{
+  "enemies": {
+    "petal_puff": {
+      "name": "Commercial TV",
+      "asset": "petal_puff",
+      "stats": { "hp": 18, "mp": 8, "attack": 8, "defense": 3, "speed": 6 },
+      "xp": 10,
+      "gold": 8,
+      "drops": [{ "item": "clover_cookie", "chance": 0.35 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_breeze_bump", "weight": 2, "when": { "every": 2 } },
+        { "act": "defend", "weight": 1, "when": { "selfHpBelow": 0.4 } },
+        { "act": "attack", "weight": 3 }
+      ]
+    },
+    "clover_hopper": {
+      "name": "Gaming Tablet",
+      "asset": "clover_hopper",
+      "stats": { "hp": 22, "mp": 8, "attack": 10, "defense": 4, "speed": 9 },
+      "xp": 14,
+      "gold": 11,
+      "drops": [{ "item": "mint_tea", "chance": 0.3 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_leap_boop", "weight": 2, "when": { "every": 2 } },
+        { "act": "attack", "weight": 3 }
+      ]
+    },
+    "tide_pinchy": {
+      "name": "Streaming Tablet",
+      "asset": "tide_pinchy",
+      "stats": { "hp": 26, "mp": 6, "attack": 11, "defense": 6, "speed": 5 },
+      "xp": 16,
+      "gold": 14,
+      "drops": [{ "item": "pearl_pebble", "chance": 0.4 }],
+      "ai": [
+        { "act": "defend", "weight": 2, "when": { "selfHpBelow": 0.5 } },
+        { "act": "skill", "skill": "enemy_bubble_splash", "weight": 2, "when": { "every": 3 } },
+        { "act": "attack", "weight": 3 }
+      ]
+    },
+    "drowsy_dew": {
+      "name": "Ad Tablet",
+      "asset": "drowsy_dew",
+      "stats": { "hp": 28, "mp": 12, "attack": 11, "defense": 5, "speed": 8 },
+      "xp": 26,
+      "gold": 15,
+      "drops": [{ "item": "sun_berry_tart", "chance": 0.25 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_sweet_mist", "weight": 3, "when": { "every": 2 } },
+        { "act": "skill", "skill": "enemy_nectar_sip", "weight": 2, "when": { "selfHpBelow": 0.45 } },
+        { "act": "attack", "weight": 2 }
+      ]
+    },
+    "sweetvine_snare": {
+      "name": "Gaming Tablet",
+      "asset": "sweetvine_snare",
+      "stats": { "hp": 34, "mp": 12, "attack": 12, "defense": 6, "speed": 7 },
+      "xp": 30,
+      "gold": 18,
+      "drops": [{ "item": "mint_tea", "chance": 0.35 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_vine_tug", "weight": 3, "when": { "every": 2 } },
+        { "act": "skill", "skill": "enemy_leap_boop", "weight": 2, "when": { "every": 3 } },
+        { "act": "defend", "weight": 1, "when": { "selfHpBelow": 0.35 } },
+        { "act": "attack", "weight": 2 }
+      ]
+    },
+    "dream_moth": {
+      "name": "Streaming Tablet",
+      "asset": "dream_moth",
+      "stats": { "hp": 30, "mp": 14, "attack": 11, "defense": 5, "speed": 11 },
+      "xp": 28,
+      "gold": 18,
+      "drops": [{ "item": "pearl_pebble", "chance": 0.4 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_bubble_splash", "weight": 3, "when": { "targetHpBelow": 0.7 } },
+        { "act": "skill", "skill": "enemy_petal_gust", "weight": 2, "when": { "every": 2 } },
+        { "act": "attack", "weight": 2 }
+      ]
+    },
+    "clinging_briar": {
+      "name": "Autoplay Gate",
+      "asset": "clinging_briar",
+      "stats": { "hp": 44, "mp": 14, "attack": 10, "defense": 5, "speed": 7 },
+      "xp": 55,
+      "gold": 32,
+      "drops": [{ "item": "home_bell", "chance": 1 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_nectar_sip", "weight": 2, "when": { "selfHpBelow": 0.35, "every": 3 } },
+        { "act": "skill", "skill": "enemy_vine_tug", "weight": 3, "when": { "every": 2 } },
+        { "act": "skill", "skill": "enemy_sweet_mist", "weight": 2, "when": { "every": 3 } },
+        { "act": "attack", "weight": 3 }
+      ]
+    },
+    "great_lotus": {
+      "name": "Giant Lotus Screen",
+      "asset": "great_lotus",
+      "stats": { "hp": 96, "mp": 30, "attack": 15, "defense": 8, "speed": 9 },
+      "xp": 80,
+      "gold": 60,
+      "drops": [{ "item": "sun_berry_tart", "chance": 1 }],
+      "ai": [
+        { "act": "skill", "skill": "boss_lotus_lullaby", "weight": 4, "when": { "every": 3 } },
+        { "act": "skill", "skill": "enemy_sweet_mist", "weight": 2, "when": { "every": 4 } },
+        { "act": "skill", "skill": "boss_golden_bloom", "weight": 3, "when": { "selfHpBelow": 0.4, "every": 3 } },
+        { "act": "skill", "skill": "enemy_vine_tug", "weight": 3, "when": { "every": 2 } },
+        { "act": "defend", "weight": 1, "when": { "selfHpBelow": 0.25 } },
+        { "act": "attack", "weight": 3 }
+      ]
+    }
+  },
+  "encounters": {
+    "practice_sparring": {
+      "enemies": ["petal_puff"],
+      "backdrop": "backdrop.meadow",
+      "intro": "Toby holds up his cardboard TV. Practice tuning out the ads!",
+      "practice": true
+    },
+    "wild_cove_tv": {
+      "enemies": ["petal_puff"],
+      "backdrop": "backdrop.cove",
+      "intro": "A TV on the beach wants to sell you a boat!",
+      "practice": true
+    },
+    "wild_village_tv": {
+      "enemies": ["petal_puff"],
+      "backdrop": "backdrop.meadow",
+      "intro": "A shop window blares an ad for the loudest TV in town!",
+      "practice": true
+    },
+    "wild_village_game": {
+      "enemies": ["clover_hopper"],
+      "backdrop": "backdrop.meadow",
+      "intro": "A tablet invites you to beat the village high score!",
+      "practice": true
+    },
+    "wild_village_ad": {
+      "enemies": ["drowsy_dew"],
+      "backdrop": "backdrop.meadow",
+      "intro": "A blinking ad wants you to spin a wheel for a prize!",
+      "practice": true
+    },
+    "wild_meadow_puff": {
+      "enemies": ["petal_puff"],
+      "backdrop": "backdrop.meadow",
+      "intro": "We interrupt this walk for a very important commercial!",
+      "practice": true
+    },
+    "wild_meadow_hopper": {
+      "enemies": ["clover_hopper"],
+      "backdrop": "backdrop.meadow",
+      "intro": "A game lights up. Jump one more time for a new high score!",
+      "practice": true
+    },
+    "wild_meadow_crab": {
+      "enemies": ["tide_pinchy"],
+      "backdrop": "backdrop.cove",
+      "intro": "The credits roll. A new episode is already starting!",
+      "practice": true
+    },
+    "wild_meadow_duo": {
+      "enemies": ["petal_puff", "clover_hopper"],
+      "backdrop": "backdrop.meadow",
+      "intro": "A game on one side, a loud commercial on the other!",
+      "practice": true
+    },
+    "wild_grove_dew": {
+      "enemies": ["drowsy_dew"],
+      "backdrop": "backdrop.grove",
+      "intro": "An ad says to tap the X. The X keeps moving!"
+    },
+    "wild_grove_vine": {
+      "enemies": ["sweetvine_snare"],
+      "backdrop": "backdrop.grove",
+      "intro": "A charging cord catches Baba. The next level is loading!"
+    },
+    "wild_grove_pair": {
+      "enemies": ["drowsy_dew", "dream_moth"],
+      "backdrop": "backdrop.grove",
+      "intro": "Two pings! A show starts and an ad wants you to play along."
+    },
+    "story_clinging_briar": {
+      "enemies": ["clinging_briar"],
+      "backdrop": "backdrop.grove",
+      "intro": "The Autoplay Gate starts counting down again. Break through!"
+    },
+    "boss_great_lotus": {
+      "enemies": ["great_lotus"],
+      "backdrop": "backdrop.grove",
+      "intro": "The Giant Lotus Screen starts every show and game at once!"
+    }
+  }
+}

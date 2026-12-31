@@ -1,0 +1,100 @@
+{
+  "slots": { "hat": "Hat", "tool": "Tool", "charm": "Charm" },
+  "items": {
+    "legos": {
+      "name": "Box of Legos",
+      "description": "Enough bricks for a castle. Bee-Bee knows how to build a drawbridge."
+    },
+    "clover_cookie": {
+      "name": "Sm Healing Potion",
+      "description": "Restores 18 Health (HP).",
+      "price": 10,
+      "use": { "hp": 18 }
+    },
+    "mint_tea": {
+      "name": "Small Mana Potion",
+      "description": "Restores 10 Magic (MP).",
+      "price": 14,
+      "use": { "mp": 10 }
+    },
+    "sun_berry_tart": {
+      "name": "Small Elixir",
+      "description": "Restores 36 HP and 6 MP.",
+      "price": 24,
+      "use": { "hp": 36, "mp": 6 }
+    },
+    "home_bell": {
+      "name": "Phoenix Feather",
+      "description": "If you're knocked out, this revives you automatically with 24 HP.",
+      "price": 30,
+      "use": { "revive": 24 }
+    },
+    "pearl_pebble": {
+      "name": "Sea Glass",
+      "description": "Pip buys these. He's saving up for a window.",
+      "price": 20,
+      "sell": 15
+    },
+    "driftwood_wand": {
+      "name": "Driftwood Stick",
+      "description": "The sea wore it smooth. Baba drew a sword handle on it.",
+      "price": 18,
+      "gear": { "slot": "tool", "bonus": { "attack": 3 } }
+    },
+    "coral_paddle": {
+      "name": "Spare Oar",
+      "description": "With just one, you can row in a perfect circle.",
+      "price": 36,
+      "gear": { "slot": "tool", "bonus": { "attack": 5, "speed": 1 } }
+    },
+    "sunbeam_bell_staff": {
+      "name": "The Lost Remote",
+      "description": "The OFF button looks brand new. Nobody's ever pressed it.",
+      "price": 64,
+      "gear": { "slot": "tool", "bonus": { "attack": 8, "mp": 4 } }
+    },
+    "straw_sunhat": {
+      "name": "Sailor's Cap",
+      "description": "It says CREW on the front and BABA on the inside.",
+      "price": 24,
+      "gear": { "slot": "hat", "bonus": { "defense": 2, "hp": 4 } }
+    },
+    "star_bonnet": {
+      "name": "Captain's Hat",
+      "description": "A magnificent hat with two very long ear holes.",
+      "price": 56,
+      "gear": { "slot": "hat", "bonus": { "defense": 4, "hp": 8, "mp": 3 } }
+    },
+    "shell_locket": {
+      "name": "Seashell Locket",
+      "description": "Open it to hear the waves at Driftwood Cove.",
+      "price": 28,
+      "gear": { "slot": "charm", "bonus": { "defense": 2, "speed": 2 } }
+    },
+    "clover_ribbon": {
+      "name": "First Prize Ribbon",
+      "description": "Awarded to Green Dragon's tail. The rest of him came third.",
+      "price": 42,
+      "gear": { "slot": "charm", "bonus": { "hp": 6, "attack": 2, "speed": 2 } }
+    },
+    "patchwork_charm": {
+      "name": "Lego Heart",
+      "description": "Bee-Bee made this for you. One of the bricks is upside down.",
+      "gear": { "slot": "charm", "bonus": { "hp": 10, "attack": 3, "defense": 3 } }
+    }
+  },
+  "shops": {
+    "shop_pippa": {
+      "name": "Pip's Shop",
+      "stock": [
+        "clover_cookie",
+        "mint_tea",
+        "sun_berry_tart",
+        "home_bell",
+        "straw_sunhat",
+        "coral_paddle",
+        "shell_locket"
+      ]
+    }
+  }
+}

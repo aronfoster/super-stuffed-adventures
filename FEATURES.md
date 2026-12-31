@@ -387,9 +387,9 @@ Speech for essential text and a way to repeat it are [already settled](#already-
 | SAV01 | V2 | Several save slots | |
 | SAV02 | Maybe | Separate player profiles on a shared tablet | |
 | SAV03 | V1 | Automatic saves | |
-| SAV04 | V1 | Save whenever you choose | |
-| SAV05 | V1 | Automatic save before each battle | |
-| SAV06 | V1 | After defeat, resume from a recent point | |
+| SAV04 | V1 | Manual saves | Locked: no saving during battle. Currently, manual saves are available only during exploration. |
+| SAV05 | V1 | Automatic save before each battle | **Continue** from this checkpoint starts the fight over. |
+| SAV06 | V1 | Carry on after losing friendly practice; retry or return to safety after a normal defeat | The owner approved the current practice behavior, including friendly meadow fights: Baba carries on with 1 HP. |
 | SAV17 | V1 | Save progress on the tablet, without needing a connection | |
 
 ### What a save remembers

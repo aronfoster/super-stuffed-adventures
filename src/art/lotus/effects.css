@@ -1,0 +1,18 @@
+/* Impact, wind, recovery and digital interference, in that order. */
+.spark:is(.spark-hit, .spark-thump, .spark-spark, .spark-wind, .spark-heal, .spark-glitch, .spark-vine, .spark-petal) {
+  background: url('/lotus-effects.png') no-repeat 0 0 / 400% 100%;
+  clip-path: none;
+  image-rendering: pixelated;
+}
+.spark.spark-wind { background-position-x: 33.3333%; }
+.spark.spark-heal { background-position-x: 66.6667%; }
+.spark:is(.spark-glitch, .spark-vine, .spark-petal) { background-position-x: 100%; }
+
+/* Keep the ship, the tablet and all three friends visible above dialogue in either orientation. */
+#ui:has(> .cutscene + .scene) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: linear-gradient(#102541, #133b50 70%, var(--sea-deep));
+}
+#ui > .cutscene:has(+ .scene) { position: static; min-height: 0; object-fit: contain; object-position: center; }
+#ui > .cutscene + .scene { position: relative; padding-top: 2rem; }

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Battle lab</title>
+    <link rel="icon" href="/heart.svg">
+    <style>
+      #setup:not([hidden]) { display: grid; height: 100%; overflow: auto; padding: 1rem; }
+      #setup form { width: min(100%, 46rem); margin: auto; padding: 1rem; gap: .65rem; }
+      #setup label { display: grid; gap: .3rem; min-width: 0; font-weight: bold; }
+      #setup :is(input, select) { width: 100%; min-height: 48px; font: inherit; color: inherit; padding: .4rem; }
+      #setup fieldset { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; align-items: end; }
+      #setup #stats { grid-template-columns: repeat(3, 1fr); }
+      #setup [role=alert] { color: var(--accent-deep); font-weight: bold; }
+      #trial:not([hidden]) { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+      #trial > nav { display: flex; align-items: center; gap: .5rem; padding: 0 .75rem; background: var(--sea-deep); color: var(--cream); }
+      #trial > nav strong { margin-right: auto; }
+      #trial > nav :is(a, button) { display: grid; align-items: center; min-height: 48px; padding: 0 .5rem;
+        border: none; background: none; color: inherit; cursor: pointer; text-decoration: underline; }
+      #trial > section { position: relative; }
+      #trial #notices { position: absolute; }
+      #setup :focus-visible, #trial > nav :focus-visible { outline: 3px solid var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div id="setup" hidden>
+      <form class="panel stack">
+        <h1>Battle lab</h1>
+        <p>Saves and settings last only until you leave or reload this page.</p>
+        <p role="alert" hidden></p>
+        <label>Encounter <select name="encounter" required></select></label>
+        <fieldset id="stats">
+          <label>Level <select name="level"></select></label>
+          <label>HP <input name="hp" type="number" inputmode="numeric" min="1"></label>
+          <label>MP <input name="mp" type="number" inputmode="numeric" min="0"></label>
+        </fieldset>
+        <p id="skills"></p>
+        <fieldset id="gear" aria-label="Equipped gear"></fieldset>
+        <fieldset>
+          <label>Extra item <select name="item"><option value="">Starting bag only</option></select></label>
+          <button class="button primary">Start battle</button>
+        </fieldset>
+      </form>
+    </div>
+    <div id="trial" hidden>
+      <nav aria-label="Battle lab">
+        <strong>Test game</strong>
+        <button type="button">Restart</button>
+        <a href="./battle.html">Change setup</a>
+      </nav>
+      <section>
+        <div id="world" aria-hidden="true"></div>
+        <main id="ui"></main>
+        <div id="notices" role="status" aria-live="polite"></div>
+      </section>
+    </div>
+    <script type="module" src="./battle.mjs"></script>
+  </body>
+</html>

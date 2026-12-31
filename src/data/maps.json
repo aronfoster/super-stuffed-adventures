@@ -1,0 +1,1120 @@
+{
+  "harbor_cove": {
+    "name": "Driftwood Cove",
+    "tiles": [
+      "^^^^^^^^TTTppppTTT^^^^^^^^",
+      "^^^^TTT,,,,pppp,,,,TTT^^^^",
+      "^^^T,,,f,,,pppp,,,f,,,T^^^",
+      "^^T,,,f,,,,pppp,,,,T,,,T^^",
+      "^T,,,,P,,,,pppp,,,,,,,,R^^",
+      "^T,,,,,,,,,pppp,,,f,,,,R^^",
+      "^R,,f......pppp......,,P^^",
+      "^R........pppppp.......P^^",
+      "~R.......pppppppp.....R~~~",
+      "~~....P.pppppppppp.P..~~~~",
+      "~~~.......pppppp.....~~~~~",
+      "~~~~...P...dddd...P.~~~~~~",
+      "~~~~~....R.dddd.R..~~~~~~~",
+      "~~~~~~.....dddd...~~~~~~~~",
+      "~~~~~~~~...~~~~..~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~"
+    ],
+    "legend": {
+      "~": { "asset": "tile.water", "solid": true },
+      ".": { "asset": "tile.sand" },
+      ",": { "asset": "tile.grass", "wild": true },
+      "p": { "asset": "tile.path" },
+      "d": { "asset": "tile.dock" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "P": { "asset": "tile.palm", "solid": true },
+      "R": { "asset": "tile.rock", "solid": true },
+      "f": { "asset": "tile.flowers" }
+    },
+    "wild": [
+      {
+        "when": { "flags": ["met_nori"], "notFlags": ["lotus_defeated"] },
+        "chance": 0.12, "quiet": 6,
+        "encounters": ["wild_cove_tv", "wild_meadow_crab"]
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_cove_north",
+        "x": 11,
+        "y": 0,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 13, "y": 18, "dir": "up" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_boat",
+        "name": "Little Reed Boat",
+        "x": 12,
+        "y": 14,
+        "w": 2,
+        "h": 1,
+        "asset": "prop.boat",
+        "solid": true,
+        "use": [
+          {
+            "when": { "flags": ["sailed_home"] },
+            "steps": [
+              {
+                "t": "choice",
+                "who": "baba",
+                "text": "Want to see how we fixed the ship and sailed home?",
+                "options": [
+                  { "text": "Sail home again.", "steps": [{ "t": "run", "scene": "scene_ending" }] },
+                  { "text": "Keep exploring.", "steps": [{ "t": "say", "who": "baba", "text": "Let's see what else is on the island." }] }
+                ]
+              }
+            ]
+          },
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "run", "scene": "scene_ending" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "baba", "text": "We've got a nice big hole. We still need two planks, a box of nails and the rest of my crew." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_pebble",
+        "name": "Pebble",
+        "x": 14,
+        "y": 9,
+        "asset": "pebble",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "pebble", "text": "I rang my bell for the boats. Six people waved! I nearly fell off the dock." }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "pebble", "text": "Look! On my Lotus Screen I can ring a harbor bell as loud as I like. Listen!" },
+              { "t": "say", "text": "Ding. A real brass bell hangs beside Pebble, perfectly still." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_beebee_cove",
+        "name": "Bee-Bee",
+        "x": 11,
+        "y": 12,
+        "asset": "beebee",
+        "when": { "flags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "One whole box of nails! Tap the boat and we'll fix it together." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_dragon_cove",
+        "name": "Green Dragon",
+        "x": 14,
+        "y": 12,
+        "asset": "green_dragon",
+        "when": { "flags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "Two planks, just like you asked. Can I have the job that keeps my tail dry?" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_cove_sign",
+        "name": "Harbor Sign",
+        "x": 15,
+        "y": 6,
+        "asset": "prop.sign",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "North: Honeyblossom Village. For ship supplies, follow the path to the red roof of the Boathouse." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_cove_driftwood",
+        "name": "Tidepool Chest",
+        "x": 20,
+        "y": 4,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "driftwood_wand": 1, "home_bell": 1 },
+          "gold": 15,
+          "opened": "chest.open"
+        }
+      },
+      {
+        "id": "chest_cove_pebble",
+        "name": "Driftwood Chest",
+        "x": 4,
+        "y": 7,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "pearl_pebble": 1, "clover_cookie": 2 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "lotus_village": {
+    "name": "Honeyblossom Village",
+    "tiles": [
+      "TTTTTTT^^^^^pppp^^^^^TTTTTTT",
+      "TTT,,,,,,,,fppppf,,,,,,,,TTT",
+      "TT,,P,,,f,,,pppp,,w,,,,w,,TT",
+      "T,,T,AAAAAAApppp,,w,ff,w,,,T",
+      "T,,,,AAAAAAApppp,,w,,,,w,,,T",
+      "T,,,,#######pppp,,ww==ww,,,T",
+      "T,,,,###D###pppp,,ww==ww,,,T",
+      "T,,f,,,,p,,,pppp,,,,pp,,,,,T",
+      "T,,,,,,,pppppppppppppp,,,,,T",
+      "ppppppppppppppppppppppppp,,T",
+      "ppppppppppppppppppppppppp,,T",
+      "ppppppppppppppppp,,,,f,,,f,T",
+      "T,,,f,,,,f,,pppp,,,f,,,f,,,T",
+      "T,,T,CCC,,,,pppp,,P,,f,,,f,T",
+      "T,,T,,,,,,,,pppp,,T,f,,P,,,T",
+      "T,,,,,,f,,,,pppp,,,,,f,,,f,T",
+      "TT,,,P,,,,,,pppp,,T,,f,,,,TT",
+      "TTT,,,,,,,,fppppf,,,,,,,,TTT",
+      "TTTTT,,,,T,,pppp,,T,,,,TTTTT",
+      "TTTTTTTTTTTTppppTTTTTTTTTTTT"
+    ],
+    "legend": {
+      ",": { "asset": "tile.grass", "wild": true },
+      "p": { "asset": "tile.path" },
+      "w": { "asset": "tile.water", "solid": true },
+      "=": { "asset": "tile.bridge" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "P": { "asset": "tile.palm", "solid": true },
+      "f": { "asset": "tile.flowers" },
+      "A": { "asset": "tile.roof", "solid": true },
+      "#": { "asset": "tile.wall", "solid": true },
+      "D": { "asset": "tile.door" },
+      "C": { "asset": "tile.counter", "solid": true }
+    },
+    "wild": [
+      {
+        "when": { "flags": ["met_nori"], "notFlags": ["lotus_defeated"] },
+        "chance": 0.12, "quiet": 6,
+        "encounters": ["wild_village_tv", "wild_village_game", "wild_village_ad"]
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_village_south",
+        "x": 12,
+        "y": 19,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "harbor_cove", "x": 12, "y": 1, "dir": "down" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_village_west",
+        "x": 0,
+        "y": 9,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "sunlit_meadow", "x": 26, "y": 10, "dir": "left" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_village_north",
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_grove", "x": 11, "y": 20, "dir": "up" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_village_teahouse",
+        "x": 8,
+        "y": 6,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "teahouse_interior", "x": 7, "y": 9, "dir": "up" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_village_sign",
+        "name": "Village Signpost",
+        "x": 11,
+        "y": 8,
+        "asset": "prop.sign",
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "West: Breezeclover Meadow and playground. North: Signal Hill. Red roof: the Boathouse." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_pippa",
+        "name": "Pip",
+        "x": 6,
+        "y": 14,
+        "asset": "pippa",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "pippa", "text": "Nori finally saw my stall. I have to give her back the table before supper. Want to trade?" },
+              { "t": "shop", "shop": "shop_pippa" }
+            ]
+          },
+          {
+            "when": { "flags": ["met_pip"] },
+            "steps": [
+              { "t": "say", "who": "pippa", "text": "Look at my high score! Every real sale counts twice. I made up that rule." },
+              { "t": "shop", "shop": "shop_pippa" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "pippa", "text": "Look! I run a shop on my Lotus Screen. Then I thought, what if I could keep the coins?" },
+              { "t": "say", "who": "baba", "text": "Does the babysitter know you're selling things out here?" },
+              { "t": "say", "who": "pippa", "text": "Probably. I told her yesterday. She said, \"Uh-huh, that's nice.\"" },
+              { "t": "flag", "flag": "met_pip" },
+              { "t": "shop", "shop": "shop_pippa" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_mira",
+        "name": "Mira",
+        "x": 17,
+        "y": 10,
+        "asset": "mira",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "mira", "text": "I finished my kite! Now I need a good gust. How hard can you flap those ears?" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "mira", "text": "Come look! Eleven ways to make a kite. Oh! Here's twelve! My Lotus Screen always finds another one." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_toby",
+        "name": "Toby",
+        "x": 3,
+        "y": 8,
+        "asset": "toby",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "toby", "text": "My game's off, so I made my own TV out of a box. I'll do all the silly voices!" },
+              { "t": "run", "scene": "practice" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "toby", "text": "Look! My favorite game is on. See that TV? I made one just like it out of a box!" },
+              { "t": "run", "scene": "practice" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_beebee",
+        "name": "Bee-Bee",
+        "x": 22,
+        "y": 13,
+        "asset": "beebee_screen",
+        "when": { "notFlags": ["bee_rescued", "lotus_defeated"] },
+        "use": [
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 6 }, "item": { "id": "legos" } },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "Bee-Bee! Look what I found!" },
+              { "t": "say", "who": "beebee", "text": "Look, Baba! They're building a castle on my screen!" },
+              { "t": "say", "who": "baba", "text": "Want to help me build one?" },
+              { "t": "say", "who": "beebee", "text": "In a minute." },
+              { "t": "say", "text": "Click. Click. Baba fits two Legos together. A little yellow foot creeps over the edge of the box." },
+              { "t": "say", "who": "baba", "text": "I can't figure out how to make the drawbridge." },
+              { "t": "say", "who": "beebee", "text": "Oh, that's easy. You just... Here, let me show you." },
+              { "t": "say", "text": "Bee-Bee sets his screen face down. He needs all six feet." },
+              { "t": "pause" },
+              { "t": "say", "who": "beebee", "text": "Up. Down. Up. Down. Baba, it works! Let's show Green Dragon!" },
+              { "t": "say", "who": "baba", "text": "Remember our game at the park? Don't Wake the Dragon?" },
+              { "t": "say", "who": "beebee", "text": "I'll meet you by him in the meadow. We'll need the swings, the jungle gym and the trampoline." },
+              { "t": "say", "who": "beebee", "text": "Baba, look what I made you with the leftover bricks! A Lego Heart. You can put it on in Gear." },
+              { "t": "give", "item": "patchwork_charm", "count": 1 },
+              { "t": "flag", "flag": "bee_rescued", "autosave": true }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 3 } },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "Bee-Bee! I've been looking all over for you. Let's get the supplies and go home." },
+              { "t": "say", "who": "beebee", "text": "Home? But I like it here. Look at the tower they're building!" },
+              { "t": "say", "who": "baba", "text": "Remember when we built one out of Legos so tall we had to stand on a pile of books?" },
+              { "t": "say", "who": "beebee", "text": "And you pulled out the bottom book because you wanted to read it!" },
+              { "t": "say", "text": "Bee-Bee giggles. PING! Another show starts. He leans close to the screen." },
+              { "t": "say", "who": "baba", "text": "Bee-Bee? ... Maybe Green Dragon can help." }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 4 } },
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "Green Dragon's in the meadow to the west. I'll come too. Just one more..." }
+            ]
+          },
+          {
+            "when": { "flags": ["learned_truth"] },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "I should check that chest across the north bridge in the meadow for Legos." }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "beebee", "text": "Look at my new screen! Nori has more in the Boathouse. You can get one too." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_village_pond",
+        "name": "Lily Island Chest",
+        "x": 21,
+        "y": 3,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "mint_tea": 2, "clover_cookie": 1 },
+          "gold": 20,
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "teahouse_interior": {
+    "name": "The Boathouse",
+    "indoor": true,
+    "tiles": [
+      "##############",
+      "#____________#",
+      "#_CCC____CCC_#",
+      "#____________#",
+      "#__rrrrrrrr__#",
+      "#__rrrrrrrr__#",
+      "#__rrrrrrrr__#",
+      "#____________#",
+      "#____________#",
+      "#____________#",
+      "######DD######"
+    ],
+    "legend": {
+      "#": { "asset": "tile.wall", "solid": true },
+      "_": { "asset": "tile.floor" },
+      "r": { "asset": "tile.rug" },
+      "C": { "asset": "tile.counter", "solid": true },
+      "D": { "asset": "tile.door" }
+    },
+    "entities": [
+      {
+        "id": "exit_teahouse_out",
+        "x": 6,
+        "y": 10,
+        "w": 2,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 8, "y": 7, "dir": "down" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_nori",
+        "name": "Nori",
+        "x": 6,
+        "y": 2,
+        "asset": "nori",
+        "use": [
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 2 } },
+            "steps": [
+              { "t": "say", "text": "A sign reads: BOATHOUSE. Ship supplies at the counter. Nori looks after children while you work." },
+              { "t": "say", "who": "baba", "text": "Excuse me. Did a bee and a dragon come in for two planks and a box of nails?" },
+              { "t": "say", "who": "nori", "text": "Oh, yes! I gave them each a Lotus Screen while they waited. Have one!" },
+              { "t": "say", "who": "nori", "text": "Look at this! All the shows you can watch. All the games you can play. You never run out!" },
+              { "t": "say", "who": "baba", "text": "Where are my friends?" },
+              { "t": "say", "who": "nori", "text": "Bee-Bee's watching in the village garden. Green Dragon took his game west to the meadow." },
+              { "t": "say", "who": "nori", "text": "Even out there it works! The Giant Lotus Screen on Signal Hill sends them all over the island." },
+              { "t": "say", "who": "baba", "text": "And the planks?" },
+              { "t": "say", "who": "nori", "text": "Just as soon as this show's over, dear." },
+              { "t": "say", "text": "The show ends. PING! Another one starts. Nori doesn't look up." },
+              { "t": "flag", "flag": "met_nori", "autosave": true }
+            ]
+          },
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "nori", "text": "Your friends took the planks and nails down to the cove. Next time I'll get the supplies first." },
+              {
+                "t": "choice",
+                "who": "nori",
+                "text": "Time for a free rest before you go?",
+                "options": [
+                  {
+                    "text": "Yes, rest and recover!",
+                    "steps": [
+                      { "t": "rest", "cost": 0 },
+                      { "t": "say", "who": "nori", "text": "There. Full Health and Magic, right to the tips of your ears." }
+                    ]
+                  },
+                  {
+                    "text": "No thanks, I'm ready!",
+                    "steps": [{ "t": "say", "who": "nori", "text": "Safe sailing!" }]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "steps": [
+              {
+                "t": "choice",
+                "who": "nori",
+                "text": "Look at this part! You can see from the couch. Rest for free and fill up Health and Magic?",
+                "options": [
+                  {
+                    "text": "Yes, please!",
+                    "steps": [
+                      { "t": "rest", "cost": 0 },
+                      { "t": "say", "text": "Baba wakes up refreshed. Nori is still watching." }
+                    ]
+                  },
+                  {
+                    "text": "Just saying hello!",
+                    "steps": [
+                      { "t": "say", "who": "nori", "text": "Uh-huh, that's nice." }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_rest_cushion",
+        "name": "Boathouse Couch",
+        "x": 11,
+        "y": 5,
+        "asset": "prop.cushion",
+        "use": [
+          {
+            "steps": [
+              {
+                "t": "choice",
+                "text": "There's a bunny-sized dent in this couch. Rest to fill up Health and Magic?",
+                "options": [
+                  {
+                    "text": "Curl up and rest (Free)",
+                    "steps": [
+                      { "t": "rest", "cost": 0 },
+                      { "t": "say", "who": "baba", "text": "That dent fits me exactly." }
+                    ]
+                  },
+                  {
+                    "text": "Not right now",
+                    "steps": [
+                      { "t": "say", "who": "baba", "text": "Save my spot!" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_lotus_bowl",
+        "name": "Spare Tablet",
+        "x": 2,
+        "y": 3,
+        "asset": "prop.lotus_bowl",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "text": "The tablet is off. In the dark glass, two ears wiggle." }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "text": "The tablet on the counter says, \"Are you still watching?\"" },
+              { "t": "say", "who": "baba", "text": "I haven't even touched it." },
+              { "t": "say", "text": "\"Great! Here's another one.\"" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_teahouse_basket",
+        "name": "Welcome Basket",
+        "x": 11,
+        "y": 8,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "sun_berry_tart": 1, "mint_tea": 1 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "sunlit_meadow": {
+    "name": "Breezeclover Meadow",
+    "tiles": [
+      "^^^^^^TTTTTTTTTTTTTTTTTTTTTT",
+      "^^^R,,,,,w,,,,,,,f,,,,,f,,TT",
+      "^^R,,ff,,w,,;;;;;,,,f,,,,,,T",
+      "^R,,f,,f,w,,;;;;;,,,,,f,,,,T",
+      "^,,,R,,,,w,,;;;;;,,,ppppp,,T",
+      "^,,,,,,,,==,,;;;,,,,p,,,p,,T",
+      "^,,;;;;,,w,,,,,,,,,,p,,,f,,T",
+      "^,,;;;;,,w,,f,,,,pppp,,,,,,T",
+      "^,,;;;;,,w,,,,,ppp,,,,,,,,,T",
+      "^R,,,,,,,w,,,ppp,,,;;;;;pppp",
+      "^R,f,,,,,w,,pp,,,,,;;;;;pppp",
+      "^,,,,,,,,w,,p,,,,,,;;;;;pppp",
+      "^,,R,,,,,w,,pp,,,f,,,,,,,,,T",
+      "^,,,,,,,,w,,,pp,,,,,,,,,,,,T",
+      "^,,;;;;,,==,,,ppp,,;;;;,,,,T",
+      "^,,;;;;,,w,,,,,pp,,;;;;,,,,T",
+      "^,,f,,,,,w,,f,,,p,,;;;;,,,TT",
+      "^^R,,,,,,w,,,,,,pp,,,,,,,TTT",
+      "^^^RR,,,,w,,,,T,,T,,,,,,TTTT",
+      "^^^^^^^^^wTTTTTTTTTTTTTTTTTT"
+    ],
+    "legend": {
+      ",": { "asset": "tile.grass" },
+      ";": { "asset": "tile.clover", "wild": true },
+      "p": { "asset": "tile.path" },
+      "w": { "asset": "tile.water", "solid": true },
+      "=": { "asset": "tile.bridge" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "R": { "asset": "tile.rock", "solid": true },
+      "f": { "asset": "tile.flowers" }
+    },
+    "wild": [
+      {
+        "when": { "flags": ["met_nori"], "notFlags": ["lotus_defeated"] },
+        "chance": 0.14,
+        "quiet": 6,
+        "encounters": [
+          "wild_meadow_puff",
+          "wild_meadow_hopper",
+          "wild_meadow_crab",
+          "wild_meadow_duo"
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_meadow_east",
+        "x": 27,
+        "y": 9,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 1, "y": 10, "dir": "right" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_legos",
+        "name": "Box of Legos",
+        "x": 5, "y": 2,
+        "asset": "chest.bricks",
+        "chest": { "items": { "legos": 1 }, "opened": "chest.open" }
+      },
+      {
+        "id": "jungle_gym",
+        "name": "Jungle Gym",
+        "x": 16, "y": 5,
+        "asset": "prop.jungle_gym_broken",
+        "when": { "notFlags": ["gym_fixed"] },
+        "use": [
+          {
+            "steps": [
+              {
+                "t": "choice", "text": "Jungle gym. The top bar wobbles. Tighten it?",
+                "options": [
+                  {
+                    "text": "Repair",
+                    "steps": [
+                      { "t": "flag", "flag": "gym_fixed", "autosave": true },
+                      { "t": "say", "text": "Baba tightens the bolts and gives the bar a tug. Solid!" },
+                      { "t": "run", "scene": "check_playground" }
+                    ]
+                  },
+                  { "text": "Maybe later", "steps": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "gym_ready",
+        "name": "Jungle Gym",
+        "x": 16, "y": 5,
+        "asset": "prop.jungle_gym_repaired",
+        "when": { "flags": ["gym_fixed"] },
+        "use": [{ "steps": [{ "t": "say", "text": "The jungle gym is ready. Even the top bar is steady." }] }]
+      },
+      {
+        "id": "trampoline",
+        "name": "Trampoline",
+        "x": 16, "y": 10,
+        "asset": "prop.trampoline_broken",
+        "when": { "notFlags": ["trampoline_fixed"] },
+        "use": [
+          {
+            "steps": [
+              {
+                "t": "choice", "text": "Trampoline. Three springs have come loose. Hook them back on?",
+                "options": [
+                  {
+                    "text": "Repair",
+                    "steps": [
+                      { "t": "flag", "flag": "trampoline_fixed", "autosave": true },
+                      { "t": "say", "text": "Click. Click. Click. Baba gives the trampoline one test bounce. Then five more." },
+                      { "t": "run", "scene": "check_playground" }
+                    ]
+                  },
+                  { "text": "Maybe later", "steps": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "trampoline_ready",
+        "name": "Trampoline",
+        "x": 16, "y": 10,
+        "asset": "prop.trampoline_repaired",
+        "when": { "flags": ["trampoline_fixed"] },
+        "use": [{ "steps": [{ "t": "say", "text": "All the springs are in place. The trampoline is ready." }] }]
+      },
+      {
+        "id": "swings",
+        "name": "Swings",
+        "x": 16, "y": 14,
+        "asset": "prop.swings_broken",
+        "when": { "notFlags": ["swings_fixed"] },
+        "use": [
+          {
+            "steps": [
+              {
+                "t": "choice", "text": "Swings. The chains are twisted into knots. Untangle them?",
+                "options": [
+                  {
+                    "text": "Repair",
+                    "steps": [
+                      { "t": "flag", "flag": "swings_fixed", "autosave": true },
+                      { "t": "say", "text": "Baba spins each seat the other way until both swings hang straight." },
+                      { "t": "run", "scene": "check_playground" }
+                    ]
+                  },
+                  { "text": "Maybe later", "steps": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "swings_ready",
+        "name": "Swings",
+        "x": 16, "y": 14,
+        "asset": "prop.swings_repaired",
+        "when": { "flags": ["swings_fixed"] },
+        "use": [{ "steps": [{ "t": "say", "text": "The swings are ready. There's room for two and a tail." }] }]
+      },
+      {
+        "id": "npc_green_dragon",
+        "name": "Green Dragon",
+        "x": 22,
+        "y": 4,
+        "asset": "green_dragon_screen",
+        "when": { "notFlags": ["grove_opened", "lotus_defeated"] },
+        "use": [
+          {
+            "when": { "flags": ["bee_rescued", "playground_ready"] },
+            "steps": [{ "t": "run", "scene": "dont_wake_the_dragon" }]
+          },
+          {
+            "when": { "flags": ["bee_rescued"] },
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "You can play on my screen. The playground out here is broken." },
+              { "t": "say", "who": "beebee", "text": "Tap each sign to fix the playground, Baba. I'll keep him company." }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 6 } },
+            "steps": [
+              { "t": "say", "who": "baba", "text": "I'll take the Legos back to Bee-Bee in the garden." }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 5 } },
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "That box of Legos? It's in the chest across the top bridge. Way over to the left." }
+            ]
+          },
+          {
+            "when": { "quest": { "id": "lotus_island", "stage": 4 } },
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "Look, Baba! I can jump from the bottom of this tower all the way to the top!" },
+              { "t": "say", "who": "baba", "text": "Remember when we rode our bicycles to the park and raced up the jungle gym?" },
+              { "t": "say", "who": "green_dragon", "text": "My tail won. You came second. I came third." },
+              { "t": "say", "who": "baba", "text": "Let's go get Bee-Bee and play here!" },
+              { "t": "say", "who": "green_dragon", "text": "No thanks. I want to stay here and play this game forever." },
+              { "t": "say", "text": "PING! Green Dragon starts another climb. Grass has grown all the way up to the swing seats." },
+              {
+                "t": "if", "when": { "item": { "id": "legos" } },
+                "then": [{ "t": "say", "who": "baba", "text": "I bet Bee-Bee would put down his screen for these Legos I found." }],
+                "else": [{ "t": "say", "who": "green_dragon", "text": "If you want to build a tower, there are Legos in the chest across the north bridge." }]
+              },
+              { "t": "flag", "flag": "learned_truth" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "green_dragon", "text": "Hi, Baba. Is Bee-Bee still in the village garden? Tell him I'm just finishing a game." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dragon_playing",
+        "name": "Green Dragon",
+        "x": 22, "y": 4,
+        "asset": "green_dragon",
+        "when": { "flags": ["grove_opened"], "notFlags": ["lotus_defeated"] },
+        "use": [{ "steps": [{ "t": "say", "who": "green_dragon", "text": "We'll get the planks and nails as soon as Nori looks up. You head for Signal Hill!" }] }]
+      },
+      {
+        "id": "npc_beebee_meadow",
+        "name": "Bee-Bee",
+        "x": 20,
+        "y": 4,
+        "asset": "beebee",
+        "when": { "flags": ["bee_rescued"], "notFlags": ["lotus_defeated"] },
+        "use": [
+          {
+            "when": { "flags": ["grove_opened"] },
+            "steps": [{ "t": "say", "who": "beebee", "text": "The way to Signal Hill is north from the village." }]
+          },
+          {
+            "when": { "flags": ["playground_ready"] },
+            "steps": [{ "t": "say", "who": "beebee", "text": "Everything's fixed! Let's play Don't Wake the Dragon. Go stand by Green Dragon and talk to him." }]
+          },
+          {
+            "steps": [{ "t": "say", "who": "beebee", "text": "We need all three spots for our game. Look for the signs on the left. Tap one and pick Repair." }]
+          }
+        ]
+      },
+      {
+        "id": "chest_meadow_ribbon",
+        "name": "Clover Chest",
+        "x": 4,
+        "y": 16,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "clover_ribbon": 1, "clover_cookie": 2 },
+          "gold": 18,
+          "opened": "chest.open"
+        }
+      },
+      {
+        "id": "chest_meadow_pebbles",
+        "name": "Brookside Chest",
+        "x": 15,
+        "y": 16,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "pearl_pebble": 2, "home_bell": 1 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  },
+  "lotus_grove": {
+    "name": "Signal Hill",
+    "tiles": [
+      "^^^^^^^wwwwwwwwww^^^^^^^",
+      "^^^^wwwmmmmmmmmmmwww^^^^",
+      "^^^wmmmmmmmmmmmmmmmmw^^^",
+      "^^wmmm**mmmmmmmm**mmmw^^",
+      "^^wmm***mmmmmmmm***mmw^^",
+      "^Tmm****mmm**mmm****mmT^",
+      "^Tm*****mmm**mmm*****mT^",
+      "^Tmm,,***mmmmmm***,,mmT^",
+      "^Tmm,,****mmmm****,,mmT^",
+      "^^T******mmmmmm******T^^",
+      "^^Tw****mmmmmmmm****wT^^",
+      "^^Tww***mm****mm***wwT^^",
+      "^^^Twww**mmmmmm**wwwT^^^",
+      "^^^^wwwwwww==wwwwwww^^^^",
+      "^^^Twww,,,mmmm,,,wwwT^^^",
+      "^^Tww,,,,mmmmmm,,,,wwT^^",
+      "^^T,,f,,,mmmmmm,,,f,,T^^",
+      "^T,,f,,,,mmmmmm,,,,f,,T^",
+      "^T,,,,,,,,mmmm,,,,,,,,T^",
+      "^^T,,,,,,mmmmmm,,,,,,T^^",
+      "^^^TT,,,,mmmmmm,,,,TT^^^",
+      "^^^^^TTTTTmmmmTTTTT^^^^^"
+    ],
+    "legend": {
+      ",": { "asset": "tile.grass" },
+      "m": { "asset": "tile.marble" },
+      "*": { "asset": "tile.petals", "wild": true },
+      "w": { "asset": "tile.water", "solid": true },
+      "=": { "asset": "tile.bridge" },
+      "^": { "asset": "tile.cliff", "solid": true },
+      "T": { "asset": "tile.tree", "solid": true },
+      "f": { "asset": "tile.flowers" }
+    },
+    "wild": [
+      {
+        "when": { "flags": ["lotus_refused"], "notFlags": ["lotus_defeated"] },
+        "chance": 0.22,
+        "quiet": 7,
+        "encounters": [
+          "wild_grove_dew",
+          "wild_grove_vine",
+          "wild_grove_pair"
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_grove_south",
+        "x": 10,
+        "y": 21,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              { "t": "travel", "to": { "map": "lotus_village", "x": 13, "y": 1, "dir": "down" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "npc_elder_calla",
+        "name": "Elder Calla",
+        "x": 9,
+        "y": 15,
+        "asset": "elder_calla",
+        "use": [
+          {
+            "when": { "flags": ["lotus_defeated"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "Hear that? Somebody's ringing the boat bell down in Driftwood Cove." }
+            ]
+          },
+          {
+            "when": { "flags": ["briar_cleared"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "The Giant Lotus Screen is at the top. You can see it from both treasure chests!" }
+            ]
+          },
+          {
+            "when": { "flags": ["lotus_refused"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "I watch from the couch at the Boathouse when I'm tired. You can rest there for free." }
+            ]
+          },
+          {
+            "when": { "flags": ["grove_opened"] },
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "Tap the gate on the bridge! It always knows just what you'd like to watch." }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "say", "who": "elder_calla", "text": "Look at all these sunsets on my screen! I can watch a hundred a day, even at noon!" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_vine_arch",
+        "name": "Locked Gate",
+        "x": 11,
+        "y": 13,
+        "w": 2,
+        "h": 1,
+        "asset": "prop.lotus_arch",
+        "solid": true,
+        "when": { "notFlags": ["grove_opened"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "The gate is locked. Help Bee-Bee and Green Dragon in the village and meadow first." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_clinging_briar",
+        "name": "Autoplay Gate",
+        "x": 11,
+        "y": 13,
+        "w": 2,
+        "h": 1,
+        "asset": "prop.briar",
+        "solid": true,
+        "when": { "flags": ["grove_opened"], "notFlags": ["briar_cleared"] },
+        "use": [
+          {
+            "when": { "notFlags": ["lotus_refused"] },
+            "steps": [
+              { "t": "run", "scene": "scene_temptation" }
+            ]
+          },
+          {
+            "steps": [
+              { "t": "run", "scene": "scene_briar_rematch" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_lotus_heart",
+        "name": "Giant Lotus Screen",
+        "x": 11,
+        "y": 3,
+        "w": 2,
+        "h": 2,
+        "asset": "great_lotus",
+        "solid": true,
+        "when": { "notFlags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "run", "scene": "scene_boss_lotus" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prop_lotus_bud",
+        "name": "Dark Screen",
+        "x": 11,
+        "y": 3,
+        "w": 2,
+        "h": 2,
+        "asset": "prop.lotus_bud",
+        "solid": true,
+        "when": { "flags": ["lotus_defeated"] },
+        "use": [
+          {
+            "steps": [
+              { "t": "say", "text": "In the dark glass, Baba can see the whole island behind him." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chest_grove_bonnet",
+        "name": "West Hill Chest",
+        "x": 3,
+        "y": 7,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "star_bonnet": 1, "sun_berry_tart": 1 },
+          "opened": "chest.open"
+        }
+      },
+      {
+        "id": "chest_grove_wand",
+        "name": "East Hill Chest",
+        "x": 20,
+        "y": 7,
+        "asset": "chest.closed",
+        "chest": {
+          "items": { "sunbeam_bell_staff": 1, "mint_tea": 1 },
+          "opened": "chest.open"
+        }
+      }
+    ]
+  }
+}

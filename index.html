@@ -2,21 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#161735">
-    <title>Super Stuffed Adventures</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f6f7c">
+    <meta name="description" content="Help Baba Bunny rescue his friends from the Lotus Screens, mend their ship and sail home.">
+    <title>The Island of Lotus Eaters</title>
     <link rel="icon" href="/heart.svg">
     <link rel="manifest" href="/src/app.webmanifest">
     <style>
-      body { margin: 0; background: #161735; color: #ffedbe; }
-      main { height: 100dvh; display: grid; place-content: center; }
-      canvas { display: block; max-width: 100vw; max-height: 100dvh; image-rendering: pixelated; }
+      /* Only what the first paint needs. Everything else is in src/ui/theme.css. */
+      body { margin: 0; background: #0f6f7c; color: #fff6df; font: 600 1.25rem/1.4 system-ui, sans-serif; }
+      .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; text-align: center; padding: 2rem; }
+      .boot-waves { width: 96px; height: 12px; background: repeating-linear-gradient(90deg, #7fd9cc 0 12px, #1fa3a3 12px 24px); animation: boot 1s steps(4) infinite; }
+      @keyframes boot { to { background-position-x: 24px; } }
+      @media (prefers-reduced-motion: reduce) { .boot-waves { animation: none; } }
     </style>
   </head>
   <body>
-    <main id="preview" aria-label="Super Stuffed Adventures title preview">
-      <noscript>This preview requires JavaScript.</noscript>
+    <div id="world" aria-hidden="true"></div>
+    <main id="ui">
+      <div class="boot" role="status">
+        <div class="boot-waves"></div>
+        <p>Sailing to the island…</p>
+        <noscript>This game needs JavaScript turned on.</noscript>
+      </div>
     </main>
+    <div id="notices" role="status" aria-live="polite"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,10 +1,16 @@
 {
-  "name": "Super Stuffed Adventures",
-  "short_name": "Super Stuffed",
+  "id": "/",
+  "name": "The Island of Lotus Eaters",
+  "short_name": "Lotus Eaters",
+  "description": "Help Baba Bunny rescue his friends from the Lotus Screens, mend their ship and sail home.",
+  "lang": "en",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#161735",
-  "theme_color": "#161735",
+  "orientation": "any",
+  "background_color": "#0f6f7c",
+  "theme_color": "#0f6f7c",
+  "categories": ["games"],
   "icons": [
     { "src": "/heart.svg", "sizes": "any", "type": "image/svg+xml" }
   ]

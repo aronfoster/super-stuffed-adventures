@@ -1,0 +1,194 @@
+{
+  "characters": {
+    "baba": {
+      "name": "Baba Bunny",
+      "portrait": "baba",
+      "description": "A long-eared sailor. He reads the bedtime stories and does all the voices."
+    },
+    "beebee": {
+      "name": "Bee-Bee",
+      "portrait": "beebee",
+      "description": "A six-legged builder. He can hold a whole castle together while he finds the last brick."
+    },
+    "green_dragon": {
+      "name": "Green Dragon",
+      "portrait": "green_dragon",
+      "description": "A champion climber. He has the longest tail and the loudest roar in the park."
+    },
+    "pebble": {
+      "name": "Pebble",
+      "portrait": "pebble",
+      "description": "Driftwood Cove's smiling harbor greeter."
+    },
+    "nori": {
+      "name": "Nori",
+      "portrait": "nori",
+      "description": "The Boathouse babysitter. She looks after kids while sailors mend their ships."
+    },
+    "pippa": {
+      "name": "Pip",
+      "portrait": "pippa",
+      "description": "A boy who plays a shopkeeping game. Now he runs a real shop right under Nori's nose."
+    },
+    "mira": {
+      "name": "Mira",
+      "portrait": "mira",
+      "description": "A village weaver learning to make kites."
+    },
+    "toby": {
+      "name": "Toby",
+      "portrait": "toby",
+      "description": "An island kid who loves a friendly practice battle."
+    },
+    "elder_calla": {
+      "name": "Elder Calla",
+      "portrait": "elder_calla",
+      "description": "The keeper of the gate on Signal Hill."
+    },
+    "great_lotus": {
+      "name": "Giant Lotus Screen",
+      "portrait": "great_lotus",
+      "description": "It sends endless shows and games to every Lotus Screen on the island."
+    }
+  },
+  "heroes": {
+    "baba": {
+      "asset": "baba",
+      "battleAsset": "baba",
+      "base": { "hp": 38, "mp": 16, "attack": 11, "defense": 6, "speed": 8 },
+      "growth": { "hp": 9, "mp": 3, "attack": 4, "defense": 2, "speed": 2 },
+      "skills": [
+        { "level": 1, "skill": "ear_thump" },
+        { "level": 1, "skill": "cozy_breath" },
+        { "level": 2, "skill": "burrow_bounce" },
+        { "level": 3, "skill": "brave_chime" },
+        { "level": 4, "skill": "homeward_heart" }
+      ],
+      "affinities": {
+        "breeze": 0.75,
+        "sweet": 1.25
+      },
+      "strengths": "Steady against gusts and sudden bursts of sound.",
+      "weaknesses": "Flashing screens hit a little harder."
+    }
+  },
+  "skills": {
+    "ear_thump": {
+      "name": "Ear Thump",
+      "description": "A lively double-flop bop with Baba's wide plush ears.",
+      "cost": 3,
+      "target": "enemy",
+      "power": 1.45,
+      "asset": "fx.thump"
+    },
+    "cozy_breath": {
+      "name": "Cozy Breath",
+      "description": "Take a calm breath and steady your stuffing. Heals 16 health.",
+      "cost": 4,
+      "target": "self",
+      "heal": 16,
+      "asset": "fx.heal"
+    },
+    "burrow_bounce": {
+      "name": "Hop Whirl",
+      "description": "Spring in a lively spin that bumps every foe at once.",
+      "cost": 5,
+      "target": "enemies",
+      "power": 1.2,
+      "asset": "fx.wind"
+    },
+    "brave_chime": {
+      "name": "Brave Chime",
+      "description": "A ringing leap as loud as three bicycle bells.",
+      "cost": 6,
+      "target": "enemy",
+      "power": 1.85,
+      "asset": "fx.spark"
+    },
+    "homeward_heart": {
+      "name": "Homeward Heart",
+      "description": "Think of home and your friends. Heals 34 health.",
+      "cost": 7,
+      "target": "self",
+      "heal": 34,
+      "asset": "fx.heal"
+    },
+    "enemy_breeze_bump": {
+      "name": "Commercial Break",
+      "description": "A very loud commercial interrupts the show.",
+      "cost": 2,
+      "target": "enemy",
+      "power": 1.15,
+      "element": "breeze",
+      "asset": "fx.wind"
+    },
+    "enemy_leap_boop": {
+      "name": "One More Level",
+      "description": "The finish line jumps away at the last second.",
+      "cost": 2,
+      "target": "enemy",
+      "power": 1.2,
+      "asset": "fx.thump"
+    },
+    "enemy_bubble_splash": {
+      "name": "Autoplay",
+      "description": "The next show starts before you can press Stop.",
+      "cost": 3,
+      "target": "enemy",
+      "power": 1.2,
+      "element": "breeze",
+      "asset": "fx.wind"
+    },
+    "enemy_sweet_mist": {
+      "name": "Fake X Button",
+      "description": "Tap the little X and an even bigger ad pops up.",
+      "cost": 3,
+      "target": "enemy",
+      "power": 1.15,
+      "element": "sweet",
+      "asset": "fx.petal"
+    },
+    "enemy_vine_tug": {
+      "name": "Cable Tug",
+      "description": "A charging cord loops around your feet.",
+      "cost": 3,
+      "target": "enemy",
+      "power": 1.3,
+      "asset": "fx.vine"
+    },
+    "enemy_petal_gust": {
+      "name": "Fast Forward",
+      "description": "A gust of wind as the pictures race by.",
+      "cost": 3,
+      "target": "enemy",
+      "power": 1.2,
+      "element": "breeze",
+      "asset": "fx.wind"
+    },
+    "enemy_nectar_sip": {
+      "name": "Recharge",
+      "description": "Plugs in to recover Health.",
+      "cost": 4,
+      "target": "self",
+      "heal": 12,
+      "asset": "fx.heal"
+    },
+    "boss_lotus_lullaby": {
+      "name": "Just One More",
+      "description": "A new video and another round start at the same time.",
+      "cost": 5,
+      "target": "enemy",
+      "power": 1.35,
+      "element": "sweet",
+      "asset": "fx.petal"
+    },
+    "boss_golden_bloom": {
+      "name": "Replay",
+      "description": "Rewinds the action to heal 12 health.",
+      "cost": 6,
+      "target": "self",
+      "heal": 12,
+      "asset": "fx.heal"
+    }
+  }
+}

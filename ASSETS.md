@@ -1,6 +1,6 @@
 # Creative assets and credits
 
-The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The title preview draws the scenery in code. No commercial art pack, family reference image, recording or third-party story is included.
+The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The project uses provisional PNGs for characters, scenery, terrain, effects and illustrated scenes. The story is an original retelling of the ancient Lotus Eaters episode in Book 9 of Homer's *Odyssey*. No modern translation, other third-party text, commercial art pack, family reference image or recording is included.
 
 This policy grants no blanket license to future artwork, writing, characters, fonts, music, sound effects or voices. Rights remain with the respective holders except as specified in each grant. Missing or unclear terms mean the file stays out of this public project.
 
@@ -25,4 +25,12 @@ Run `npm run check` to catch missing fields, duplicate records, missing files an
 
 ## What ships
 
+The SSA-12 script was written in the game data with OpenAI GPT assistance from the owner's screen-time premise, character direction and activity list. Lego is referenced by name.
+
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.
+
+## Lotus Screens exports
+
+The [art guide](LOTUS-ART.md) covers the provisional Lotus Screens exports. These project illustrations were created with OpenAI image generation from project descriptions. They were cropped, resized and stripped of metadata. The map sheets include packed sprites, texture swatches and masked edges. Only the public game exports belong here. The console and toy bricks are unbranded. No commercial sprite packs were used.
+
+The [OpenAI Services Agreement](https://openai.com/policies/services-agreement/) effective January 1, 2026, section 4.1, covers rights in generated output. These exports are included for this public repository and its downloadable offline game. The project reserves any other rights it holds in the art. The software MIT license does not extend to these exports.

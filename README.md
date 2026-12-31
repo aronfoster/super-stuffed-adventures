@@ -2,9 +2,11 @@
 
 A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game. See the [planning guide](PLANNING.md) and [feature checklist](FEATURES.md).
 
-**Current build** — a pixel-art title screen that runs in a browser and reloads offline. It exercises Phaser, TypeScript, and the production PWA build. There is no playable adventure or narration yet.
+**Story draft: The Island of Lotus Eaters.** The ship has a hole. Bee-Bee and Green Dragon go for planks and nails while Baba Bunny gets to work. When they don't come back, Baba finds an island full of happy people watching endless shows and playing endless games. Can he get his friends to put down their Lotus Screens? [V1.md](V1.md) has the walkthrough, story decisions and feature checklist.
 
-## Run locally
+The draft takes its premise from the Lotus Eaters in Book 9 of Homer's *Odyssey*. Screen time takes the place of the lotus. Everything runs locally, including the pretend screens.
+
+## Play it
 
 Use Node.js 24 and npm on Ubuntu. A clean checkout needs no private art packs, credentials, or backend.
 
@@ -15,27 +17,90 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. The development server leaves the service worker off so edits show up immediately.
+Open the local URL that Vite prints and choose **New Game**. To play from the beginning without replacing an older save, use a fresh browser profile. **Continue** keeps your progress, so it can skip new scenes added before your checkpoint.
+
+- **Walk:** Tap a tile. Baba finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. Arrow keys also work on a desktop.
+- **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
+- **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
+- **Battle:** Pick a command, then tap a target if asked. **Defend** shows a guard outline and reduces damage until Baba's next turn. The strip at the top shows the turn order.
+- **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
+- **Recovery:** Use a Sm Healing Potion for Health, a Small Mana Potion for Magic, or a Small Elixir for both. A Phoenix Feather works automatically if Baba is knocked out. Look for these in **Bag** or at Pip's shop.
+- **If Baba loses:** In practice, including screen encounters in the cove, village and meadow, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run check` | Type-check the app and compare the asset inventory with the files on disk |
-| `npm run build` | Run checks and produce the static site, credits and offline worker in `dist/` |
+| `npm run check` | Type-check the app and compare the asset register with the files on disk |
+| `npm test` | Run the rules, data, save, and storage tests without a browser. These include whole-story playthroughs |
+| `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
+| `npm run test:browser` | After building, run the Playwright suite in a touch-enabled browser |
+| `npm run dev:battle` | Open the development-only battle lab for manual testing |
 | `npm run preview` | Serve the last production build on localhost |
 
-To test offline use, run the build and preview commands. Open the preview, wait for the service worker to activate, then switch the browser to Offline in DevTools and reload. The title should still render. Try both tablet orientations. When testing an updated build, close all tabs for the old preview and reopen it online.
+The development server leaves the service worker off, so edits show up immediately.
 
-For Android installation tests, use a dedicated HTTPS origin with the build at its root. The intended home is on `foster.cool`. This repository has no deployment workflow.
+### Browser testing
+
+Add Playwright coverage in `tests/browser/` for every new player-facing feature, along with `npm test` coverage for new rules behavior. In a clean checkout, run `npm ci`, `npm run build` (which runs `npm test`), then `npm run test:browser`. Browser tests use installed Chrome (or set `CHROME_PATH` to a Chrome or Chromium executable) and run against local servers in fresh browser contexts with isolated storage. Use `PWDEBUG=1 npm run test:browser` to step through taps in the Playwright Inspector. `npm test` and `npm run build` need no browser.
+
+To diagnose a play session, append `#debug` to the game URL, enable **Verbose** in the Chrome DevTools Console, and reproduce the issue. Look for `[ssa] action` and `[ssa] beat` entries. Remove `#debug` to stop logging. Logs stay in the console; nothing is uploaded.
+
+### Manual battle testing
+
+Run `npm run dev:battle`, choose an encounter, then choose **Start battle**. You can set the level, equip gear, adjust HP and MP, and add a consumable. The form shows available skills and full HP and MP for that setup. For a direct link, append `/tools/battle.html?encounter=practice_sparring&hp=1&mp=2&item=sun_berry_tart#debug` to the dev server's origin. Omit `hp` and `mp` to start at full strength. For a geared boss fight, use `/tools/battle.html?encounter=boss_great_lotus&level=4&gear.hat=star_bonnet&gear.tool=sunbeam_bell_staff&gear.charm=patchwork_charm#debug`.
+
+**Restart** repeats the same setup; **Change setup** returns to the form. Every run starts with fresh, isolated in-memory storage for saves and settings. The lab is development-only and is excluded from the production build.
+
+## Speech, saves, and offline play
+
+- **No speech in this version.** By owner decision, V1 uses on-screen text only. Narration for beginning readers remains a goal for a later version. **Text size** and **Movement** can be changed under Settings.
+- **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden while Baba is exploring and standing still. For now, manual saves are available only during exploration: Menu › Save › **Save now**. There is no saving during battle. **Continue** from the pre-battle checkpoint starts the fight over. The browser keeps an older save as a backup. If a story scene can't resume after an update, **Continue** can use a working backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
+- **If another tab saves while you're playing.** This tab's next save is blocked. Choose **Reload save** to pick up the saved progress and leave this tab's unsaved progress behind. If there's no save you can load, the game offers **Go to title** instead. **Keep playing** lets you carry on without saving. You can check again for a save to reload with **Save now**.
+- **If the game asks you to update.** Your save is from a newer version. Update the game to continue.
+- **Starting over.** **New Game** asks before it replaces the saved game.
+- **Offline.** Only the production build works offline. Run `npm run build` and `npm run preview`, open the preview once while online, and wait for the service worker to activate. Then reload with DevTools set to Offline. When testing a new build, close every tab of the old preview and reopen it online so the update takes effect.
+- For Android installation tests, use a dedicated HTTPS origin with the build at its root. The intended home is on `foster.cool`. This repository has no deployment workflow.
+
+## How the game is put together
+
+The engine, UI, and map renderer can run a different game with its own data, art, and storage. The rules can be tested without a screen.
+
+| Path | Contents |
+| --- | --- |
+| [`src/data/`](src/data/) | Portable Lotus content as plain JSON: maps as rows of tile letters with a legend, people and chests, items and shops, heroes and skills, enemies and encounters, quests, and scripted scenes |
+| [`src/engine/`](src/engine/) | Rules, routing, battles, quests, save formats, and data validation. No browser or Phaser code |
+| [`src/map/`](src/map/) | Phaser rendering, camera, and map tap handling; the renderer gets game-specific drawing from a `GameArt` adapter |
+| [`src/ui/`](src/ui/) | Screens, menus, battle controls, settings, and the storage interface |
+| [`src/art/lotus/`](src/art/lotus/) | Authored Lotus art adapter: title and map art, atlas frames, portraits, battle sprites, and backdrops |
+
+To run another game, call `launch` from [`src/launch.ts`](src/launch.ts) on a page with `#world`, `#ui`, and `#notices`. Pass `data` (`GameData`), `art` (`GameArt`), `storageKeys`, and a `storage` function. An optional `state` starts directly in play. [`src/main.ts`](src/main.ts) supplies the Lotus data and art, uses browser storage, and registers the production service worker. The [independence test](tests/browser/independence.test.mjs) builds and plays a separate game without Lotus content.
+
+Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the Gear menu reads the slots and labels from the game data.
+
+A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. Loading can drop removed items from the bag or gear. If a pending story scene no longer works with the current game data, the checkpoint is rejected so the game can try the backup. There is a path for converting older save formats. It is tested on a made-up older format, because no earlier saves have shipped. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
+
+### Replacing art
+
+- **Tiles and scenery** use [four PNG sheets](LOTUS-ART.md#map-art). The renderer selects ground, edge and object frames from the map legend. The 16 px movement grid is independent of the art.
+- **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The story flags switch the pictures as the crew fixes the playground and ship and the islanders put down their screens.
+- **Gear** has no graphics in V1. It changes stats only.
+- Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
+
+## Credits
+
+- **Story:** An original retelling, inspired by the Lotus Eaters in Book 9 of Homer's *Odyssey*.
+- **Art** includes provisional AI-assisted project illustrations for the maps, characters, props, battles and story. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms. The build writes credits to `dist/credits.txt`.
 
 ## Design direction
 
-- **Touch first.** Target Android tablets, with desktop browsers for development. Explore the look of late 16-bit pixel art. The preview's resolution and artwork are provisional.
-- **Play before fluent reading.** Include spoken guidance for menus, prompts and other essential text as well as dialogue. Keep text visible and plan for replay and offline listening.
-- **Single player first.** Keep game state independent of Phaser and input devices. That leaves room for future multiplayer without requiring accounts or a server now.
+- **Touch first.** Android tablets are the target, with desktop browsers for development. The look draws on late 16-bit pixel art. The resolution and artwork are provisional.
+- **Play before fluent reading.** Spoken guidance with visible text is still the goal. It is deferred from V1 by owner decision.
+- **Single player first.** Game state is independent of Phaser and input devices. That leaves room for future multiplayer without accounts or a server now.
 - **Design with the kids.** Use the [character sprite notes](SPRITES.md) to compare sketches at tablet size and ask which details make each toy recognizable. Keep the reference photos and playtest notes private.
 
-The game will retell stories from Western literature, mythology, fables and similar sources. Play is turn-based on tile maps with tap-to-walk movement, beginning with one playable character. The first story, the starting character and the remaining mechanics are open.
+The game retells stories from Western literature, mythology, fables, and similar sources. Play is turn-based on tile maps with tap-to-walk movement, beginning with one playable character.
+
+The V1 preview lets us try the screen-time retelling with Baba Bunny as the hero. The Boathouse, battles and items retain their original internal IDs for save and battle lab compatibility. For example, `sun_berry_tart` selects the Small Elixir. [`resumeStory`](src/data/resume.ts) maps the two previous drafts' quest stages to the current story before the engine checks pending dialogue and rewards.
 
 ## Contributing and licensing
 
-Read [AGENTS.md](AGENTS.md) before making changes. The [MIT license](LICENSE) covers the software and associated technical documentation. Creative files have individual terms in the [asset register](assets/manifest.json). See [ASSETS.md](ASSETS.md) before adding art, writing, fonts, music, sound effects or voices.
+Read [AGENTS.md](AGENTS.md) before making changes. The [MIT license](LICENSE) covers the software and associated technical documentation. Creative files have individual terms in the [asset register](assets/manifest.json). See [ASSETS.md](ASSETS.md) before adding art, writing, fonts, music, sound effects, or voices.
