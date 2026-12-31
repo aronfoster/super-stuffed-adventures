@@ -22,14 +22,14 @@ Use YouTrack project `SSA` for tasks and decisions. Check for an existing issue 
 
 ## Implementation
 
-- Keep the first version local and single-player. Represent durable state with serializable data. Keep rules separate from Phaser scenes, browser storage and touch input so they can be tested without rendering. Defer networking.
+- Keep the first version local and single-player. Represent durable state with serializable data. Keep the engine, UI and map renderer reusable with different game data, gear slots and art. Keep rules independent of Phaser, browser storage and input. Defer networking.
 - Use npm and keep the lockfile in sync. Keep tools runnable on Ubuntu. Put project source in `src/`, build utilities in `tools/` and approved creative exports in `assets/files/`.
 - The production build caches the whole preview. Check the download size and update behavior before adding substantial audio or graphics. Keep the worker scoped to this project's origin and cache names.
-- Keep changes focused. Add tests for behavior as it appears. Record consequential decisions in the relevant documentation.
+- Keep changes focused. Add rules tests for new rules behavior and Playwright coverage for every new player-facing feature. Record consequential decisions in the relevant documentation.
 
 ## Verification and handoff
 
 1. Read the task, relevant discussions and current branch changes before editing. Preserve owner decisions and unrelated work.
-2. For code or asset changes, run `npm ci` in a clean checkout and `npm run build`. For UI or PWA changes, test the built preview online and offline in both orientations. Distinguish browser emulation from physical tablet tests.
+2. For code or asset changes, run `npm ci` in a clean checkout, then `npm run build` (which runs the rules tests) and `npm run test:browser`. For UI or PWA changes, test the built preview online and offline in both orientations. Distinguish browser emulation from physical tablet tests.
 3. Review the diff and staged file list for private material, missing credits and accidental generated output. Describe what changed, what was tested and what remains uncertain.
 4. Use a topic branch and PR. Check CI on the proposed commit. Obtain explicit owner approval before merging or deploying. Do not change hosting or the separate genealogy service as part of routine game development.

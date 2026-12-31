@@ -30,16 +30,23 @@ Open the local URL that Vite prints and choose **New Game**.
 | `npm run check` | Type-check the app and compare the asset register with the files on disk |
 | `npm test` | Run the rules, data, save, and storage tests without a browser. These include whole-story playthroughs |
 | `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
-| `npm run test:browser` | After building, test the battle HUD with touch input in headless Chrome |
+| `npm run test:browser` | After building, run the Playwright suite in a touch-enabled browser |
+| `npm run dev:battle` | Open the development-only battle lab for manual testing |
 | `npm run preview` | Serve the last production build on localhost |
 
 The development server leaves the service worker off, so edits show up immediately.
 
 ### Browser testing
 
-Run `npm run build` and then `npm run test:browser`. Tests in `tests/browser/` use installed Chrome (or set `CHROME_PATH` to a Chrome or Chromium executable). Each test starts a loopback preview on a temporary port and uses a fresh browser context with its own save. Use `PWDEBUG=1 npm run test:browser` to step through taps in the Playwright Inspector. `npm test` and `npm run build` need no browser.
+Add Playwright coverage in `tests/browser/` for every new player-facing feature, along with `npm test` coverage for new rules behavior. In a clean checkout, run `npm ci`, `npm run build` (which runs `npm test`), then `npm run test:browser`. Browser tests use installed Chrome (or set `CHROME_PATH` to a Chrome or Chromium executable) and run against local servers in fresh browser contexts with isolated storage. Use `PWDEBUG=1 npm run test:browser` to step through taps in the Playwright Inspector. `npm test` and `npm run build` need no browser.
 
 To diagnose a play session, append `#debug` to the game URL, enable **Verbose** in the Chrome DevTools Console, and reproduce the issue. Look for `[ssa] action` and `[ssa] beat` entries. Remove `#debug` to stop logging. Logs stay in the console; nothing is uploaded.
+
+### Manual battle testing
+
+Run `npm run dev:battle`, choose an encounter, optionally set starting HP and MP or add a consumable, then choose **Start battle**. To open a setup directly, append `/tools/battle.html?encounter=practice_sparring&hp=1&mp=2&item=sun_berry_tart#debug` to the dev server's origin.
+
+**Restart** repeats the same setup; **Change setup** returns to the form. Every run starts with fresh, isolated in-memory storage for saves and settings. The lab is development-only and is excluded from the production build.
 
 ## Speech, saves, and offline play
 
@@ -51,23 +58,26 @@ To diagnose a play session, append `#debug` to the game URL, enable **Verbose** 
 
 ## How the game is put together
 
-Rules, data, and drawing are kept separate. This keeps the whole game small and portable, and the rules can be tested without a screen.
+The engine, UI, and map renderer can run a different game with its own data, art, and storage. The rules can be tested without a screen.
 
 | Path | Contents |
 | --- | --- |
-| `src/data/` | The game itself as plain JSON: maps as rows of tile letters with a legend, people and chests, items and the shop, the hero, skills, enemies and encounters, quests, and scripted scenes |
-| `src/engine/` | Turn-based rules, routes, battles, quests, saves, and a data checker. No browser or Phaser code |
-| `src/map/` | The Phaser map renderer. It also draws the characters, portraits, battle sprites, and backdrops in code |
-| `src/art/` | The table that maps tile names to frames in the environment atlas |
-| `src/ui/` | Screens, menus, battle UI, settings, and browser storage |
-| `tests/` | Node tests for rules, data, saves, and storage |
+| [`src/data/`](src/data/) | Portable Lotus content as plain JSON: maps as rows of tile letters with a legend, people and chests, items and shops, heroes and skills, enemies and encounters, quests, and scripted scenes |
+| [`src/engine/`](src/engine/) | Rules, routing, battles, quests, save formats, and data validation. No browser or Phaser code |
+| [`src/map/`](src/map/) | Phaser rendering, camera, and map tap handling; the renderer gets game-specific drawing from a `GameArt` adapter |
+| [`src/ui/`](src/ui/) | Screens, menus, battle controls, settings, and the storage interface |
+| [`src/art/lotus/`](src/art/lotus/) | Authored Lotus art adapter: title and map art, atlas frames, portraits, battle sprites, and backdrops |
+
+To run another game, call `launch` from [`src/launch.ts`](src/launch.ts) on a page with `#world`, `#ui`, and `#notices`. Pass `data` (`GameData`), `art` (`GameArt`), `storageKeys`, and a `storage` function. An optional `state` starts directly in play. [`src/main.ts`](src/main.ts) supplies the Lotus data and art, uses browser storage, and registers the production service worker. The [independence test](tests/browser/independence.test.mjs) builds and plays a separate game without Lotus content.
+
+Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the Gear menu reads the slots and labels from the game data.
 
 A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. When a save loads, the game checks it and drops references to content an update removed. There is a path for converting older save formats. It is tested on a made-up older format, because no earlier saves have shipped. A battle is never saved in progress. Saving during a battle keeps the moment before it began. `npm test` checks that every reference in the data resolves and that the story can be finished.
 
 ### Replacing art
 
-- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also includes a few extra frames that the game does not use yet (the 48×48 hut, `tile.water.ripple`, and three `npc.*` sprites). [`src/art/lotusEnvironment.ts`](src/art/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The game needs this file to start. Water, shorelines, and any prop or townsperson key without a frame are drawn in code.
-- **Characters and backdrops:** These are original pixel art drawn in code in `src/map/`. Baba's map sprite is 32×32, anchored at his feet and mirrored for left and right. Battle sprites and portraits are 64×64, the largest foe is 96×96, and scene backdrops are 320×180. The map scales by whole numbers, at least 2×, to stay crisp.
+- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also includes a few extra frames that the game does not use yet (the 48×48 hut, `tile.water.ripple`, and three `npc.*` sprites). [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The Lotus adapter needs this file to start. Water, shorelines, and any prop or townsperson key without a frame are drawn in code.
+- **Characters and backdrops:** These are original pixel art drawn in code in `src/art/lotus/`. Baba's map sprite is 32×32, anchored at his feet and mirrored for left and right. Battle sprites and portraits are 64×64, the largest foe is 96×96, and scene backdrops are 320×180. The map scales by whole numbers, at least 2×, to stay crisp.
 - **Gear** has no graphics in V1. It changes stats only.
 - Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
 
