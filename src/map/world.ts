@@ -288,13 +288,13 @@ function prop(p: Pixels, id: string, x: number, y: number) {
 // Draw each silhouette once, feet at bottom center. Leave the ground shadow out.
 const masks = new Map<string, ImageData>()
 export function fieldMask(asset: string) {
-  if (LOTUS_ENVIRONMENT_FRAMES[asset] || (asset.startsWith('prop.') && asset !== 'prop.boat')) return
+  if (LOTUS_ENVIRONMENT_FRAMES[asset]) return
   const cached = masks.get(asset)
   if (cached) return cached
   const size = 3 * T
   const p = pixels(size)
   const id = asset.split('.').at(-1)!
-  if (asset === 'prop.boat') prop(p, id, size / 2, size - 1)
+  if (asset.startsWith('prop.')) prop(p, id, size / 2, size - 1)
   else drawFriend(p, id, size / 2, size - 1)
   const mask = p.ctx.getImageData(0, 0, size, size)
   masks.set(asset, mask)
