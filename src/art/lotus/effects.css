@@ -1,4 +1,18 @@
-.spark.spark-spark { background: var(--gold-light); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
-.spark.spark-wind { background: repeating-linear-gradient(#e9fffa 0 10px, transparent 10px 22px); clip-path: polygon(0 20%, 80% 0, 100% 40%, 60% 60%, 100% 80%, 20% 100%, 0 60%, 40% 40%); }
-.spark.spark-petal { background: conic-gradient(#ffd3dd 0 25%, var(--accent) 0 50%, #ffd3dd 0 75%, var(--accent) 0); clip-path: polygon(50% 0, 64% 30%, 100% 14%, 74% 50%, 100% 86%, 64% 70%, 50% 100%, 36% 70%, 0 86%, 26% 50%, 0 14%, 36% 30%); }
-.spark.spark-vine { background: linear-gradient(#a5e07c 50%, var(--leaf) 0); clip-path: polygon(0 70%, 30% 20%, 60% 42%, 100% 0, 78% 60%, 48% 72%, 20% 100%); }
+/* Impact, wind, recovery and digital interference, in that order. */
+.spark:is(.spark-hit, .spark-thump, .spark-spark, .spark-wind, .spark-heal, .spark-glitch, .spark-vine, .spark-petal) {
+  background: url('/lotus-effects.png') no-repeat 0 0 / 400% 100%;
+  clip-path: none;
+  image-rendering: pixelated;
+}
+.spark.spark-wind { background-position-x: 33.3333%; }
+.spark.spark-heal { background-position-x: 66.6667%; }
+.spark:is(.spark-glitch, .spark-vine, .spark-petal) { background-position-x: 100%; }
+
+/* Keep the ship, the tablet and all three friends visible above dialogue in either orientation. */
+#ui:has(> .cutscene + .scene) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: linear-gradient(#102541, #133b50 70%, var(--sea-deep));
+}
+#ui > .cutscene:has(+ .scene) { position: static; min-height: 0; object-fit: contain; object-position: center; }
+#ui > .cutscene + .scene { position: relative; padding-top: 2rem; }

@@ -8,11 +8,155 @@
     "credit": "Copyright (c) 2026 aronfoster"
   },
   {
+    "path": "lotus-boathouse.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Workshop interior. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-boss.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Giant Lotus Screen poses. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-cove.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Cove battle background. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-edges.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Shoreline, riverbank, path and pier transitions. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-effects.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Impact, wind, healing and screen glitch effects. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-ending.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Homeward journey. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-enemies.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Four screen enemies in idle, attack and hurt poses. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
     "path": "lotus-environment.png",
-    "creator": "Kenney (Kenney Vleugels), with 16×16 Roguelike conversion by Lynn Evers; Kurt Gabriel Sotelo (Shade)",
-    "source": "Selected 16×16 art from Kenney Tiny Town 1.1 (https://opengameart.org/content/tiny-town), Tiny Dungeon 1.0 (https://opengameart.org/content/tiny-dungeon), Roguelike/RPG pack (2015-03-19 release, https://opengameart.org/content/roguelikerpg-pack-1700-tiles), and Shade's Puny World v1 overworld sheet (https://opengameart.org/content/16x16-puny-world-tileset). Cropped and repacked; selected tiles recolored, adjoining hut tiles assembled, and selected ground tiles composited.",
-    "license": "CC0-1.0",
-    "evidence": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.en (linked by the included License.txt in each Kenney download; Puny World is marked CC0 on the creator's source page)",
-    "credit": "Attribution optional. Art by Kenney (www.kenney.nl), Lynn Evers (Roguelike conversion), and Kurt Gabriel Sotelo (Shade)."
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Island ground, water, cliffs and building materials. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-field.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Field-scale portraits of the party and islanders, walking frames and tablet. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-grove.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Grove battle background. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-meadow.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Playground battle background. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-opening.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Shipwreck. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-party.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Project plush characters, portraits, tablet and field and battle poses. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-props.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Ship, boathouse, furniture, stall, toy bricks, playground repairs, tablet and crew with screens. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-scenery.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Trees, rocks, flowers, shells, signs and treasure chests. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-temptation.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Baba and the tablet. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-title.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Island panorama. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-village.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Boathouse, workshop fittings, furniture, posts, exit marker, water effects and shadow. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
+    "path": "lotus-villagers.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Islanders with and without screens. Provisional project art made with OpenAI image generation and exported as an indexed PNG. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
   }
 ]

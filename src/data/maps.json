@@ -382,7 +382,7 @@
         "name": "Bee-Bee",
         "x": 22,
         "y": 13,
-        "asset": "beebee",
+        "asset": "beebee_screen",
         "when": { "notFlags": ["bee_rescued", "lotus_defeated"] },
         "use": [
           {
@@ -696,14 +696,14 @@
         "id": "chest_legos",
         "name": "Box of Legos",
         "x": 5, "y": 2,
-        "asset": "chest.closed",
+        "asset": "chest.bricks",
         "chest": { "items": { "legos": 1 }, "opened": "chest.open" }
       },
       {
         "id": "jungle_gym",
         "name": "Jungle Gym",
         "x": 16, "y": 5,
-        "asset": "prop.sign",
+        "asset": "prop.jungle_gym_broken",
         "when": { "notFlags": ["gym_fixed"] },
         "use": [
           {
@@ -730,7 +730,7 @@
         "id": "gym_ready",
         "name": "Jungle Gym",
         "x": 16, "y": 5,
-        "asset": "chest.open",
+        "asset": "prop.jungle_gym_repaired",
         "when": { "flags": ["gym_fixed"] },
         "use": [{ "steps": [{ "t": "say", "text": "The jungle gym is ready. Even the top bar is steady." }] }]
       },
@@ -738,7 +738,7 @@
         "id": "trampoline",
         "name": "Trampoline",
         "x": 16, "y": 10,
-        "asset": "prop.sign",
+        "asset": "prop.trampoline_broken",
         "when": { "notFlags": ["trampoline_fixed"] },
         "use": [
           {
@@ -765,7 +765,7 @@
         "id": "trampoline_ready",
         "name": "Trampoline",
         "x": 16, "y": 10,
-        "asset": "chest.open",
+        "asset": "prop.trampoline_repaired",
         "when": { "flags": ["trampoline_fixed"] },
         "use": [{ "steps": [{ "t": "say", "text": "All the springs are in place. The trampoline is ready." }] }]
       },
@@ -773,7 +773,7 @@
         "id": "swings",
         "name": "Swings",
         "x": 16, "y": 14,
-        "asset": "prop.sign",
+        "asset": "prop.swings_broken",
         "when": { "notFlags": ["swings_fixed"] },
         "use": [
           {
@@ -800,7 +800,7 @@
         "id": "swings_ready",
         "name": "Swings",
         "x": 16, "y": 14,
-        "asset": "chest.open",
+        "asset": "prop.swings_repaired",
         "when": { "flags": ["swings_fixed"] },
         "use": [{ "steps": [{ "t": "say", "text": "The swings are ready. There's room for two and a tail." }] }]
       },
@@ -809,7 +809,7 @@
         "name": "Green Dragon",
         "x": 22,
         "y": 4,
-        "asset": "green_dragon",
+        "asset": "green_dragon_screen",
         "when": { "notFlags": ["grove_opened", "lotus_defeated"] },
         "use": [
           {

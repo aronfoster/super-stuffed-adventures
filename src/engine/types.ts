@@ -34,6 +34,8 @@ export interface GameData {
   /** Named step lists, run with { t: 'run', scene }. */
   scenes: Record<Id, Step[]>;
   maps: Record<Id, MapDef>;
+  /** Optional field sprite and dialogue portrait substitutions after a story flag. */
+  artVariants?: Record<AssetKey, { flag: Id; asset: AssetKey }>;
 }
 
 export interface CharacterDef { name: string; portrait?: AssetKey; description?: string }

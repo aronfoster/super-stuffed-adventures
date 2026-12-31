@@ -196,7 +196,7 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
 
   // Opening cutscene starts main quest
   assert.equal(game.view().mode, 'say')
-  assert.equal(game.view().backdrop, 'backdrop.sail_home')
+  assert.equal(game.view().backdrop, 'backdrop.opening')
   drainStory(game)
   assert.equal(game.view().mode, 'explore')
   assert.equal(game.view().map.id, 'harbor_cove')

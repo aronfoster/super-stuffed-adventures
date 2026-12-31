@@ -114,6 +114,7 @@
       { "t": "flag", "flag": "grove_opened", "autosave": true }
     ],
     "scene_temptation": [
+      { "t": "backdrop", "asset": "backdrop.temptation" },
       { "t": "say", "text": "A little screen slides out of the gate. On it, a tiny ship is racing across a bathtub." },
       { "t": "say", "who": "baba", "text": "That's just like the boats we used to make out of soap boxes!" },
       { "t": "say", "who": "great_lotus", "text": "Pick a boat. See who wins." },
@@ -127,6 +128,7 @@
             "text": "Put it down and cross.",
             "steps": [
               { "t": "say", "who": "baba", "text": "I've got a ship of my own. And two friends waiting for me." },
+              { "t": "backdrop", "asset": null },
               { "t": "flag", "flag": "lotus_refused" },
               { "t": "say", "text": "Baba puts down the screen. A huge PLAY button slams across the bridge." },
               { "t": "run", "scene": "scene_briar_rematch" }
@@ -137,6 +139,7 @@
             "steps": [
               { "t": "say", "text": "The red boat wins by a spoonful! PING! The next race starts. PING! And the next." },
               { "t": "say", "who": "baba", "text": "Hang on. I only picked one." },
+              { "t": "backdrop", "asset": null },
               { "t": "say", "text": "Baba steps back. The gate is still counting down." },
               { "t": "flag", "flag": "watched_race", "autosave": true },
               { "t": "say", "who": "baba", "text": "I'll try the gate again when I'm ready." }

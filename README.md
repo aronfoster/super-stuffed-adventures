@@ -21,7 +21,7 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 
 - **Walk:** Tap a tile. Baba finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. Arrow keys also work on a desktop.
 - **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
-- **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Until the art pass, an open toolbox (the open chest sprite) marks each repaired spot.
+- **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
 - **Battle:** Pick a command, then tap a target if asked. **Defend** shows a guard outline and reduces damage until Baba's next turn. The strip at the top shows the turn order.
 - **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
 - **If Baba loses:** In practice, including screen encounters in the cove, village and meadow, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
@@ -79,16 +79,15 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 ### Replacing art
 
-- **Tiles and scenery:** `assets/files/lotus-environment.png` is a 128×80 atlas of 16×16 pixel tiles. Village buildings are assembled from these tiles. The atlas also includes a few extra frames that the game does not use yet (the 48×48 hut, `tile.water.ripple`, and three `npc.*` sprites). [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps keys such as `tile.grass` or `chest.closed` to rectangles in it. To replace a tile, draw over the same rectangle at the same size, or move the frame and update its coordinates. The Lotus adapter needs this file to start. Water, shorelines, and any prop or townsperson key without a frame are drawn in code.
-- **Characters and backdrops:** These are original pixel art drawn in code in `src/art/lotus/`. Baba's map sprite is 32×32, anchored at his feet and mirrored for left and right. Battle sprites and portraits are 64×64, the largest foe is 96×96, and scene backdrops are 320×180. The map scales by whole numbers, at least 2×, to stay crisp.
+- **Tiles and scenery** use [four PNG sheets](LOTUS-ART.md#map-art). The renderer selects ground, edge and object frames from the map legend. The 16 px movement grid is independent of the art.
+- **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The story flags switch the pictures as the crew fixes the playground and ship and the islanders put down their screens.
 - **Gear** has no graphics in V1. It changes stats only.
 - Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
 
 ## Credits
 
 - **Story:** An original retelling, inspired by the Lotus Eaters in Book 9 of Homer's *Odyssey*.
-- **Environment tiles:** Selected CC0 pixel art by Kenney (www.kenney.nl), Lynn Evers (Roguelike conversion), and Kurt Gabriel Sotelo (Shade), cropped, recolored, and repacked for this game. Attribution is optional under CC0, and the creators are credited here anyway. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms.
-- **Everything else:** The title, characters, portraits, battle art, and backdrops are original to the project. The build writes all credits to `dist/credits.txt`.
+- **Art** includes provisional AI-assisted project illustrations for the maps, characters, props, battles and story. See [ASSETS.md](ASSETS.md) and the [asset register](assets/manifest.json) for sources and terms. The build writes credits to `dist/credits.txt`.
 
 ## Design direction
 
