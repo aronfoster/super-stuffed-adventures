@@ -34,6 +34,8 @@ export interface GameData {
   /** Named step lists, run with { t: 'run', scene }. */
   scenes: Record<Id, Step[]>;
   maps: Record<Id, MapDef>;
+  /** Optional field sprite and dialogue portrait substitutions after a story flag. */
+  artVariants?: Record<AssetKey, { flag: Id; asset: AssetKey }>;
 }
 
 export interface CharacterDef { name: string; portrait?: AssetKey; description?: string }
@@ -197,7 +199,7 @@ export type Step =
   | { t: 'shop'; shop: Id }                                               // *
   | { t: 'battle'; encounter: Id }                                        // *
   | { t: 'backdrop'; asset: AssetKey | null }                             // full-screen cutscene art, null clears
-  | { t: 'flag'; flag: Id; off?: boolean }
+  | { t: 'flag'; flag: Id; off?: boolean; autosave?: boolean }
   | { t: 'give'; item: Id; count?: number }
   | { t: 'take'; item: Id; count?: number }
   | { t: 'gold'; amount: number }

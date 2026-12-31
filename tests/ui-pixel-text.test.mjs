@@ -3,7 +3,7 @@ import test from 'node:test'
 import { pixelRuns, titleWords } from '../src/ui/pixel-text.ts'
 
 test('the title uses the last two words for emphasis, with plain text for unsupported glyphs', () => {
-  assert.deepEqual(titleWords('Island of the Lotus Eaters'), { over: 'ISLAND OF THE', main: ['LOTUS', 'EATERS'] })
+  assert.deepEqual(titleWords('The Island of Lotus Eaters'), { over: 'THE ISLAND OF', main: ['LOTUS', 'EATERS'] })
   assert.deepEqual(titleWords('Star Trail'), { over: '', main: ['STAR', 'TRAIL'] })
   assert.deepEqual(titleWords('Orbit'), { over: '', main: ['ORBIT'] })
   assert.equal(titleWords('Étoile'), null)

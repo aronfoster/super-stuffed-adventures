@@ -3,7 +3,9 @@ import test from 'node:test'
 import { drawSprite, sprite } from '../src/art/lotus/characters.ts'
 import { drawActors } from '../src/art/lotus/world.ts'
 import { terrain } from '../src/art/lotus/lotusEnvironment.ts'
-import { maps } from '../src/data/index.ts'
+import { data, maps } from '../src/data/index.ts'
+import { Game } from '../src/engine/index.ts'
+import { lotusState } from './helpers/lotus.mjs'
 
 // Record the field drawing commands without Phaser or a browser.
 function surface() {
@@ -65,7 +67,7 @@ test('repairs and putting down a screen switch frames without moving the feet', 
 })
 
 test('each island map uses in-bounds PNG frames for its terrain and scenery', t => {
-  const sheets = { environment: [256, 256], edges: [72, 48], scenery: [128, 128], village: [128, 160], props: [256, 256] }
+  const sheets = { environment: [256, 256], edges: [72, 48], scenery: [128, 128], village: [128, 160], props: [256, 320] }
   const layer = surface()
   const used = new Set()
   globalThis.document = { createElement: () => ({ getContext: () => layer.ctx }) }
@@ -84,4 +86,39 @@ test('each island map uses in-bounds PNG frames for its terrain and scenery', t 
     assert.ok(groundTiles >= width * height, map.name)
   }
   for (const name of ['environment', 'edges', 'scenery', 'village']) assert.ok(used.has(sheets[name]), name)
+})
+
+test('story flags change the crew, islanders, equipment and ship independently', () => {
+  function view(map, flags, who) {
+    const state = lotusState()
+    state.at.map = map
+    state.flags = flags
+    if (who) state.queue = [{ t: 'say', who, text: 'Hello!' }]
+    const { entities, say } = new Game(data, { state }).view()
+    return {
+      field: Object.fromEntries(entities.map(e => [e.id, e.asset])),
+      portrait: say?.portrait,
+    }
+  }
+  const village = view('lotus_village', [])
+  assert.equal(village.field.npc_beebee, 'beebee_screen')
+  const broken = view('sunlit_meadow', [])
+  assert.equal(broken.field.chest_legos, 'chest.bricks')
+  assert.equal(broken.field.npc_green_dragon, 'green_dragon_screen')
+  assert.equal(broken.field.jungle_gym, 'prop.jungle_gym_broken')
+  const partial = view('sunlit_meadow', ['bee_rescued', 'gym_fixed'])
+  assert.equal(partial.field.npc_beebee_meadow, 'beebee')
+  assert.equal(partial.field.gym_ready, 'prop.jungle_gym_repaired')
+  assert.equal(partial.field.swings, 'prop.swings_broken')
+  assert.equal(partial.field.trampoline, 'prop.trampoline_broken')
+
+  const before = view('teahouse_interior', [], 'nori')
+  const after = view('teahouse_interior', ['lotus_defeated'], 'nori')
+  assert.equal(before.field.npc_nori, before.portrait)
+  assert.equal(after.field.npc_nori, after.portrait)
+  assert.notDeepEqual(sprite(before.portrait), sprite(after.portrait))
+  assert.equal(after.field.prop_lotus_bowl, 'prop.tablet_off')
+  const boat = flags => sprite(view('harbor_cove', flags).field.prop_boat)
+  assert.deepEqual(boat(['lotus_defeated']), sprite('prop.ship_damaged'))
+  assert.deepEqual(boat(['lotus_defeated', 'sailed_home']), sprite('prop.ship_repaired'))
 })

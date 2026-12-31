@@ -93,8 +93,8 @@ test('Sun-Berry Tart and Cozy Breath update both meters through the enemy turn a
   await button(/^Cozy Breath/).tap()
   await atCommands(33, 4)
   assert.deepEqual(await hits.jsonValue(), [
-    expected(37, 8), expected(32, 8), // Tart, then Petal Puff
-    expected(38, 4), expected(33, 4), // Cozy Breath caps HP, then Petal Puff
+    expected(37, 8), expected(32, 8), // Tart, then Commercial TV
+    expected(38, 4), expected(33, 4), // Cozy Breath caps HP, then Commercial TV
   ])
 
   for (let i = 0; i < 2; i++) {

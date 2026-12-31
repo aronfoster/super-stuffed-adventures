@@ -18,9 +18,9 @@ class Player {
 
   do(action) {
     const events = ok(this.game, action);
-    // Only a battle the player asked for, such as Toby's practice, may happen before Baba refuses the lotus.
+    // Screens wake after Nori introduces them, and go quiet when the boss falls.
     const ambush = action.t === 'step' && events.find((e) => e.t === 'battle');
-    assert.ok(!ambush || this.game.state.flags.includes('lotus_refused'), `${ambush?.encounter} interrupts the peaceful island`);
+    assert.ok(!ambush || (has(this, 'met_nori') && !has(this, 'lotus_defeated')), `${ambush?.encounter} interrupts the peaceful island`);
     // Closing the app at any autosave must leave a game that carries on.
     const autosave = events.some((e) => e.t === 'autosave');
     if (autosave) this.autosaves?.push(this.game.save());
@@ -126,19 +126,27 @@ function nextMap(from, to) {
 
 const has = (p, flag) => p.game.state.flags.includes(flag);
 
-function collectStar(p) {
+function findFriends(p) {
   p.visit('harbor_cove', 'chest_cove_driftwood');
   p.visit('teahouse_interior', 'npc_nori');
   p.visit('lotus_village', 'npc_beebee');
   p.visit('sunlit_meadow', 'npc_green_dragon');
   assert.ok(has(p, 'learned_truth'));
-  p.visit('sunlit_meadow', 'prop_patchwork_star');
+  p.visit('sunlit_meadow', 'chest_legos');
+  assert.equal(p.game.state.bag.legos, 1);
+}
+
+function rescueDragon(p) {
+  for (const spot of ['jungle_gym', 'trampoline', 'swings']) p.visit('sunlit_meadow', spot);
+  p.visit('sunlit_meadow', 'npc_green_dragon');
+  assert.ok(has(p, 'grove_opened'));
 }
 
 function toTheBridge(p, answer = 0) {
-  collectStar(p);
+  findFriends(p);
   p.visit('lotus_village', 'npc_beebee');
-  assert.ok(has(p, 'grove_opened'));
+  assert.ok(has(p, 'bee_rescued'));
+  rescueDragon(p);
   p.wear();
   p.visit('teahouse_interior', 'prop_rest_cushion');
   p.visit('lotus_grove', 'prop_clinging_briar', answer);
@@ -166,16 +174,19 @@ function finish(p) {
 
 test('the shipped story data has no broken references', () => assert.deepEqual(checkData(data), []));
 
-test('renaming the charm during the Star handoff recovers the previous autosave and reaches the briar', () => {
+test('renaming the charm while Bee-Bee joins Green Dragon recovers the previous autosave and reaches the gate', () => {
   const p = new Player(1);
-  collectStar(p);
+  findFriends(p);
   p.autosaves = [];
   p.visit('lotus_village', 'npc_beebee');
-  const [backup, current] = p.autosaves.slice(-2);
-  assert.equal(backup.state.bag.patchwork_star, 1);
-  assert.equal(current.state.bag.patchwork_star, undefined);
+  // The final checkpoint is after the gift. Check recovery mid-conversation.
+  const [backup, current] = p.autosaves.slice(-3);
+  assert.equal(backup.state.quests.lotus_island, 6);
+  assert.equal(backup.state.at.map, 'lotus_village');
   assert.equal(current.state.quests.lotus_island, 7);
-  assert.ok(current.state.queue.some((step) => step.flag === 'grove_opened'));
+  assert.equal(backup.state.bag.legos, 1);
+  assert.equal(current.state.bag.legos, undefined);
+  assert.ok(current.state.queue.some((step) => step.flag === 'bee_rescued'));
 
   // Rename both the item definition and the reward in the updated story.
   const updated = JSON.parse(JSON.stringify(data).replaceAll('"patchwork_charm"', '"renamed_charm"'));
@@ -192,7 +203,8 @@ test('renaming the charm during the Star handoff recovers the previous autosave 
   p.game = new Game(updated, { state: loaded.value });
   p.visit('lotus_village', 'npc_beebee');
   assert.equal(p.game.state.bag.renamed_charm, 1);
-  assert.ok(has(p, 'grove_opened'));
+  assert.ok(has(p, 'bee_rescued'));
+  rescueDragon(p);
   p.visit('lotus_grove', 'prop_clinging_briar');
   assert.ok(p.autosaves.some((file) => file.state.queue[0]?.encounter === 'story_clinging_briar'));
 });

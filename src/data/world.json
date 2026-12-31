@@ -1,6 +1,16 @@
 {
   "version": 1,
-  "title": "Island of the Lotus Eaters",
+  "title": "The Island of Lotus Eaters",
+  "artVariants": {
+    "prop.boat": { "flag": "sailed_home", "asset": "prop.ship_repaired" },
+    "prop.lotus_bowl": { "flag": "lotus_defeated", "asset": "prop.tablet_off" },
+    "pebble": { "flag": "lotus_defeated", "asset": "npc.cap" },
+    "pippa": { "flag": "lotus_defeated", "asset": "npc.shopkeeper" },
+    "mira": { "flag": "lotus_defeated", "asset": "npc.lilac" },
+    "toby": { "flag": "lotus_defeated", "asset": "npc.red" },
+    "nori": { "flag": "lotus_defeated", "asset": "npc.babysitter" },
+    "elder_calla": { "flag": "lotus_defeated", "asset": "npc.sailor" }
+  },
   "start": {
     "at": {
       "map": "harbor_cove",
@@ -15,14 +25,19 @@
       "mint_tea": 1
     },
     "steps": [
-      { "t": "backdrop", "asset": "backdrop.arrival" },
-      { "t": "say", "text": "A wild summer squall blew Baba Bunny's little boat across the sea." },
-      { "t": "say", "text": "When the clouds cleared, warm golden sun shone over a quiet island." },
-      { "t": "pause" },
-      { "t": "say", "who": "baba", "text": "Phew, my ears are still damp! Wait, where are Bee-Bee and Green Dragon?" },
-      { "t": "say", "who": "baba", "text": "They were right beside me before the waves rolled in. I hope they are safe." },
+      { "t": "backdrop", "asset": "backdrop.opening" },
+      { "t": "say", "text": "Halfway home, Green Dragon spots a little blue fish under his feet." },
+      { "t": "say", "who": "green_dragon", "text": "Baba? Should I be able to see a fish through the bottom of our ship?" },
+      { "t": "say", "who": "baba", "text": "Quick, put your tail over that hole!" },
+      { "t": "say", "text": "With a very wet tail for a plug, the three friends sail to the Island of Lotus Eaters." },
+      { "t": "say", "who": "baba", "text": "I'll pull out the rotten boards. We need two new planks and a box of nails." },
+      { "t": "say", "who": "beebee", "text": "There's a sign for the Boathouse! Green Dragon and I will get them." },
       { "t": "backdrop", "asset": null },
-      { "t": "flag", "flag": "intro_done" },
+      { "t": "say", "text": "Baba gets to work. He pulls out the boards, scrapes off the barnacles and oils the hinges." },
+      { "t": "pause" },
+      { "t": "say", "text": "He counts the nails he took out. Twice. Still no Bee-Bee. Still no Green Dragon." },
+      { "t": "say", "who": "baba", "text": "They should be back by now. I'd better go look for them." },
+      { "t": "flag", "flag": "ship_damaged" },
       { "t": "quest", "id": "lotus_island" },
       { "t": "safe" }
     ]

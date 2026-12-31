@@ -25,6 +25,8 @@ Run `npm run check` to catch missing fields, duplicate records, missing files an
 
 ## What ships
 
+The SSA-12 script was written in the game data with OpenAI GPT assistance from the owner's screen-time premise, character direction and activity list. Lego is referenced by name.
+
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.
 
 ## Lotus Screens exports

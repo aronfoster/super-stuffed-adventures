@@ -2,9 +2,9 @@
 
 A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game. See the [planning guide](PLANNING.md) and [feature checklist](FEATURES.md).
 
-**Current preview: Island of the Lotus Eaters.** A short, complete, turn-based adventure for touch screens. A storm washes Baba Bunny ashore on a sunny island, and he sets out to find his friends and get everyone home. You tap to walk, talk to islanders, open chests, shop, rest, and fight turn-based battles that lead to an ending. Baba Bunny is the only playable character. Bee-Bee and Green Dragon appear in the story. The art is provisional, and the script, plot, and balance are pending owner review. [V1.md](V1.md) lists what this version includes and how to check each feature.
+**Story draft: The Island of Lotus Eaters.** The ship has a hole. Bee-Bee and Green Dragon go for planks and nails while Baba Bunny gets to work. When they don't come back, Baba finds an island full of happy people watching endless shows and playing endless games. Can he get his friends to put down their Lotus Screens? [V1.md](V1.md) has the walkthrough, story decisions and feature checklist.
 
-The story is an original retelling of the Lotus Eaters episode in Book 9 of Homer's *Odyssey*, the ancient Greek epic. It is written for this project and does not include any modern translation.
+The draft takes its premise from the Lotus Eaters in Book 9 of Homer's *Odyssey*. Screen time takes the place of the lotus. Everything runs locally, including the pretend screens.
 
 ## Play it
 
@@ -17,13 +17,14 @@ npm ci
 npm run dev
 ```
 
-Open the local URL that Vite prints and choose **New Game**.
+Open the local URL that Vite prints and choose **New Game**. To play from the beginning without replacing an older save, use a fresh browser profile. **Continue** keeps your progress, so it can skip new scenes added before your checkpoint.
 
 - **Walk:** Tap a tile. Baba finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. Arrow keys also work on a desktop.
 - **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
+- **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
 - **Battle:** Pick a command, then tap a target if asked. **Defend** shows a guard outline and reduces damage until Baba's next turn. The strip at the top shows the turn order.
 - **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
-- **If Baba loses:** In friendly practice, including meadow fights, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
+- **If Baba loses:** In practice, including screen encounters in the cove, village and meadow, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
 
 | Command | Purpose |
 | --- | --- |
@@ -79,7 +80,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 ### Replacing art
 
 - **Tiles and scenery** use [four PNG sheets](LOTUS-ART.md#map-art). The renderer selects ground, edge and object frames from the map legend. The 16 px movement grid is independent of the art.
-- **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The older script and battle names still run against the new pictures while the story rewrite is in progress.
+- **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The story flags switch the pictures as the crew fixes the playground and ship and the islanders put down their screens.
 - **Gear** has no graphics in V1. It changes stats only.
 - Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
 
@@ -97,7 +98,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 The game retells stories from Western literature, mythology, fables, and similar sources. Play is turn-based on tile maps with tap-to-walk movement, beginning with one playable character.
 
-The planning guide leaves the first story, the starting character, and some mechanics open. The V1 preview lets us try provisional choices: the Lotus Eaters story, Baba Bunny as the hero, and a first version of the battle and exploration rules.
+The V1 preview lets us try the screen-time retelling with Baba Bunny as the hero. The Boathouse and several battles retain their original internal IDs for save and battle lab compatibility. [`resumeStory`](src/data/resume.ts) maps the two previous drafts' quest stages to the current story before the engine checks pending dialogue and rewards.
 
 ## Contributing and licensing
 

@@ -110,6 +110,21 @@ const facingBoss = (change = () => {}, random) => {
   return game;
 };
 
+test('a story can checkpoint a flag immediately, without autosaving unrelated flags', () => {
+  const game = make(s => {
+    s.queue = [
+      { t: 'say', text: 'Begin' }, { t: 'flag', flag: 'seen' },
+      { t: 'say', text: 'Again' }, { t: 'flag', flag: 'fixed', autosave: true },
+      { t: 'say', text: 'Finished' },
+    ];
+  });
+  assert.deepEqual(ok(game, { t: 'next' }), []);
+  assert.deepEqual(ok(game, { t: 'next' }), [{ t: 'autosave', reason: 'progress' }]);
+  const state = loadSave(game.save(), game.data);
+  assert.deepEqual(state.flags, ['seen', 'fixed']);
+  assert.equal(state.queue[0].text, 'Finished');
+});
+
 test('sample world has no broken references, and mistakes are found', () => {
   assert.deepEqual(checkData(world()), []);
   const data = world();

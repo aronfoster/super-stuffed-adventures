@@ -270,6 +270,8 @@ function run(c: Context, step: Step) {
     case 'flag':
       s.flags = s.flags.filter((f) => f !== step.flag);
       if (!step.off) s.flags.push(step.flag);
+      // Optional progress (e.g. a repair) can happen before its quest stage.
+      if (step.autosave) c.events.push({ t: 'autosave', reason: 'progress' });
       return;
     case 'give': return gain(c, { [step.item]: step.count ?? 1 });
     case 'take': return addItem(s, step.item, -(step.count ?? 1));

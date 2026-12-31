@@ -78,6 +78,11 @@ export function buildView(data: GameData, s: GameState): GameView {
   const mode = modeOf(s);
   const first = s.battle ? undefined : s.queue[0];
   const who = first?.t === 'say' || first?.t === 'choice' ? first.who : undefined;
+  const picture = (key?: string) => {
+    if (!key) return null;
+    const variant = data.artVariants?.[key];
+    return variant && s.flags.includes(variant.flag) ? variant.asset : key;
+  };
   const speaker = who === undefined ? undefined : data.characters[who];
   const bag = Object.keys(s.bag).map((id) => itemView(data, s, id));
 
@@ -106,9 +111,9 @@ export function buildView(data: GameData, s: GameState): GameView {
     player: { x: s.at.x, y: s.at.y, dir: s.at.dir, asset: data.heroes[s.party[0].id].asset },
     entities: present(map, s).map((e) => ({
       id: e.id, name: e.name ?? '', x: e.x, y: e.y, w: e.w ?? 1, h: e.h ?? 1, solid: isSolid(e), tappable: tappable(e, s),
-      asset: (s.opened.includes(e.id) && e.chest?.opened) || (e.asset ?? null),
+      asset: (s.opened.includes(e.id) && e.chest?.opened) || picture(e.asset),
     })),
-    say: first?.t === 'say' || first?.t === 'choice' ? { name: speaker?.name ?? '', portrait: speaker?.portrait ?? null, text: first.text } : null,
+    say: first?.t === 'say' || first?.t === 'choice' ? { name: speaker?.name ?? '', portrait: picture(speaker?.portrait), text: first.text } : null,
     choices: first?.t === 'choice' ? first.options.map((o) => o.text) : [],
     card: first?.t === 'card' ? cardView(data, first.card) : null,
     shop: first?.t === 'shop'

@@ -47,6 +47,10 @@ const sprites: Record<string, Sprite> = {
   'prop.brick_blue': ['props', 13, 16],
   'prop.brick_yellow': ['props', 14, 16],
   'prop.workbench': ['props', 15, 36],
+  'chest.bricks': ['props', 16, 24],
+  beebee_screen: ['props', 17, 32],
+  green_dragon_screen: ['props', 18, 32],
+  'prop.tablet_off': ['props', 19, 32],
 
   television: ['enemies', 0, 30],
   gaming_system: ['enemies', 1, 32],
@@ -54,17 +58,17 @@ const sprites: Record<string, Sprite> = {
   interactive_ad: ['enemies', 3, 32],
 }
 
-// Keep the current adventure playable while its script and maps are being rewritten.
+// Keep established character, encounter and prop keys usable in existing data.
 const aliases: Record<string, string> = {
   'npc.villager': 'npc.red', 'npc.merchant': 'npc.shopkeeper', 'npc.innkeeper': 'npc.babysitter',
   'prop.hut': 'prop.boathouse',
-  pebble: 'npc.cap', pippa: 'npc.shopkeeper', mira: 'npc.lilac_screen',
-  nori: 'npc.babysitter_screen', toby: 'npc.red_screen', elder_calla: 'npc.sailor',
+  pebble: 'npc.cap_screen', pippa: 'npc.shopkeeper_screen', mira: 'npc.lilac_screen',
+  nori: 'npc.babysitter_screen', toby: 'npc.red_screen', elder_calla: 'npc.sailor_screen',
   'prop.boat': 'prop.ship_damaged', 'prop.cushion': 'prop.couch', 'prop.lotus_bowl': 'prop.tablet',
   'prop.star': 'prop.brick_yellow', 'prop.lotus_arch': 'television', 'prop.briar': 'interactive_ad',
   'prop.lotus_bud': 'prop.screen_off', great_lotus: 'lotus_screen',
   petal_puff: 'television', clover_hopper: 'gaming_system', tide_pinchy: 'video_tablet',
-  drowsy_dew: 'video_tablet', sweetvine_snare: 'gaming_system', dream_moth: 'television',
+  drowsy_dew: 'interactive_ad', sweetvine_snare: 'gaming_system', dream_moth: 'video_tablet',
   clinging_briar: 'interactive_ad',
 }
 

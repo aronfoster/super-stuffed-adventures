@@ -3,17 +3,17 @@
     "baba": {
       "name": "Baba Bunny",
       "portrait": "baba",
-      "description": "A gentle plush bunny with wide drooping ears and a brave, loyal heart."
+      "description": "A long-eared sailor. He reads the bedtime stories and does all the voices."
     },
     "beebee": {
       "name": "Bee-Bee",
       "portrait": "beebee",
-      "description": "A cheerful six-legged friend with a warm brown head and a cozy hum."
+      "description": "A six-legged builder. He can hold a whole castle together while he finds the last brick."
     },
     "green_dragon": {
       "name": "Green Dragon",
       "portrait": "green_dragon",
-      "description": "A long, floppy emerald dragon who loves sunny naps and loyal company."
+      "description": "A champion climber. He has the longest tail and the loudest roar in the park."
     },
     "pebble": {
       "name": "Pebble",
@@ -23,32 +23,32 @@
     "nori": {
       "name": "Nori",
       "portrait": "nori",
-      "description": "Kind keeper of the Sunbeam Teahouse."
+      "description": "The Boathouse babysitter. She looks after kids while sailors mend their ships."
     },
     "pippa": {
-      "name": "Pippa",
+      "name": "Pip",
       "portrait": "pippa",
-      "description": "Lively trader at the Honeyblossom Curio Stall."
+      "description": "A boy who plays a shopkeeping game. Now he runs a real shop right under Nori's nose."
     },
     "mira": {
       "name": "Mira",
       "portrait": "mira",
-      "description": "A village weaver who braids golden lotus garlands."
+      "description": "A village weaver learning to make kites."
     },
     "toby": {
       "name": "Toby",
       "portrait": "toby",
-      "description": "A bouncy island kid who loves friendly meadow sparring."
+      "description": "An island kid who loves a friendly practice battle."
     },
     "elder_calla": {
       "name": "Elder Calla",
       "portrait": "elder_calla",
-      "description": "Soft-spoken caretaker of Heartblossom Grove."
+      "description": "The keeper of the gate on Signal Hill."
     },
     "great_lotus": {
-      "name": "Great Lotus",
+      "name": "Giant Lotus Screen",
       "portrait": "great_lotus",
-      "description": "The ancient golden bloom at the heart of the island."
+      "description": "It sends endless shows and games to every Lotus Screen on the island."
     }
   },
   "heroes": {
@@ -68,8 +68,8 @@
         "breeze": 0.75,
         "sweet": 1.25
       },
-      "strengths": "Steady against sea breeze and splashing moves.",
-      "weaknesses": "Sweet lotus pollen hits a little harder."
+      "strengths": "Steady against gusts and sudden bursts of sound.",
+      "weaknesses": "Flashing screens hit a little harder."
     }
   },
   "skills": {
@@ -99,7 +99,7 @@
     },
     "brave_chime": {
       "name": "Brave Chime",
-      "description": "A bright ringing leap that hits hard through sleepy fog.",
+      "description": "A ringing leap as loud as three bicycle bells.",
       "cost": 6,
       "target": "enemy",
       "power": 1.85,
@@ -114,8 +114,8 @@
       "asset": "fx.heal"
     },
     "enemy_breeze_bump": {
-      "name": "Fluff Bounce",
-      "description": "A playful breeze-carried tumble.",
+      "name": "Commercial Break",
+      "description": "A very loud commercial interrupts the show.",
       "cost": 2,
       "target": "enemy",
       "power": 1.15,
@@ -123,16 +123,16 @@
       "asset": "fx.wind"
     },
     "enemy_leap_boop": {
-      "name": "Clover Boop",
-      "description": "A zippy meadow hop-bump.",
+      "name": "One More Level",
+      "description": "The finish line jumps away at the last second.",
       "cost": 2,
       "target": "enemy",
       "power": 1.2,
       "asset": "fx.thump"
     },
     "enemy_bubble_splash": {
-      "name": "Tide Splash",
-      "description": "A cool spray of cove bubbles.",
+      "name": "Autoplay",
+      "description": "The next show starts before you can press Stop.",
       "cost": 3,
       "target": "enemy",
       "power": 1.2,
@@ -140,8 +140,8 @@
       "asset": "fx.wind"
     },
     "enemy_sweet_mist": {
-      "name": "Drowsy Mist",
-      "description": "A puff of honey-sweet lotus pollen.",
+      "name": "Fake X Button",
+      "description": "Tap the little X and an even bigger ad pops up.",
       "cost": 3,
       "target": "enemy",
       "power": 1.15,
@@ -149,33 +149,33 @@
       "asset": "fx.petal"
     },
     "enemy_vine_tug": {
-      "name": "Sweetvine Tug",
-      "description": "A curling golden vine sweep.",
+      "name": "Cable Tug",
+      "description": "A charging cord loops around your feet.",
       "cost": 3,
       "target": "enemy",
       "power": 1.3,
       "asset": "fx.vine"
     },
     "enemy_petal_gust": {
-      "name": "Petal Swirl",
-      "description": "A spinning shower of sunset petals.",
+      "name": "Fast Forward",
+      "description": "A gust of wind as the pictures race by.",
       "cost": 3,
       "target": "enemy",
       "power": 1.2,
       "element": "breeze",
-      "asset": "fx.petal"
+      "asset": "fx.wind"
     },
     "enemy_nectar_sip": {
-      "name": "Golden Dew",
-      "description": "Sips warm lotus dew to recover Health.",
+      "name": "Recharge",
+      "description": "Plugs in to recover Health.",
       "cost": 4,
       "target": "self",
       "heal": 12,
       "asset": "fx.heal"
     },
     "boss_lotus_lullaby": {
-      "name": "Golden Lullaby",
-      "description": "A heavy wave of sweet, sleepy lotus fragrance.",
+      "name": "Just One More",
+      "description": "A new video and another round start at the same time.",
       "cost": 5,
       "target": "enemy",
       "power": 1.35,
@@ -183,8 +183,8 @@
       "asset": "fx.petal"
     },
     "boss_golden_bloom": {
-      "name": "Sunpetal Mend",
-      "description": "Unfurls glowing petals to heal 12 health.",
+      "name": "Replay",
+      "description": "Rewinds the action to heal 12 health.",
       "cost": 6,
       "target": "self",
       "heal": 12,

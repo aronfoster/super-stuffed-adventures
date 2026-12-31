@@ -75,7 +75,7 @@ function borders(p: Pixels, sheet: HTMLImageElement, map: Island, i: number, j: 
     if (!water(id)) return lawn(neighbor) ? 1 : -1
     if (deck(neighbor)) return 4
     if (dusk) return 3
-    return id === 'water' ? 0 : 2
+    return id === 'lotus_water' || lawn(neighbor) ? 2 : 0
   }
   const sides = directions.map(([dx, dy]) => row(baseAt(map, i + dx, j + dy)))
   directions.forEach(([dx, dy], turn) => {
