@@ -359,8 +359,8 @@ button, input { font: inherit; color: inherit; }
 .commands { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; min-height: 76px; transition: opacity 120ms; }
 .commands.is-waiting { opacity: 0; }
 .command { flex: 1; min-width: 0; min-height: 72px; font-size: 1.1rem; }
-.options { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.4rem; max-height: min(13rem, 30vh); overflow: auto; padding: 2px; }
-.option { display: grid; grid-template-columns: 1fr auto; gap: 0 0.8rem; text-align: left; }
+.options { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.4rem; max-height: min(19rem, 45vh); overflow: auto; padding: 2px; }
+.option { display: grid; grid-template-columns: 1fr auto; gap: 0 0.8rem; padding: 0.3rem 0.5rem; text-align: left; overflow-wrap: anywhere; }
 .option-text { grid-column: 1 / -1; font-size: 0.9rem; font-weight: 500; }
 .battle-layer { position: absolute !important; inset: 0; pointer-events: none; }
 .battle-layer > * { pointer-events: auto; }
@@ -371,12 +371,13 @@ button, input { font: inherit; color: inherit; }
   .battle-panel { min-height: 21.5rem; }
   .commands { flex-wrap: wrap; min-height: 10.5rem; align-content: flex-end; }
   .command { flex: 1 1 40%; }
-  .options { flex-basis: 100%; max-height: min(19rem, 30vh); }
+  .options { flex-basis: 100%; max-height: min(19rem, 36vh); }
 }
 /* Little height for the text size: keep the fighters in view and give lists the full width. */
 @media (max-height: 700px) and (orientation: landscape) {
   .battle-panel { min-height: 0; }
   .battle-message { min-height: 1.4em; }
+  .options { max-height: 30vh; }
 }
 /* Choosing from a list needs the width more than the status does. The prompt repeats the magic left. */
 @media (orientation: landscape) {

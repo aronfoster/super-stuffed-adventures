@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkData, Game, loadSave, newGame } from '../src/engine/index.ts';
-import { data } from '../src/data/index.ts';
+import { data, storageKeys } from '../src/data/index.ts';
+import { createStore } from '../src/ui/storage.ts';
 import { ok } from './helpers/actions.mjs';
 
 /** Plays the shipped story the way a tablet player would: taps, answers and battle commands only. */
@@ -21,7 +22,9 @@ class Player {
     const ambush = action.t === 'step' && events.find((e) => e.t === 'battle');
     assert.ok(!ambush || this.game.state.flags.includes('lotus_refused'), `${ambush?.encounter} interrupts the peaceful island`);
     // Closing the app at any autosave must leave a game that carries on.
-    if (this.reload && events.some((e) => e.t === 'autosave')) {
+    const autosave = events.some((e) => e.t === 'autosave');
+    if (autosave) this.autosaves?.push(this.game.save());
+    if (this.reload && autosave) {
       const state = loadSave(JSON.parse(JSON.stringify(this.game.save())), data);
       if (!this.game.state.battle) this.game = new Game(data, { state });
       else assert.equal(new Game(data, { state }).view().battle.phase, 'intro');
@@ -123,13 +126,17 @@ function nextMap(from, to) {
 
 const has = (p, flag) => p.game.state.flags.includes(flag);
 
-function toTheBridge(p, answer = 0) {
+function collectStar(p) {
   p.visit('harbor_cove', 'chest_cove_driftwood');
   p.visit('teahouse_interior', 'npc_nori');
   p.visit('lotus_village', 'npc_beebee');
   p.visit('sunlit_meadow', 'npc_green_dragon');
   assert.ok(has(p, 'learned_truth'));
   p.visit('sunlit_meadow', 'prop_patchwork_star');
+}
+
+function toTheBridge(p, answer = 0) {
+  collectStar(p);
   p.visit('lotus_village', 'npc_beebee');
   assert.ok(has(p, 'grove_opened'));
   p.wear();
@@ -158,6 +165,37 @@ function finish(p) {
 }
 
 test('the shipped story data has no broken references', () => assert.deepEqual(checkData(data), []));
+
+test('renaming the charm during the Star handoff recovers the previous autosave and reaches the briar', () => {
+  const p = new Player(1);
+  collectStar(p);
+  p.autosaves = [];
+  p.visit('lotus_village', 'npc_beebee');
+  const [backup, current] = p.autosaves.slice(-2);
+  assert.equal(backup.state.bag.patchwork_star, 1);
+  assert.equal(current.state.bag.patchwork_star, undefined);
+  assert.equal(current.state.quests.lotus_island, 7);
+  assert.ok(current.state.queue.some((step) => step.flag === 'grove_opened'));
+
+  // Rename both the item definition and the reward in the updated story.
+  const updated = JSON.parse(JSON.stringify(data).replaceAll('"patchwork_charm"', '"renamed_charm"'));
+  assert.deepEqual(checkData(updated), []);
+  assert.throws(() => loadSave(current, updated), /story/);
+  const slots = new Map([
+    [storageKeys.save, JSON.stringify(current)],
+    [storageKeys.save + '.backup', JSON.stringify(backup)],
+  ]);
+  const store = createStore(() => ({ getItem: (key) => slots.get(key) ?? null }), storageKeys);
+  const loaded = store.load((text) => loadSave(JSON.parse(text), updated));
+  assert.equal(loaded.status, 'ok');
+  assert.equal(loaded.recovered, true);
+  p.game = new Game(updated, { state: loaded.value });
+  p.visit('lotus_village', 'npc_beebee');
+  assert.equal(p.game.state.bag.renamed_charm, 1);
+  assert.ok(has(p, 'grove_opened'));
+  p.visit('lotus_grove', 'prop_clinging_briar');
+  assert.ok(p.autosaves.some((file) => file.state.queue[0]?.encounter === 'story_clinging_briar'));
+});
 
 test('the whole story can be finished, reopening the save at every autosave', () => {
   for (let seed = 1; seed <= 20; seed++) {

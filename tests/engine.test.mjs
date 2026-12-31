@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkData, Game, loadSave, newGame } from '../src/engine/index.ts';
+import { checkData, Game, loadSave, newGame, SAVE_VERSION } from '../src/engine/index.ts';
+import { NewerSaveError } from '../src/engine/save.ts';
 import { ok, refused } from './helpers/actions.mjs';
 
 const stats = (hp, mp, attack, defense, speed) => ({ hp, mp, attack, defense, speed });
@@ -415,15 +416,30 @@ test('saves round-trip, convert old versions, survive removed content and refuse
   assert.equal(converted.gold, 10);
 
   const changed = structuredClone(file);
-  Object.assign(changed.state, { at: { map: 'gone', x: 1, y: 1, dir: 'up' }, bag: { gone: 1, bun: 1 }, quests: { gone: 1 }, queue: [{ t: 'run', scene: 'gone' }] });
+  Object.assign(changed.state, { at: { map: 'gone', x: 1, y: 1, dir: 'up' }, bag: { gone: 1, bun: 1 }, quests: { gone: 1 } });
   const repaired = new Game(world(), { state: loadSave(changed, world()) });
-  assert.equal(repaired.view().mode, 'explore');
+  assert.deepEqual(repaired.state.queue, file.state.queue);
   assert.deepEqual([repaired.state.at.map, repaired.state.bag, repaired.state.quests], ['field', { bun: 1 }, {}]);
 
-  for (const bad of [null, {}, { ...file, version: 99 }, { ...file, version: 0 }, ...[
+  changed.state.queue = [{ t: 'run', scene: 'gone' }];
+  assert.throws(() => loadSave(changed, world()), /story/);
+
+  for (const bad of [null, {}, { ...file, version: 0 }, ...[
     { gold: -1 }, { bag: { bun: 'x' } }, { party: [] }, { at: null }, { queue: [{ t: 'choice', text: '' }] }, { flags: 'met' },
   ].map((part) => ({ ...file, state: { ...file.state, ...part } }))]) {
     assert.throws(() => loadSave(bad, world()), /cannot be read/);
+  }
+});
+
+test('a newer save is recognized before reading its state and distinguished from corruption', () => {
+  const newer = { format: 'ssa-save', version: SAVE_VERSION + 1 };
+  assert.throws(() => loadSave(newer, world()), NewerSaveError);
+  assert.throws(() => loadSave({ ...make().save(), ...newer }, world()), NewerSaveError);
+  for (const bad of [
+    { ...newer, format: 'other' }, { ...newer, version: '99' },
+    { ...newer, version: SAVE_VERSION + 0.5 }, { ...newer, version: SAVE_VERSION },
+  ]) {
+    assert.throws(() => loadSave(bad, world()), (e) => e instanceof Error && !(e instanceof NewerSaveError));
   }
 });
 

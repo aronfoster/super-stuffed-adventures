@@ -137,6 +137,7 @@ export class BattleScreen {
     this.round.push(beat.text)
     this.message.textContent = beat.text
     const actor = this.figures.get(beat.actor)
+    actor?.root.classList.toggle('is-guarding', beat.actorGuarding)
     actor?.root.classList.add(beat.kind === 'attack' ? 'is-lunging' : 'is-acting')
     if (beat.kind === 'attack' || beat.kind === 'skill') this.pose(beat.actor, 'attack')
     await wait(280)

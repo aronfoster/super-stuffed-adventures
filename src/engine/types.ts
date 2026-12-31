@@ -324,6 +324,8 @@ export interface Beat {
   impactOrder?: Id[];
   /** Actor's MP after this action, before later turns or level gains. Each hit reports its target's mpLeft. */
   actorMp: number;
+  /** Guard at this beat, before a later turn can clear it. Automatic revival preserves it. */
+  actorGuarding: boolean;
   kind: 'attack' | 'skill' | 'item' | 'defend' | 'revive';
   /** Skill or item id. */
   id?: Id;

@@ -8,7 +8,7 @@ import { createMenu, createShop } from './menu.ts'
 import { ask, card, dialogue, hud, settingsPanel } from './panels.ts'
 import { pixelText, titleWords } from './pixel-text.ts'
 import { follow, Session, type GameLike } from './session.ts'
-import type { SaveResult, Settings, Store } from './storage.ts'
+import { emptyBaseline, sameSlot, type SaveBaseline, type SaveResult, type Settings, type Store } from './storage.ts'
 
 export interface AppParts {
   ui: HTMLElement
@@ -27,6 +27,7 @@ const arrows: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
 }
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const recoveredNote = 'The newest save could not be opened. You can use this older save.'
 
 export const wantsLessMotion = (settings: Settings) =>
   settings.motion === 'reduced' || (settings.motion === 'system' && lessMotion.matches)
@@ -54,14 +55,27 @@ export class App {
     document.addEventListener('keydown', event => this.key(event))
     // Focus rings appear only once somebody uses a keyboard.
     document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys }, true)
+    const refreshTitle = () => {
+      if (parts.ui.querySelector('.title-buttons') && !document.querySelector('dialog[open]')) this.title()
+    }
+    window.addEventListener('storage', event => {
+      if (parts.store.affectsSave(event.key)) refreshTitle()
+    })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (this.session?.view().canSave && !this.walking) this.autosaved(this.session.save())
+        const session = this.session
+        if (session && !session.savingStopped && !this.walking && !document.querySelector('dialog[open]') && session.view().canSave) {
+          this.autosaved(session.save())
+        }
         parts.renderer.pause()
-      } else if (!this.battle) parts.renderer.resume()
+      } else if (!this.battle) {
+        parts.renderer.resume()
+        refreshTitle()
+      }
     })
     this.applySettings()
-    if (state) this.play(parts.createGame(state))
+    // A supplied state did not come from this slot. Never replace an existing save with it.
+    if (state) this.play(parts.createGame(state), emptyBaseline())
     else this.title()
   }
 
@@ -100,6 +114,7 @@ export class App {
   }
 
   private autosaved(result: SaveResult) {
+    if (!result.ok && result.conflict) return void this.offerReload(result.message)
     // Say it once per run of failures. The Save page always shows the current result.
     if (!result.ok && !this.saveFailed) this.notify(result.message)
     this.saveFailed = !result.ok
@@ -107,24 +122,69 @@ export class App {
 
   // ---------------------------------------------------------------- title
 
-  private title() {
+  private endSession() {
     this.session = null
     this.battle?.destroy()
     this.battle = null
     this.menuOpen = false
     this.mapId = ''
-    const { renderer, store, createGame, readSave, title } = this.parts
-    renderer.setInputEnabled(false)
-    renderer.resume()
-    renderer.showTitle()
-    const saved = store.load(text => {
-      const state = readSave(text)
-      return { state, view: createGame(state).view() }
+    this.clearNotice()
+    this.parts.renderer.resume()
+  }
+
+  private load() {
+    const { store, createGame, readSave } = this.parts
+    return store.load(text => {
+      const game = createGame(readSave(text))
+      return { game, view: game.view() }
     })
+  }
+
+  private resumeSave() {
+    const saved = this.load()
+    if (saved.status !== 'ok') {
+      if (!this.session) return this.title(saved)
+      // A failed reload must not throw away the game still in memory.
+      return this.notify(saved.status === 'empty' ? 'There is no saved game to reload.' : saved.message)
+    }
+    this.endSession()
+    this.play(saved.value.game, saved.baseline)
+    if (saved.recovered) this.notify(recoveredNote)
+  }
+
+  private async offerReload(message: string) {
+    const saved = this.load()
+    const canReload = saved.status === 'ok'
+    const reason = saved.status === 'empty' ? 'There is no saved game.' : canReload ? '' : saved.message
+    const warning = canReload ? 'Reloading will lose unsaved progress here.' : `${reason} Leaving will lose unsaved progress here.`
+    const proceed = await ask('Saved game changed', `${message} ${warning}`, canReload ? 'Reload save' : 'Go to title', 'Keep playing')
+    if (!proceed) return this.notify('Saving is off. Choose Save now to check for a save to reload.')
+    if (canReload) this.resumeSave()
+    else this.title()
+  }
+
+  private title(saved = this.load()) {
+    this.endSession()
+    const { renderer, createGame, title } = this.parts
+    renderer.setInputEnabled(false)
+    renderer.showTitle()
     const newGame = async () => {
-      if ((saved.status === 'ok' || (saved.status === 'error' && saved.exists))
-        && !await ask('Start a new game?', 'The new adventure will replace the saved one.', 'Start new', 'Keep my game')) return
-      this.play(createGame())
+      const latest = this.load()
+      if (latest.status === 'newer') return this.title(latest)
+      if (latest.status === 'error' && !latest.exists && !(saved.status === 'error' && !saved.exists)) return this.title(latest)
+      if (latest.status === 'ok' || (latest.status === 'error' && latest.exists)) {
+        // Keep the save shown behind the prompt in sync even before a storage event arrives.
+        if (saved.status !== 'newer' && !sameSlot(saved.baseline, latest.baseline)) this.title(latest)
+        const confirmed = await ask('Start a new game?', 'The new adventure will replace the saved one.', 'Start new', 'Keep my game')
+        const check = this.load()
+        if (!confirmed || check.status === 'newer' || (check.status === 'error' && !check.exists)) return this.title(check)
+        if (!sameSlot(latest.baseline, check.baseline)) {
+          this.title(check)
+          this.notify('The saved game changed. Choose New Game again to start over.')
+          return
+        }
+      }
+      this.play(createGame(), latest.baseline)
     }
     const hero = saved.status === 'ok' ? saved.value.view.party[0] : null
     const words = titleWords(title)
@@ -136,12 +196,12 @@ export class App {
         saved.status === 'ok' && button([
           h('strong', {}, 'Continue'),
           h('span', { class: 'button-note' }, `${hero ? `Level ${hero.level}, ` : ''}${saved.value.view.map.name}`),
-        ], () => this.play(createGame(saved.value.state)), { class: 'button primary big' }),
-        button('New Game', () => void newGame(), { class: `button big${saved.status === 'ok' ? '' : ' primary'}` }),
+        ], () => this.resumeSave(), { class: 'button primary big' }),
+        saved.status !== 'newer' && button('New Game', () => void newGame(), { class: `button big${saved.status === 'ok' ? '' : ' primary'}` }),
         button('Settings', () => this.titleSettings(), { class: 'button big' }),
-        saved.status === 'error' && h('p', { class: 'title-problem', role: 'alert' }, saved.message),
+        (saved.status === 'error' || saved.status === 'newer') && h('p', { class: 'title-problem', role: 'alert' }, saved.message),
         saved.status === 'ok' && saved.recovered
-          && h('p', { class: 'title-problem', role: 'status' }, 'The newest save was damaged, so this one is a little older.'))))
+          && h('p', { class: 'title-problem', role: 'status' }, recoveredNote))))
     this.focus('button')
   }
 
@@ -156,11 +216,9 @@ export class App {
 
   // ---------------------------------------------------------------- play
 
-  private play(game: GameLike) {
-    const isReadable = (text: string) => {
-      try { this.parts.readSave(text); return true } catch { return false }
-    }
-    this.session = new Session(game, this.parts.store, isReadable, result => this.autosaved(result))
+  private play(game: GameLike, baseline: SaveBaseline) {
+    this.clearNotice()
+    this.session = new Session(game, this.parts.store, baseline, result => this.autosaved(result))
     this.saveFailed = false
     this.render()
   }
@@ -241,6 +299,7 @@ export class App {
           view: () => session.view(),
           send: action => session.send(action),
           leave: () => {
+            if (this.session !== session) return
             this.battle?.destroy()
             this.battle = null
             renderer.resume()
@@ -292,7 +351,11 @@ export class App {
       art: this.parts.art,
       view: () => session.view(),
       send: action => session.send(action),
-      save: () => session.save(),
+      save: () => {
+        const result = session.save()
+        if (!result.ok && result.conflict) void this.offerReload(result.message)
+        return result
+      },
       settings: () => this.settings,
       changeSettings: settings => this.changeSettings(settings),
       notify: text => this.notify(text),
@@ -302,7 +365,9 @@ export class App {
   }
 
   private async leaveForTitle(session: Session) {
+    const alreadyWarned = session.savingStopped
     const saved = session.save()
+    if (!saved.ok && saved.conflict && !alreadyWarned) return this.offerReload(saved.message)
     const leave = await ask('Go to the title screen?',
       saved.ok ? 'Your game is saved.' : `${saved.message} Anything since the last save will be lost.`, 'Go to title', 'Keep playing')
     if (leave) this.title()

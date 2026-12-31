@@ -2,7 +2,7 @@
 import type { Action, GameEvent, GameView, Route, SaveFile } from '../engine/types.ts'
 import type { MapRenderer } from '../map/index.ts'
 import { debug, debugOn, describeAction } from './debug.ts'
-import type { SaveResult, Store } from './storage.ts'
+import type { SaveBaseline, SaveResult, Store } from './storage.ts'
 
 export interface GameLike {
   view(): GameView
@@ -14,16 +14,17 @@ export interface GameLike {
 export class Session {
   readonly game: GameLike
   private readonly store: Pick<Store, 'save'>
-  private readonly isReadable: (text: string) => boolean
+  private readonly baseline: SaveBaseline
+  private conflict: SaveResult | null = null
   private readonly onAutosave: (result: SaveResult) => void
 
   constructor(
     game: GameLike, store: Pick<Store, 'save'>,
-    isReadable: (text: string) => boolean, onAutosave: (result: SaveResult) => void,
+    baseline: SaveBaseline, onAutosave: (result: SaveResult) => void,
   ) {
     this.game = game
     this.store = store
-    this.isReadable = isReadable
+    this.baseline = { ...baseline }
     this.onAutosave = onAutosave
   }
 
@@ -34,12 +35,18 @@ export class Session {
     const events = this.game.dispatch(action)
     if (before) debug('action', () => describeAction(action, before, this.game.view(), events))
     // One write covers several autosave events from the same action.
-    if (events.some(event => event.t === 'autosave')) this.onAutosave(this.save())
+    if (!this.conflict && events.some(event => event.t === 'autosave')) this.onAutosave(this.save())
     return events
   }
 
+  get savingStopped() { return this.conflict !== null }
+
   save(): SaveResult {
-    return this.store.save(JSON.stringify(this.game.save()), this.isReadable)
+    // Dismissing the warning never authorizes this session to overwrite the slot.
+    if (this.conflict) return this.conflict
+    const result = this.store.save(JSON.stringify(this.game.save()), this.baseline)
+    if (!result.ok && result.conflict) this.conflict = result
+    return result
   }
 }
 

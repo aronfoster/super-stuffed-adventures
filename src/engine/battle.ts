@@ -104,6 +104,9 @@ export function heroCommand(c: Context, command: BattleCommand) {
     must(actor.mp >= skill.cost, 'Not enough magic.');
     const targets = targetsOf(b, actor, skill, target);
     must(targets.length, 'Choose a target.');
+    if (skill.heal && (skill.power ?? 0) <= 0) {
+      must(targets.some((f) => f.hp < fighterStats(c.data, c.s, f).hp), 'That would not help right now.');
+    }
     useSkill(c, actor, command.skill, targets);
   } else {
     const use = c.data.items[command.item]?.use;
@@ -163,8 +166,8 @@ function enemyTurn(c: Context, actor: Fighter) {
 const hit = (f: Fighter, change: { damage?: number; heal?: number; mp?: number }): Beat['hits'][number] =>
   ({ target: f.id, ...change, hp: f.hp, mpLeft: f.mp, ko: f.hp <= 0 });
 
-function beat(c: Context, actor: Fighter, action: Omit<Beat, 'actor' | 'actorMp'>) {
-  c.events.push({ t: 'beat', beat: { actor: actor.id, actorMp: actor.mp, ...action } });
+function beat(c: Context, actor: Fighter, action: Omit<Beat, 'actor' | 'actorMp' | 'actorGuarding'>) {
+  c.events.push({ t: 'beat', beat: { actor: actor.id, actorMp: actor.mp, actorGuarding: actor.guarding, ...action } });
 }
 
 function defend(c: Context, actor: Fighter) {

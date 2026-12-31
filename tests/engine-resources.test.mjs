@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { data } from '../src/data/index.ts';
+import { Game } from '../src/engine/index.ts';
 import { ok, refused } from './helpers/actions.mjs';
-import { lotusGame } from './helpers/lotus.mjs';
+import { lotusGame, lotusState } from './helpers/lotus.mjs';
 
 const bag = { sun_berry_tart: 1 };
 const tart = { t: 'command', command: { kind: 'item', item: 'sun_berry_tart', target: 'baba' } };
@@ -48,6 +50,39 @@ for (const [hp, mp, heal, gain] of [
 test('a full hero refuses the Tart without consuming it or a turn', () => {
   refused(battle({ bag }), tart);
   refused(lotusGame({ bag }), fieldTart);
+});
+
+test('a full hero refuses pure healing without spending magic, a turn or a roll', () => {
+  const state = lotusState({ encounter: 'practice_sparring', level: 4 });
+  const game = new Game(data, { state, random: () => assert.fail('A refused heal must not roll') });
+  ok(game, { t: 'begin' });
+  refused(game, cozy);
+  refused(game, { t: 'command', command: { kind: 'skill', skill: 'homeward_heart' } });
+});
+
+test('healing checks the actual targets and still allows damage at full health', () => {
+  const rules = structuredClone(data);
+  Object.assign(rules.skills.cozy_breath, { target: 'enemies', power: 0 });
+  rules.skills.burrow_bounce.heal = 16;
+  const game = new Game(rules, { state: lotusState({ encounter: 'wild_meadow_duo', level: 2, hp: 30 }) });
+  ok(game, { t: 'begin' });
+  refused(game, cozy); // Only the caster is hurt.
+  ok(game, { t: 'command', command: { kind: 'attack', target: 'clover_hopper#1' } });
+  const [heal] = ok(game, cozy);
+  assert.deepEqual(heal.beat.hits.map((hit) => hit.hp), [18, 22]);
+  const [mixed] = ok(game, { t: 'command', command: { kind: 'skill', skill: 'burrow_bounce' } });
+  assert.ok(mixed.beat.hits.every((hit) => hit.damage > 0));
+});
+
+test('Defend lasts through automatic revival and the second foe, until the next command', () => {
+  const game = battle({ encounter: 'wild_meadow_duo', level: 2, hp: 1, item: 'home_bell' });
+  const events = ok(game, { t: 'command', command: { kind: 'defend' } });
+  assert.deepEqual(events.map(({ beat }) => [beat.kind, beat.actor, beat.actorGuarding]), [
+    ['defend', 'baba', true], ['attack', 'clover_hopper#1', false],
+    ['revive', 'baba', true], ['attack', 'petal_puff#1', false],
+  ]);
+  assert.equal(events[3].beat.hits[0].damage, 2);
+  assert.equal(game.view().battle.fighters[0].guarding, false);
 });
 
 test('Tart enables Cozy Breath; its cost survives the enemy reply, next turns and victory', () => {

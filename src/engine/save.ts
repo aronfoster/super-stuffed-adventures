@@ -4,6 +4,14 @@ import { stepsFit } from './check.ts';
 
 export const SAVE_VERSION = 1;
 
+/** A newer save needs an update, so callers must protect it from replacement. */
+export class NewerSaveError extends Error {
+  constructor() {
+    super('This save cannot be read (made by a newer version of the game).');
+    this.name = 'NewerSaveError';
+  }
+}
+
 type Json = Record<string, unknown>;
 /** migrations[n] turns the state of a version n save into version n + 1. */
 export type Migrations = Record<number, (state: Json) => Json>;
@@ -23,12 +31,13 @@ function need(ok: unknown, part: string): asserts ok {
 }
 
 /**
- * Upgrades and checks a parsed save. Damaged saves throw. References that a game update removed are
- * dropped, so an old save still opens.
+ * Upgrades and checks a parsed save. Obsolete inventory and gear can be dropped,
+ * but skipping pending story steps could strand the player. Reject that checkpoint.
  */
 export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS): GameState {
-  need(isObject(file) && file.format === 'ssa-save' && isCount(file.version) && isObject(file.state), 'format');
-  need(file.version <= SAVE_VERSION, 'made by a newer version of the game');
+  need(isObject(file) && file.format === 'ssa-save' && typeof file.version === 'number' && Number.isInteger(file.version), 'format');
+  if (file.version > SAVE_VERSION) throw new NewerSaveError();
+  need(file.version >= 0 && isObject(file.state), 'format');
   let raw: Json = structuredClone(file.state);
   for (let v = file.version; v < SAVE_VERSION; v++) {
     need(migrations[v], `version ${v}`);
@@ -78,12 +87,14 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS)
     return hero;
   });
 
-  let queue = raw.queue as unknown as Step[];
+  const queue = raw.queue as unknown as Step[];
+  let fits;
   try {
-    if (!stepsFit(data, queue)) queue = [];
+    fits = stepsFit(data, queue);
   } catch {
-    need(false, 'story');
+    fits = false;
   }
+  need(fits, 'story');
 
   const start = { dir: 'down' as Dir, ...data.start.at };
   const safe = place(raw.safe, 'safe place') ?? start;
