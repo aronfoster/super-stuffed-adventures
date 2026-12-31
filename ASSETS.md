@@ -1,6 +1,6 @@
 # Creative assets and credits
 
-The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The title preview draws the scenery in code. No commercial art pack, family reference image, recording or third-party story is included.
+The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The title and Starlight Bridge scenery, characters and patches are original placeholders drawn by the source code, and the interface pictures are inline SVG in `index.html`. All are meant to be replaced. They add no exported creative files and use no outside artwork or recordings. No commercial art pack, family reference image, recording or third-party story is included.
 
 This policy grants no blanket license to future artwork, writing, characters, fonts, music, sound effects or voices. Rights remain with the respective holders except as specified in each grant. Missing or unclear terms mean the file stays out of this public project.
 
