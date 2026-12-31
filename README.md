@@ -1,6 +1,6 @@
 # Super Stuffed Adventures
 
-A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game.
+A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game. See the [planning guide](PLANNING.md) and [feature checklist](FEATURES.md).
 
 **Current build: Island of the Lotus Eaters.** A short, complete, turn-based adventure for touch screens. A storm washes Baba Bunny ashore on a sunny island, and he sets out to find his friends and get everyone home. You tap to walk, talk to islanders, open chests, shop, rest, and fight friendly turn-based battles that lead to an ending. Baba Bunny is the only playable character. Bee-Bee and Green Dragon appear in the story. The art, balance, and story are provisional. [V1.md](V1.md) lists what this version includes and how to check each feature.
 
@@ -83,6 +83,10 @@ A save is a small JSON file with a format version. It holds the game state, such
 - **Play before fluent reading.** Spoken guidance with visible text is still the goal. It is deferred from V1 by owner decision.
 - **Single player first.** Game state is independent of Phaser and input devices. That leaves room for future multiplayer without accounts or a server now.
 - **Design with the kids.** Use the [character sprite notes](SPRITES.md) to compare sketches at tablet size and ask which details make each toy recognizable. Keep the reference photos and playtest notes private.
+
+The game retells stories from Western literature, mythology, fables, and similar sources. Play is turn-based on tile maps with tap-to-walk movement, beginning with one playable character.
+
+The planning guide leaves the first story, the starting character, and some mechanics open. The V1 preview lets us try provisional choices: the Lotus Eaters story, Baba Bunny as the hero, and a first version of the battle and exploration rules.
 
 ## Contributing and licensing
 
