@@ -61,6 +61,19 @@ async function startBattle(t, options, viewport) {
   return { page, button, hud, hits, atCommands }
 }
 
+test('Escape backs out of targeting and Skills one step at a time and stays in battle', async t => {
+  const { page, button, atCommands } = await practice(t, 38, 16)
+  await button('Skills').tap()
+  await button(/^Ear Thump/).tap()
+  await page.locator('.figure-enemy:enabled').waitFor()
+  await page.keyboard.press('Escape')
+  assert.ok(await button(/^Ear Thump/).isVisible())
+  await page.keyboard.press('Escape')
+  await atCommands(38, 16)
+  await page.keyboard.press('Escape')
+  await atCommands(38, 16)
+})
+
 test('Sun-Berry Tart and Cozy Breath update both meters through the enemy turn and return to the map', async t => {
   const { page, button, hud, hits, atCommands } = await practice(t, 1, 2)
   await button('Items').tap()

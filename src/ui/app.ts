@@ -128,7 +128,7 @@ export class App {
     const hero = saved.status === 'ok' ? saved.value.view.party[0] : null
     const words = titleWords(title)
     this.mount(h('div', { class: 'title' },
-      h('h1', { class: 'title-words', 'aria-label': title },
+      h('h1', { class: words ? 'title-words' : 'title-words panel', 'aria-label': title },
         words?.over && h('span', { class: 'title-over' }, pixelText(words.over)),
         words ? h('span', { class: 'title-main' }, ...words.main.map(word => pixelText(word))) : title),
       h('nav', { class: 'title-buttons', 'aria-label': 'Title menu' },
@@ -205,15 +205,20 @@ export class App {
 
   private key(event: KeyboardEvent) {
     document.documentElement.dataset.keys = ''
-    if (!this.session || document.querySelector('dialog[open]')) return
+    if (document.querySelector('dialog[open]')) return
+    if (event.key === 'Escape') {
+      if (event.repeat) return
+      const back = this.parts.ui.querySelector<HTMLButtonElement>('button.back')
+      if (back?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) back.click()
+      else this.menu()
+      return
+    }
+    if (!this.session) return
     const direction = arrows[event.key]
     if (direction && !this.menuOpen && this.session.view().mode === 'explore') {
       event.preventDefault()
       const { x, y } = this.session.view().player
       if (!this.walking) void this.tap({ x: x + direction.x, y: y + direction.y })
-    } else if (event.key === 'Escape') {
-      if (this.menuOpen) this.parts.ui.querySelector<HTMLElement>('.back')?.click()
-      else if (this.session.view().mode === 'explore') this.menu()
     }
   }
 

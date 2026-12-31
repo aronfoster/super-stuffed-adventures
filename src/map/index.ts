@@ -3,6 +3,8 @@ import { TILE_SIZE as T, type EntityView, type GameView, type Point } from '../e
 import { pixels, type Pixels } from './pixels.ts'
 import { pickTile, type HitMask } from './picking.ts'
 
+export type { Pixels, HitMask }
+
 type Tile = Point
 type Insets = { top: number; right: number; bottom: number; left: number }
 export type BattlePose = 'idle' | 'attack' | 'hurt' | 'down'
@@ -16,7 +18,7 @@ export interface GameArt {
 }
 
 /** Prepare static layers once per resize or map change. Map drawing uses world pixels. */
-interface MapArt {
+export interface MapArt {
   createTitle(width: number, height: number): (surface: Pixels, frame: number) => void
   createMap(map: MapView['map']): (surface: Pixels, view: MapView, origin: Point, stride: number, frame: number) => void
   hitMask?(entity: EntityView, frame: number): HitMask | undefined

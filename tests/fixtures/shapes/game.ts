@@ -6,7 +6,7 @@ export const storageKeys = { save: 'shapes.save', settings: 'shapes.settings' }
 
 export const data: GameData = {
   version: 1,
-  title: 'Shape Quest',
+  title: 'Shape Quest: Duel',
   start: { at: { map: 'room', x: 1, y: 1 }, party: ['square'], gold: 0, items: { prism: 1 } },
   levels: [0],
   characters: { square: { name: 'Red Square', portrait: 'square' } },

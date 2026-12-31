@@ -113,6 +113,7 @@ button, input { font: inherit; color: inherit; }
   padding: calc(1rem + var(--safe-top)) 1.25rem calc(1.25rem + var(--safe-bottom));
 }
 .title-words { --unit: 4px; align-self: center; display: grid; justify-items: center; gap: calc(var(--unit) * 3); text-align: center; }
+.title-words.panel { padding: 0.5em 0.8em; overflow-wrap: anywhere; }
 .title-main, .title-words .pixel-text { min-width: 0; max-width: 90vw; }
 @supports (width: round(down, 1px, 1px)) {
   .title-words { --unit: max(2px, round(down, min(90vw / 131, 30vh / 34), 1px)); }

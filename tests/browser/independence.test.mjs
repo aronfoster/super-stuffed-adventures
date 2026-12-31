@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build, preview } from 'vite'
-import { colors, picture } from '../fixtures/shapes/game.ts'
+import { colors, data, picture } from '../fixtures/shapes/game.ts'
 import { openPage } from './game.mjs'
 
 const repo = fileURLToPath(new URL('../..', import.meta.url))
@@ -75,8 +75,23 @@ test('the same runtime plays a different game with no Lotus content', async t =>
   }
 
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Shape Quest' }).waitFor()
+  const title = page.getByRole('heading', { name: data.title, exact: true })
+  await title.waitFor()
   await drawn('title')
+  assert.equal(await title.innerText(), data.title)
+  // Unsupported punctuation needs readable text on an opaque background, whatever the canvas draws.
+  const contrast = await title.evaluate(element => {
+    const luminance = color => {
+      const [r, g, b] = color.match(/\d+/g).map(n => n / 255)
+        .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const { color, backgroundColor } = getComputedStyle(element)
+    if (![color, backgroundColor].every(c => c.startsWith('rgb('))) return 0
+    const [dark, light] = [color, backgroundColor].map(luminance).sort((a, b) => a - b)
+    return (light + 0.05) / (dark + 0.05)
+  })
+  assert.ok(contrast >= 4.5, `Title contrast: ${contrast}`)
   await button('New Game').tap()
   await page.getByRole('region', { name: 'Red Square, level 1' }).waitFor()
   assert.match(await page.locator('.goal').innerText(), /Plain Room/)
