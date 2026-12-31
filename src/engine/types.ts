@@ -316,6 +316,8 @@ export type GameEvent =
 /** One battle action, in play order. Animate these, then show the settled view. */
 export interface Beat {
   actor: Id;
+  /** Actor's MP after this action, before later turns or level gains. Each hit reports its target's mpLeft. */
+  actorMp: number;
   kind: 'attack' | 'skill' | 'item' | 'defend' | 'revive';
   /** Skill or item id. */
   id?: Id;
@@ -346,6 +348,7 @@ export interface GameView {
   card: CardView | null;
   shop: { name: string; stock: ItemView[]; sellable: ItemView[] } | null;
   battle: BattleView | null;
+  /** Use battle.fighters and battle.skills for live resources and readiness during combat. */
   party: HeroView[];
   bag: ItemView[];
   gold: number;

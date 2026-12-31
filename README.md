@@ -30,9 +30,16 @@ Open the local URL that Vite prints and choose **New Game**.
 | `npm run check` | Type-check the app and compare the asset register with the files on disk |
 | `npm test` | Run the rules, data, save, and storage tests without a browser. These include whole-story playthroughs |
 | `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
+| `npm run test:browser` | After building, test the battle HUD with touch input in headless Chrome |
 | `npm run preview` | Serve the last production build on localhost |
 
 The development server leaves the service worker off, so edits show up immediately.
+
+### Browser testing
+
+Run `npm run build` and then `npm run test:browser`. Tests in `tests/browser/` use installed Chrome (or set `CHROME_PATH` to a Chrome or Chromium executable). Each test starts a loopback preview on a temporary port and uses a fresh browser context with its own save. Use `PWDEBUG=1 npm run test:browser` to step through taps in the Playwright Inspector. `npm test` and `npm run build` need no browser.
+
+To diagnose a play session, append `#debug` to the game URL, enable **Verbose** in the Chrome DevTools Console, and reproduce the issue. Look for `[ssa] action` and `[ssa] beat` entries. Remove `#debug` to stop logging. Logs stay in the console; nothing is uploaded.
 
 ## Speech, saves, and offline play
 

@@ -1,5 +1,5 @@
 // Plain helpers for turning engine views into words and choices. No DOM here.
-import type { FighterView, HeroView, ItemView, Slot, Stats, Targeting } from '../engine/types.ts'
+import type { Beat, FighterView, HeroView, ItemView, Slot, Stats, Targeting } from '../engine/types.ts'
 
 export const statNames: Record<keyof Stats, string> = {
   hp: 'Health', mp: 'Magic', attack: 'Attack', defense: 'Defense', speed: 'Speed',
@@ -18,6 +18,23 @@ export function targetChoices(target: Targeting, fighters: FighterView[]): strin
   if (target === 'self' || target === 'enemies') return null
   const side = target === 'enemy' ? 'enemy' : 'hero'
   return fighters.filter(fighter => fighter.side === side && !fighter.ko).map(fighter => fighter.id)
+}
+
+/** Health and magic to show as a beat lands. Only targets have a new `hp`, but whoever acts may have spent magic. */
+export function beatMeters(beat: Beat): Map<string, { hp?: number; mp: number }> {
+  return new Map<string, { hp?: number; mp: number }>([
+    [beat.actor, { mp: beat.actorMp }],
+    ...beat.hits.map(hit => [hit.target, { hp: hit.hp, mp: hit.mpLeft }] as const),
+  ])
+}
+
+/** Numbers that rise from someone who was hit or helped. Gains name their meter, so two at once stay clear. */
+export function hitFloats(hit: Beat['hits'][number]): { kind: 'damage' | 'heal' | 'magic'; text: string }[] {
+  return [
+    ...(hit.damage !== undefined ? [{ kind: 'damage' as const, text: String(hit.damage) }] : []),
+    ...(hit.heal ? [{ kind: 'heal' as const, text: `+${hit.heal} HP` }] : []),
+    ...(hit.mp ? [{ kind: 'magic' as const, text: `+${hit.mp} MP` }] : []),
+  ]
 }
 
 export function gearFor(bag: ItemView[], slot: Slot): ItemView[] {

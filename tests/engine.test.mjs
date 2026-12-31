@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkData, Game, loadSave, newGame } from '../src/engine/index.ts';
+import { ok, refused } from './helpers/actions.mjs';
 
 const stats = (hp, mp, attack, defense, speed) => ({ hp, mp, attack, defense, speed });
 
@@ -89,16 +90,6 @@ const make = (change = () => {}, random = () => 0.5) => {
   const state = newGame(data, 1);
   change(state, data);
   return new Game(data, { state, random });
-};
-const ok = (game, action) => {
-  const events = game.dispatch(action);
-  assert.equal(events.find((e) => e.t === 'rejected')?.reason, undefined, JSON.stringify(action));
-  return events;
-};
-const refused = (game, action) => {
-  const before = JSON.stringify(game.state);
-  assert.equal(game.dispatch(action)[0].t, 'rejected');
-  assert.equal(JSON.stringify(game.state), before);
 };
 const go = (game, x, y) => {
   const route = game.route(x, y);
@@ -229,6 +220,7 @@ test('items used in a lost battle come back, and saves never hold a fight in pro
   const events = ok(game, { t: 'begin' });
   const revive = events.find((e) => e.t === 'beat' && e.beat.kind === 'revive');
   assert.equal(revive.beat.hits[0].hp, 7);
+  assert.equal(revive.beat.actorMp, 5);
   assert.equal(game.view().battle.phase, 'command');
   assert.equal(game.state.bag.bell, undefined);
   assert.equal(game.save().state.bag.bell, 1);
@@ -273,8 +265,9 @@ test('battle turns, targets, skills, items and guarding', () => {
   refused(game, { t: 'command', command: { kind: 'skill', skill: 'hug' } });
 
   const hurt = (events) => events.flatMap((e) => (e.t === 'beat' ? e.beat.hits : [])).filter((h) => h.target === 'hero' && h.damage);
-  const guarded = hurt(ok(game, { t: 'command', command: { kind: 'defend' } }));
-  assert.deepEqual(guarded.map((h) => h.damage), [2, 2]);
+  const guarded = ok(game, { t: 'command', command: { kind: 'defend' } });
+  assert.equal(guarded[0].beat.actorMp, 5);
+  assert.deepEqual(hurt(guarded).map((h) => h.damage), [2, 2]);
   const open = ok(game, { t: 'command', command: { kind: 'item', item: 'bun' } });
   assert.equal(open[0].beat.hits[0].heal, 8);
   assert.deepEqual(hurt(open).map((h) => h.damage), [3, 3]);

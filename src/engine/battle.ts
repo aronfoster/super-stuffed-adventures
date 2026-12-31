@@ -107,7 +107,7 @@ export function heroCommand(c: Context, command: BattleCommand) {
     who.hp += heal;
     who.mp += mp;
     const names = [fighterName(c.data, b, actor), c.data.items[command.item].name];
-    beat(c, { actor: actor.id, kind: 'item', id: command.item, text: `${names[0]} used ${names[1]}.`, hits: [hit(who, { heal, mp })] });
+    beat(c, actor, { kind: 'item', id: command.item, text: `${names[0]} used ${names[1]}.`, hits: [hit(who, { heal, mp })] });
   }
   b.order.shift();
   runTurns(c);
@@ -146,11 +146,13 @@ function enemyTurn(c: Context, actor: Fighter) {
 const hit = (f: Fighter, change: { damage?: number; heal?: number; mp?: number }): Beat['hits'][number] =>
   ({ target: f.id, ...change, hp: f.hp, mpLeft: f.mp, ko: f.hp <= 0 });
 
-const beat = (c: Context, value: Beat) => c.events.push({ t: 'beat', beat: value });
+function beat(c: Context, actor: Fighter, action: Omit<Beat, 'actor' | 'actorMp'>) {
+  c.events.push({ t: 'beat', beat: { actor: actor.id, actorMp: actor.mp, ...action } });
+}
 
 function defend(c: Context, actor: Fighter) {
   actor.guarding = true;
-  beat(c, { actor: actor.id, kind: 'defend', text: `${fighterName(c.data, c.s.battle!, actor)} is ready to block.`, hits: [] });
+  beat(c, actor, { kind: 'defend', text: `${fighterName(c.data, c.s.battle!, actor)} is ready to block.`, hits: [] });
 }
 
 function useSkill(c: Context, actor: Fighter, id: Id, targets: Fighter[]) {
@@ -179,8 +181,8 @@ function strike(c: Context, actor: Fighter, targets: Fighter[], skillId?: Id) {
     }
     return hit(target, { ...(damage && { damage }), ...(heal && { heal }) });
   });
-  beat(c, {
-    actor: actor.id, kind: skill ? 'skill' : 'attack', hits,
+  beat(c, actor, {
+    kind: skill ? 'skill' : 'attack', hits,
     ...(skill && { id: skillId, asset: skill.asset }),
     text: skill ? `${name} used ${skill.name}.` : `${name} attacked ${fighterName(c.data, b, targets[0])}.`,
   });
@@ -194,8 +196,8 @@ function wake(c: Context, hero: Fighter) {
   const item = c.data.items[id];
   addItem(c.s, id, -1);
   hero.hp = Math.min(item.use!.revive!, fighterStats(c.data, c.s, hero).hp);
-  beat(c, {
-    actor: hero.id, kind: 'revive', id, hits: [hit(hero, { heal: hero.hp })],
+  beat(c, hero, {
+    kind: 'revive', id, hits: [hit(hero, { heal: hero.hp })],
     text: `${item.name} helped ${fighterName(c.data, c.s.battle!, hero)} back up!`,
   });
 }

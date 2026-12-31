@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkData, Game, loadSave, newGame } from '../src/engine/index.ts';
 import { data } from '../src/data/index.ts';
+import { ok } from './helpers/actions.mjs';
 
 /** Plays the shipped story the way a tablet player would: taps, answers and battle commands only. */
 class Player {
@@ -15,8 +16,7 @@ class Player {
   }
 
   do(action) {
-    const events = this.game.dispatch(action);
-    assert.equal(events.find((e) => e.t === 'rejected')?.reason, undefined, JSON.stringify(action));
+    const events = ok(this.game, action);
     // Only a battle the player asked for, such as Toby's practice, may happen before Baba refuses the lotus.
     const ambush = action.t === 'step' && events.find((e) => e.t === 'battle');
     assert.ok(!ambush || this.game.state.flags.includes('lotus_refused'), `${ambush?.encounter} interrupts the peaceful island`);

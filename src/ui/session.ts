@@ -1,6 +1,7 @@
 // Connects engine actions to saving and walking. No DOM and no game rules here.
 import type { Action, GameEvent, GameView, Route, SaveFile } from '../engine/types.ts'
 import type { MapRenderer } from '../map/index.ts'
+import { debug, debugOn, describeAction } from './debug.ts'
 import type { SaveResult, Store } from './storage.ts'
 
 export interface GameLike {
@@ -29,7 +30,9 @@ export class Session {
   view(): GameView { return this.game.view() }
 
   send(action: Action): GameEvent[] {
+    const before = debugOn() ? this.game.view() : null
     const events = this.game.dispatch(action)
+    if (before) debug('action', () => describeAction(action, before, this.game.view(), events))
     // One write covers several autosave events from the same action.
     if (events.some(event => event.t === 'autosave')) this.onAutosave(this.save())
     return events

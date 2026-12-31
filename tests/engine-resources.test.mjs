@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ok, refused } from './helpers/actions.mjs';
+import { lotusGame } from './helpers/lotus.mjs';
+
+const bag = { sun_berry_tart: 1 };
+const tart = { t: 'command', command: { kind: 'item', item: 'sun_berry_tart', target: 'baba' } };
+const fieldTart = { t: 'useItem', item: 'sun_berry_tart', hero: 'baba' };
+const cozy = { t: 'command', command: { kind: 'skill', skill: 'cozy_breath', target: 'baba' } };
+const cozyReady = (game) => game.view().battle.skills.find((s) => s.id === 'cozy_breath').ready;
+
+function battle(options) {
+  const game = lotusGame({ encounter: 'practice_sparring', ...options });
+  ok(game, { t: 'begin' });
+  assert.equal(game.view().battle.actor, 'baba');
+  return game;
+}
+
+function checkFighter(game, hp, mp) {
+  assert.partialDeepStrictEqual(game.state.battle.fighters[0], { id: 'baba', hp, mp });
+  assert.partialDeepStrictEqual(game.view().battle.fighters[0], { id: 'baba', hp, mp });
+}
+
+for (const [hp, mp, heal, gain] of [
+  [1, 2, 36, 6],
+  [38, 2, 0, 6],
+  [1, 16, 36, 0],
+  [36, 15, 2, 1],
+]) {
+  test(`Sun-Berry Tart at ${hp} HP, ${mp} MP restores ${heal} HP and ${gain} MP in battle and in the field`, () => {
+    const game = battle({ hp, mp, bag });
+    const [item, enemy] = ok(game, tart);
+    assert.equal(item.beat.actorMp, mp + gain);
+    assert.partialDeepStrictEqual(item.beat.hits[0], { target: 'baba', heal, mp: gain, hp: hp + heal, mpLeft: mp + gain });
+    const reply = enemy.beat.hits[0];
+    assert.equal(reply.mpLeft, mp + gain);
+    checkFighter(game, hp + heal - reply.damage, mp + gain);
+    assert.deepEqual(game.state.bag, {});
+
+    const field = lotusGame({ hp, mp, bag });
+    ok(field, fieldTart);
+    assert.partialDeepStrictEqual(field.state.party[0], { hp: hp + heal, mp: mp + gain });
+    assert.partialDeepStrictEqual(field.view().party[0], { hp: hp + heal, mp: mp + gain });
+    assert.deepEqual(field.state.bag, {});
+  });
+}
+
+test('a full hero refuses the Tart without consuming it or a turn', () => {
+  refused(battle({ bag }), tart);
+  refused(lotusGame({ bag }), fieldTart);
+});
+
+test('Tart enables Cozy Breath; its cost survives the enemy reply, next turns and victory', () => {
+  const game = battle({ hp: 1, mp: 2, bag });
+  assert.equal(cozyReady(game), false);
+  refused(game, cozy);
+  ok(game, tart);
+  refused(game, tart);
+  assert.equal(cozyReady(game), true);
+  const [skill, enemy] = ok(game, cozy);
+  assert.equal(skill.beat.actorMp, 4);
+  assert.partialDeepStrictEqual(skill.beat.hits[0], { heal: 6, hp: 38, mpLeft: 4 });
+  assert.equal(enemy.beat.hits[0].mpLeft, 4);
+  checkFighter(game, 33, 4);
+  assert.equal(cozyReady(game), true);
+  assert.equal(game.save().state.party[0].mp, 2, 'mid-battle saves use the checkpoint');
+
+  const attack = { t: 'command', command: { kind: 'attack', target: 'petal_puff#1' } };
+  assert.equal(ok(game, attack)[0].beat.actorMp, 4);
+  ok(game, attack);
+  assert.equal(game.view().battle.results.won, true);
+  assert.equal(game.view().party[0].mp, 4);
+  ok(game, { t: 'closeResults' });
+  assert.equal(game.save().state.party[0].mp, 4);
+});
+
+test('Cozy Breath spends the last 4 MP once; retry after defeat restores full MP', () => {
+  const game = battle({ encounter: 'wild_grove_vine', hp: 1, mp: 4 });
+  assert.equal(cozyReady(game), true);
+  const [skill] = ok(game, cozy);
+  assert.equal(skill.beat.actorMp, 0);
+  assert.partialDeepStrictEqual(skill.beat.hits[0], { heal: 16, hp: 17, mpLeft: 0 });
+  checkFighter(game, 8, 0);
+  assert.equal(cozyReady(game), false);
+  refused(game, cozy);
+  const [, enemy] = ok(game, { t: 'command', command: { kind: 'attack', target: 'sweetvine_snare#1' } });
+  assert.equal(enemy.beat.actorMp, 9);
+  assert.equal(game.view().mode, 'defeat');
+  ok(game, { t: 'retry' });
+  checkFighter(game, 38, 16);
+});
+
+test('the winning Ear Thump reports caster MP separately from target MP and level growth', () => {
+  const game = battle({ encounter: 'wild_grove_dew', mp: 6 });
+  const thump = { t: 'command', command: { kind: 'skill', skill: 'ear_thump', target: 'drowsy_dew#1' } };
+  assert.equal(ok(game, thump)[0].beat.actorMp, 3);
+  assert.equal(cozyReady(game), false);
+  refused(game, cozy);
+  const [last] = ok(game, thump);
+  assert.equal(last.beat.actorMp, 0);
+  assert.equal(last.beat.hits[0].mpLeft, 12);
+  assert.equal(game.view().battle.results.won, true);
+  ok(game, { t: 'closeResults' });
+  assert.partialDeepStrictEqual(game.view().party[0], { level: 2, mp: 3, stats: { mp: 19 } });
+});

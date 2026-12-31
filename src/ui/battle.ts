@@ -1,15 +1,16 @@
 // Draws a battle and plays the engine's beats. All outcomes come from the engine.
 import type { Action, BattleCommand, BattleView, Beat, FighterView, GameEvent, GameView } from '../engine/types.ts'
 import { getBattleBackdrop, getBattleSprite, getPortrait } from '../map/index.ts'
+import { debug, describeBeat } from './debug.ts'
 import { button, h, meter, picture, setMeter, wait } from './dom.ts'
 import { icon, type IconName } from './icons.ts'
 import { confetti, nextButton } from './panels.ts'
 import { pixelText } from './pixel-text.ts'
-import { readingTime, spriteScale, targetChoices } from './view-model.ts'
+import { beatMeters, hitFloats, readingTime, spriteScale, targetChoices } from './view-model.ts'
 
 type Pose = 'idle' | 'attack' | 'hurt' | 'down'
 interface Figure {
-  root: HTMLButtonElement; stage: HTMLElement; image: HTMLImageElement; hp: HTMLElement; asset: string; maxHp: number
+  root: HTMLButtonElement; stage: HTMLElement; image: HTMLImageElement; hp: HTMLElement; asset: string; maxHp: number; maxMp: number
 }
 
 export interface BattleHost {
@@ -60,7 +61,7 @@ export class BattleScreen {
     const stage = h('span', { class: 'stage' }, h('span', { class: 'shadow' }), image)
     const root = h('button', { type: 'button', class: `figure figure-${fighter.side}`, disabled: true },
       stage, h('span', { class: 'figure-plate' }, h('strong', {}, fighter.name), hp))
-    this.figures.set(fighter.id, { root, stage, image, hp, asset: fighter.asset, maxHp: fighter.maxHp })
+    this.figures.set(fighter.id, { root, stage, image, hp, asset: fighter.asset, maxHp: fighter.maxHp, maxMp: fighter.maxMp })
     return root
   }
 
@@ -140,14 +141,13 @@ export class BattleScreen {
         this.pose(hit.target, 'hurt')
         target.root.classList.add('is-struck')
         target.stage.append(h('span', { class: `spark spark-${beat.asset?.split('.').pop() ?? 'hit'}`, 'aria-hidden': 'true' }))
-        this.float(target, String(hit.damage), 'float-damage')
       }
-      if (hit.heal) { target.root.classList.add('is-healed'); target.stage.append(h('span', { class: 'spark spark-heal', 'aria-hidden': 'true' })); this.float(target, `+${hit.heal}`, 'float-heal') }
-      if (hit.mp) { target.root.classList.add('is-healed'); this.float(target, `+${hit.mp}`, 'float-magic') }
-      setMeter(target.hp, hit.hp, target.maxHp)
-      const line = this.status.querySelector<HTMLElement>(`[data-hero="${CSS.escape(hit.target)}"] .meter-hp`)
-      if (line) setMeter(line, hit.hp, target.maxHp)
+      if (hit.heal || hit.mp) target.root.classList.add('is-healed')
+      if (hit.heal) target.stage.append(h('span', { class: 'spark spark-heal', 'aria-hidden': 'true' }))
+      for (const { kind, text } of hitFloats(hit)) this.float(target, text, `float-${kind}`)
     }
+    this.showMeters(beat)
+    debug('beat', () => describeBeat(beat, this.shown(beat)))
     await wait(420)
     for (const hit of beat.hits) {
       const figure = this.figures.get(hit.target)
@@ -160,6 +160,31 @@ export class BattleScreen {
       figure.root.classList.remove('is-lunging', 'is-acting', 'is-struck', 'is-healed')
       for (const extra of figure.stage.querySelectorAll('.spark, .float')) extra.remove()
     }
+  }
+
+  /** Health and magic move together on every beat, so neither waits for the round to finish. */
+  private showMeters(beat: Beat) {
+    for (const [id, { hp, mp }] of beatMeters(beat)) {
+      const figure = this.figures.get(id)
+      if (!figure) continue
+      const line = (kind: 'hp' | 'mp') => this.status.querySelector<HTMLElement>(`[data-hero="${CSS.escape(id)}"] .meter-${kind}`)
+      const health = line('hp')
+      const magic = line('mp')
+      if (hp !== undefined) {
+        setMeter(figure.hp, hp, figure.maxHp)
+        if (health) setMeter(health, hp, figure.maxHp)
+      }
+      if (magic) setMeter(magic, mp, figure.maxMp)
+    }
+  }
+
+  /** What the meters of everyone in a beat say right now. Only heroes have a magic meter. */
+  private shown(beat: Beat): Record<string, { hp?: string; mp?: string }> {
+    const read = (meter?: Element | null) => meter?.querySelector('.meter-value')?.textContent ?? undefined
+    return Object.fromEntries([...beatMeters(beat).keys()].map(id => {
+      const line = this.status.querySelector(`[data-hero="${CSS.escape(id)}"]`)
+      return [id, { hp: read(line?.querySelector('.meter-hp') ?? this.figures.get(id)?.hp), mp: read(line?.querySelector('.meter-mp')) }]
+    }))
   }
 
   private float(figure: Figure, text: string, kind: string) {
