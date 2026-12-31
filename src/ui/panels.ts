@@ -1,6 +1,6 @@
 // Panels that do not hold state of their own.
 import type { CardView, GameView } from '../engine/types.ts'
-import { getPortrait } from '../map/index.ts'
+import type { GameArt } from '../map/index.ts'
 import { button, h, meter, picture } from './dom.ts'
 import { icon, type IconName } from './icons.ts'
 import { pixelText } from './pixel-text.ts'
@@ -10,13 +10,13 @@ export function nextButton(onclick: () => void, label = 'Next'): HTMLButtonEleme
   return button([h('span', {}, label), h('span', { class: 'next-arrow', 'aria-hidden': 'true' })], onclick, { class: 'button primary next' })
 }
 
-export function hud(view: GameView, openMenu: () => void): HTMLElement {
+export function hud(view: GameView, art: GameArt, openMenu: () => void): HTMLElement {
   const hero = view.party[0]
   const quest = view.quests.find(quest => !quest.done && quest.goal)
   return h('div', { class: 'hud' },
     h('div', { class: 'hud-top' },
       hero && h('section', { class: 'panel hero-chip', 'aria-label': `${hero.name}, level ${hero.level}` },
-        picture(getPortrait(hero.portrait ?? hero.asset), 'portrait-small'),
+        picture(art.getPortrait(hero.portrait ?? hero.asset), 'portrait-small'),
         h('div', { class: 'hero-chip-body' },
           h('p', { class: 'hero-chip-name' }, h('strong', {}, hero.name), h('span', {}, `Level ${hero.level}`)),
           h('div', { class: 'hero-chip-meters' },
@@ -28,7 +28,7 @@ export function hud(view: GameView, openMenu: () => void): HTMLElement {
         h('strong', {}, quest?.goal ?? 'Tap anywhere to explore'))))
 }
 
-export function dialogue(view: GameView, next: () => void, choose: (index: number) => void): HTMLElement {
+export function dialogue(view: GameView, art: GameArt, next: () => void, choose: (index: number) => void): HTMLElement {
   if (view.mode === 'pause') {
     return h('div', { class: 'scene scene-pause' }, nextButton(next, 'Go on'))
   }
@@ -36,7 +36,7 @@ export function dialogue(view: GameView, next: () => void, choose: (index: numbe
   const choosing = view.mode === 'choice'
   return h('div', { class: 'scene' },
     h('section', { class: `panel speech${portrait ? '' : ' speech-plain'}`, 'aria-label': name || 'Story' },
-      portrait && h('div', { class: 'speech-portrait' }, picture(getPortrait(portrait), 'portrait')),
+      portrait && h('div', { class: 'speech-portrait' }, picture(art.getPortrait(portrait), 'portrait')),
       h('div', { class: 'speech-body' },
         name && h('h2', { class: 'nameplate' }, name),
         h('p', { class: 'speech-text', 'aria-live': 'polite' }, text),

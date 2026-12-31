@@ -1,4 +1,5 @@
 {
+  "slots": { "hat": "Hat", "tool": "Tool", "charm": "Charm" },
   "items": {
     "clover_cookie": {
       "name": "Clover Cookie",

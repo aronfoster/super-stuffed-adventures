@@ -1,5 +1,5 @@
 import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, SaveFile, Step } from './types.ts';
-import { addItem, addXp, clampHero, covers, heroStats, holds, isSolid, present, restore, sellPrice, tappable, tileAt, walkable, wildZone, within } from './rules.ts';
+import { addItem, addXp, clampHero, covers, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, tappable, tileAt, walkable, wildZone, within, wornItem } from './rules.ts';
 import { heroCommand, lessonXp, must, Rejected, runTurns, startBattle } from './battle.ts';
 import type { Context } from './battle.ts';
 import { findRoute } from './route.ts';
@@ -136,15 +136,18 @@ function act(c: Context, a: Action) {
     case 'unequip': {
       need('explore');
       const hero = s.party.find((h) => h.id === a.hero);
+      if (a.t === 'equip') {
+        must(Object.hasOwn(data.items, a.item) && Object.hasOwn(s.bag, a.item) && s.bag[a.item], 'That cannot be worn.');
+      }
       const slot = a.t === 'equip' ? data.items[a.item]?.gear?.slot : a.slot;
-      must(hero && slot && (a.t === 'unequip' || s.bag[a.item]), 'That cannot be worn.');
-      const old = hero.gear[slot];
+      must(hero && isSlot(data, slot), 'That cannot be worn.');
+      const old = wornItem(data, hero.gear, slot);
       must(old || a.t === 'equip', 'Nothing to take off.');
       if (old) addItem(s, old, 1);
       delete hero.gear[slot];
       if (a.t === 'equip') {
         addItem(s, a.item, -1);
-        hero.gear[slot] = a.item;
+        hero.gear = { ...hero.gear, [slot]: a.item };
       }
       return clampHero(data, hero);
     }

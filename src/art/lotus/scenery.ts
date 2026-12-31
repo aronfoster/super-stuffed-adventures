@@ -1,4 +1,4 @@
-import { noise, pixels, type Pixels } from './pixels.ts'
+import { noise, pixels, type Pixels } from '../../map/pixels.ts'
 import { drawBaba, drawFriend } from './characters.ts'
 
 export function lotus(p: Pixels, x: number, y: number) {

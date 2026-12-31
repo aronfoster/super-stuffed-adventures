@@ -44,6 +44,13 @@ const glyphs: Record<string, string> = {
 
 export interface PixelRun { x: number; y: number; width: number }
 
+/** Emphasize the last two words. Use ordinary text if any glyph is missing. */
+export function titleWords(title: string) {
+  const words = title.trim().toUpperCase().split(/\s+/)
+  if (words.some(word => [...word].some(letter => !glyphs[letter]))) return null
+  return { over: words.slice(0, -2).join(' '), main: words.slice(-2) }
+}
+
 /** Horizontal runs of filled pixels, plus the full size. Unknown characters become a space. */
 export function pixelRuns(text: string): { runs: PixelRun[]; width: number; height: number } {
   const runs: PixelRun[] = []

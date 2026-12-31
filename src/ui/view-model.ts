@@ -4,7 +4,6 @@ import type { Beat, FighterView, HeroView, ItemView, Slot, Stats, Targeting } fr
 export const statNames: Record<keyof Stats, string> = {
   hp: 'Health', mp: 'Magic', attack: 'Attack', defense: 'Defense', speed: 'Speed',
 }
-export const slotNames: Record<Slot, string> = { hat: 'Hat', tool: 'Tool', charm: 'Charm' }
 
 export function bonusText(bonus: Partial<Stats>): string {
   return (Object.entries(bonus) as [keyof Stats, number][])

@@ -1,6 +1,6 @@
 // Draws a battle and plays the engine's beats. All outcomes come from the engine.
 import type { Action, BattleCommand, BattleView, Beat, FighterView, GameEvent, GameView } from '../engine/types.ts'
-import { getBattleBackdrop, getBattleSprite, getPortrait } from '../map/index.ts'
+import type { BattlePose, GameArt } from '../map/index.ts'
 import { debug, describeBeat } from './debug.ts'
 import { button, h, meter, picture, setMeter, wait } from './dom.ts'
 import { icon, type IconName } from './icons.ts'
@@ -8,12 +8,12 @@ import { confetti, nextButton } from './panels.ts'
 import { pixelText } from './pixel-text.ts'
 import { beatMeters, hitFloats, readingTime, spriteScale, targetChoices } from './view-model.ts'
 
-type Pose = 'idle' | 'attack' | 'hurt' | 'down'
 interface Figure {
   root: HTMLButtonElement; stage: HTMLElement; image: HTMLImageElement; hp: HTMLElement; asset: string; maxHp: number; maxMp: number
 }
 
 export interface BattleHost {
+  art: GameArt
   view(): GameView
   send(action: Action): GameEvent[]
   /** Called when the engine leaves the battle. */
@@ -39,7 +39,7 @@ export class BattleScreen {
     this.host = host
     const battle = host.view().battle!
     this.root = h('div', { class: 'battle', onclick: () => this.skip?.() },
-      battle.backdrop && picture(getBattleBackdrop(battle.backdrop), 'battle-backdrop'),
+      battle.backdrop && picture(host.art.getBattleBackdrop(battle.backdrop), 'battle-backdrop'),
       h('div', { class: 'battle-top' }, this.order), this.field,
       h('div', { class: 'panel battle-panel' }, this.message, h('div', { class: 'battle-controls' }, this.status, this.commands)),
       this.layer)
@@ -53,10 +53,11 @@ export class BattleScreen {
   destroy() { this.resize.disconnect(); this.skip?.() }
 
   private figure(fighter: FighterView): HTMLElement {
-    const image = picture(getBattleSprite(fighter.asset, 'idle'), 'sprite')
+    const { art } = this.host
+    const image = picture(art.getBattleSprite(fighter.asset, 'idle'), 'sprite')
     image.addEventListener('load', () => this.fit())
     // Fetch the other poses now so the first hit does not flicker.
-    for (const pose of ['attack', 'hurt', 'down'] as const) new Image().src = getBattleSprite(fighter.asset, pose)
+    for (const pose of ['attack', 'hurt', 'down'] as const) new Image().src = art.getBattleSprite(fighter.asset, pose)
     const hp = meter('HP', fighter.hp, fighter.maxHp, 'hp')
     const stage = h('span', { class: 'stage' }, h('span', { class: 'shadow' }), image)
     const root = h('button', { type: 'button', class: `figure figure-${fighter.side}`, disabled: true },
@@ -65,9 +66,9 @@ export class BattleScreen {
     return root
   }
 
-  private pose(id: string, pose: Pose) {
+  private pose(id: string, pose: BattlePose) {
     const figure = this.figures.get(id)
-    if (figure) figure.image.src = getBattleSprite(figure.asset, pose)
+    if (figure) figure.image.src = this.host.art.getBattleSprite(figure.asset, pose)
   }
 
   /** One whole-number scale for everyone keeps the pixels the same size. */
@@ -226,7 +227,7 @@ export class BattleScreen {
     this.order.replaceChildren(...battle.order.slice(0, 6).flatMap((id, index) => {
       const fighter = fighters.get(id)
       return fighter ? [h('li', { class: `turn turn-${fighter.side}`, 'aria-current': index === 0 && 'step' },
-        picture(getBattleSprite(fighter.asset, 'idle'), 'turn-picture'),
+        picture(this.host.art.getBattleSprite(fighter.asset, 'idle'), 'turn-picture'),
         h('span', { class: index === 0 ? 'turn-label' : 'turn-label quiet' }, index === 0 ? `Now: ${fighter.name}` : fighter.name))] : []
     }))
   }
@@ -235,7 +236,7 @@ export class BattleScreen {
     this.status.replaceChildren(...battle.fighters.filter(fighter => fighter.side === 'hero').map(fighter => {
       const hero = view.party.find(hero => hero.id === fighter.id)
       return h('div', { class: 'status-hero', 'data-hero': fighter.id },
-        picture(getPortrait(hero?.portrait ?? fighter.asset), 'portrait-small'),
+        picture(this.host.art.getPortrait(hero?.portrait ?? fighter.asset), 'portrait-small'),
         h('div', { class: 'status-body' }, h('strong', {}, fighter.name, hero && h('span', {}, `Level ${hero.level}`)),
           meter('HP', fighter.hp, fighter.maxHp, 'hp'), meter('MP', fighter.mp, fighter.maxMp, 'mp')))
     }))

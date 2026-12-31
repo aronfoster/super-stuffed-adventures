@@ -1,11 +1,11 @@
 // Pause menu and shop. Every page keeps the same frame, tabs and Back button.
-import type { Action, GameEvent, GameView, HeroView, ItemView, Slot, Stats } from '../engine/types.ts'
-import { getPortrait } from '../map/index.ts'
+import type { Action, GameEvent, GameView, HeroView, ItemView, Stats } from '../engine/types.ts'
+import type { GameArt } from '../map/index.ts'
 import { button, h, meter, picture } from './dom.ts'
 import { icon, type IconName } from './icons.ts'
 import { settingsPanel } from './panels.ts'
 import type { SaveResult, Settings } from './storage.ts'
-import { bonusText, gearFor, levelProgress, slotNames, statNames } from './view-model.ts'
+import { bonusText, gearFor, levelProgress, statNames } from './view-model.ts'
 
 const pages = {
   group: ['Group', 'heart'], bag: ['Bag', 'bag'], gear: ['Gear', 'shield'], save: ['Save', 'disk'], settings: ['Settings', 'gear'],
@@ -13,6 +13,7 @@ const pages = {
 type Page = keyof typeof pages
 
 export interface MenuHost {
+  art: GameArt
   view(): GameView
   send(action: Action): GameEvent[]
   save(): SaveResult
@@ -51,7 +52,7 @@ export function createMenu(host: MenuHost): HTMLElement {
     if (hero) return details(hero)
     return h('div', { class: 'stack' }, ...view.party.map(hero =>
       button([
-        picture(getPortrait(hero.portrait ?? hero.asset), 'portrait'),
+        picture(host.art.getPortrait(hero.portrait ?? hero.asset), 'portrait'),
         h('span', { class: 'hero-card-body' },
           h('strong', { class: 'hero-card-name' }, hero.name), h('span', {}, `Level ${hero.level}`),
           meter('HP', hero.hp, hero.stats.hp, 'hp'), meter('MP', hero.mp, hero.stats.mp, 'mp')),
@@ -62,7 +63,7 @@ export function createMenu(host: MenuHost): HTMLElement {
   function details(hero: HeroView): HTMLElement {
     return h('div', { class: 'details' },
       h('div', { class: 'details-who' },
-        picture(getPortrait(hero.portrait ?? hero.asset), 'portrait'),
+        picture(host.art.getPortrait(hero.portrait ?? hero.asset), 'portrait'),
         h('div', {}, h('h2', {}, hero.name), h('p', {}, hero.description))),
       h('div', { class: 'details-growth' },
         h('p', {}, h('strong', {}, `Level ${hero.level}`),
@@ -94,12 +95,12 @@ export function createMenu(host: MenuHost): HTMLElement {
   }
 
   function bag(view: GameView): HTMLElement {
-    if (!view.bag.length) return empty('The bag is empty. Look for chests around the island.')
+    if (!view.bag.length) return empty('The bag is empty.')
     return h('ul', { class: 'list' }, ...view.bag.map(item => h('li', { class: 'entry' },
       h('div', { class: 'entry-text' },
         h('strong', {}, item.name, h('span', { class: 'count' }, `× ${item.count}`)),
         h('p', {}, item.description),
-        item.slot && h('p', { class: 'bonus' }, `${slotNames[item.slot]}: ${bonusText(item.bonus)}`)),
+        item.slot && h('p', { class: 'bonus' }, `${view.slots[item.slot]}: ${bonusText(item.bonus)}`)),
       item.usable && h('div', { class: 'entry-actions' }, ...view.party.map(hero =>
         button(view.party.length > 1 ? `Use on ${hero.name}` : 'Use', () => use(item, hero), { class: 'button primary', 'aria-label': `Use ${item.name} on ${hero.name}` }))),
       item.slot && button('Wear', () => open('gear'), { class: 'button', 'aria-label': `Open Gear to wear ${item.name}` }))))
@@ -109,11 +110,11 @@ export function createMenu(host: MenuHost): HTMLElement {
     return h('div', { class: 'stack' }, ...view.party.map(hero => h('div', { class: 'gear-hero' },
       h('p', { class: 'gear-stats' }, h('strong', {}, hero.name), ...(Object.keys(statNames) as (keyof Stats)[]).map(stat =>
         h('span', {}, `${statNames[stat]} ${hero.stats[stat]}`))),
-      ...(Object.keys(slotNames) as Slot[]).map(slot => {
+      ...Object.entries(view.slots).map(([slot, label]) => {
         const worn = hero.gear[slot]
         const spare = gearFor(view.bag, slot)
-        return h('section', { class: 'gear-slot', 'aria-label': slotNames[slot] },
-          h('h3', {}, slotNames[slot]),
+        return h('section', { class: 'gear-slot', 'aria-label': label },
+          h('h3', {}, label),
           h('div', { class: `entry${worn ? ' entry-worn' : ' entry-bare'}` },
             h('div', { class: 'entry-text' },
               h('strong', {}, worn ? worn.name : 'Nothing yet'),
@@ -183,7 +184,7 @@ export function createShop(host: Pick<MenuHost, 'view' | 'send' | 'notify'>, don
       ? h('ul', { class: 'list' }, ...items.map(item => h('li', { class: 'entry' },
         h('div', { class: 'entry-text' },
           h('strong', {}, item.name, h('span', { class: 'count' }, `You have ${item.count}`)),
-          h('p', {}, item.description), item.slot && h('p', { class: 'bonus' }, `${slotNames[item.slot]}: ${bonusText(item.bonus)}`)),
+          h('p', {}, item.description), item.slot && h('p', { class: 'bonus' }, `${view.slots[item.slot]}: ${bonusText(item.bonus)}`)),
         h('span', { class: 'price' }, icon('coin'), h('strong', {}, String((selling ? item.sell : item.buy) ?? 0))),
         button(selling ? 'Sell' : 'Buy', () => trade(item), {
           class: 'button primary', disabled: !selling && !item.canBuy,

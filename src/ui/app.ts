@@ -1,12 +1,12 @@
 // Application controller. Chooses the screen for the engine's current mode.
 import type { Action, GameEvent, GameState, GameView, Point } from '../engine/types.ts'
-import { getBattleBackdrop, type MapRenderer } from '../map/index.ts'
+import type { GameArt, MapRenderer } from '../map/index.ts'
 import { BattleScreen } from './battle.ts'
 import { button, h, picture } from './dom.ts'
 import { icon } from './icons.ts'
 import { createMenu, createShop } from './menu.ts'
 import { ask, card, dialogue, hud, settingsPanel } from './panels.ts'
-import { pixelText } from './pixel-text.ts'
+import { pixelText, titleWords } from './pixel-text.ts'
 import { follow, Session, type GameLike } from './session.ts'
 import type { SaveResult, Settings, Store } from './storage.ts'
 
@@ -14,6 +14,8 @@ export interface AppParts {
   ui: HTMLElement
   notices: HTMLElement
   renderer: MapRenderer
+  art: GameArt
+  title: string
   store: Store
   settings: Settings
   createGame(state?: GameState): GameLike
@@ -43,7 +45,7 @@ export class App {
   private saveFailed = false
   private noticeTimer = 0
 
-  constructor(parts: AppParts) {
+  constructor(parts: AppParts, state?: GameState) {
     this.parts = parts
     this.settings = parts.settings
     parts.renderer.onTap(tile => void this.tap(tile))
@@ -58,7 +60,8 @@ export class App {
       } else if (!this.battle) parts.renderer.resume()
     })
     this.applySettings()
-    this.title()
+    if (state) this.play(parts.createGame(state))
+    else this.title()
   }
 
   private applySettings() {
@@ -109,7 +112,7 @@ export class App {
     this.battle = null
     this.menuOpen = false
     this.mapId = ''
-    const { renderer, store, createGame, readSave } = this.parts
+    const { renderer, store, createGame, readSave, title } = this.parts
     renderer.setInputEnabled(false)
     renderer.resume()
     renderer.showTitle()
@@ -123,10 +126,11 @@ export class App {
       this.play(createGame())
     }
     const hero = saved.status === 'ok' ? saved.value.view.party[0] : null
+    const words = titleWords(title)
     this.mount(h('div', { class: 'title' },
-      h('h1', { class: 'title-words', 'aria-label': 'Island of the Lotus Eaters' },
-        h('span', { class: 'title-over' }, pixelText('ISLAND OF THE')),
-        h('span', { class: 'title-main' }, pixelText('LOTUS'), pixelText('EATERS'))),
+      h('h1', { class: 'title-words', 'aria-label': title },
+        words?.over && h('span', { class: 'title-over' }, pixelText(words.over)),
+        words ? h('span', { class: 'title-main' }, ...words.main.map(word => pixelText(word))) : title),
       h('nav', { class: 'title-buttons', 'aria-label': 'Title menu' },
         saved.status === 'ok' && button([
           h('strong', {}, 'Continue'),
@@ -217,12 +221,13 @@ export class App {
     const session = this.session
     if (!session) return
     const view = session.view()
-    const { renderer } = this.parts
+    const { renderer, art } = this.parts
     if (view.mode === 'battle' || view.mode === 'results' || view.mode === 'defeat') {
       renderer.setInputEnabled(false)
       renderer.pause()
       if (!this.battle) {
         this.battle = new BattleScreen({
+          art,
           view: () => session.view(),
           send: action => session.send(action),
           leave: () => {
@@ -243,16 +248,16 @@ export class App {
     const talking = view.mode === 'say' || view.mode === 'choice'
     renderer.setInsets({ top: talking ? 0 : 88, right: 0, bottom: talking ? Math.min(300, innerHeight * 0.36) : 84, left: 0 })
     const next = () => this.advance({ t: 'next' })
-    const backdrop = view.backdrop ? picture(getBattleBackdrop(view.backdrop), 'cutscene') : null
+    const backdrop = view.backdrop ? picture(art.getBattleBackdrop(view.backdrop), 'cutscene') : null
     switch (view.mode) {
-      case 'explore': this.mount(hud(view, () => this.menu()), this.arrival(view)); break
+      case 'explore': this.mount(hud(view, art, () => this.menu()), this.arrival(view)); break
       case 'card': this.mount(backdrop, card(view.card!, next)); this.focus('.next'); break
       case 'shop':
         this.mount(createShop({ view: () => session.view(), send: action => session.send(action), notify: text => this.notify(text) },
           () => { this.clearNotice(); this.send({ t: 'closeShop' }); this.render() }))
         break
       default:
-        this.mount(backdrop, dialogue(view, next, index => this.advance({ t: 'choose', index })))
+        this.mount(backdrop, dialogue(view, art, next, index => this.advance({ t: 'choose', index })))
         this.focus('.next, .choice')
     }
   }
@@ -270,6 +275,7 @@ export class App {
     this.menuOpen = true
     this.parts.renderer.setInputEnabled(false)
     this.mount(createMenu({
+      art: this.parts.art,
       view: () => session.view(),
       send: action => session.send(action),
       save: () => session.save(),

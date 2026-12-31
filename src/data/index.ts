@@ -6,6 +6,11 @@ import battles from './battles.json' with { type: 'json' }
 import story from './story.json' with { type: 'json' }
 import maps from './maps.json' with { type: 'json' }
 
+export const storageKeys = {
+  save: 'super-stuffed-adventures.lotus.save',
+  settings: 'super-stuffed-adventures.settings',
+}
+
 export const data: GameData = {
   ...world,
   ...cast,

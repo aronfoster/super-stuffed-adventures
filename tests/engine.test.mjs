@@ -24,11 +24,12 @@ function world() {
       glow: { name: 'Glow', description: '', cost: 1, target: 'enemy', power: 1, element: 'sun' },
       mend: { name: 'Mend', description: '', cost: 1, target: 'self', heal: 5 },
     },
+    slots: { head: 'Headwear' },
     items: {
       bun: { name: 'Bun', description: '', price: 4, use: { hp: 8 } },
       bell: { name: 'Bell', description: '', price: 9, use: { revive: 7 } },
-      cap: { name: 'Cap', description: '', price: 6, gear: { slot: 'hat', bonus: { hp: 5, defense: 2 } } },
-      crown: { name: 'Crown', description: '', gear: { slot: 'hat', bonus: { attack: 1 } } },
+      cap: { name: 'Cap', description: '', price: 6, gear: { slot: 'head', bonus: { hp: 5, defense: 2 } } },
+      crown: { name: 'Crown', description: '', gear: { slot: 'head', bonus: { attack: 1 } } },
       shell: { name: 'Shell', description: '' },
     },
     enemies: {
@@ -308,14 +309,99 @@ test('gear, items, shop and rest', () => {
   assert.equal(game.view().party[0].stats.hp, 25);
   ok(game, { t: 'equip', hero: 'hero', item: 'crown' });
   assert.deepEqual([game.state.bag.cap, game.state.bag.crown], [1, undefined]);
-  ok(game, { t: 'unequip', hero: 'hero', slot: 'hat' });
-  refused(game, { t: 'unequip', hero: 'hero', slot: 'hat' });
+  ok(game, { t: 'unequip', hero: 'hero', slot: 'head' });
+  refused(game, { t: 'unequip', hero: 'hero', slot: 'head' });
 
   ok(game, { t: 'useItem', item: 'bun', hero: 'hero' });
   assert.equal(game.state.party[0].hp, 13);
   refused(game, { t: 'useItem', item: 'bun', hero: 'hero' });
   go(game, 0, 0);
   assert.deepEqual([game.state.party[0].hp, game.state.gold, game.state.safe.map], [20, 11, 'hut']);
+});
+
+test('a different game can equip its own gear, reload, and win a battle with the bonus', () => {
+  const data = {
+    version: 1, title: 'Circuit Run', levels: [0],
+    start: { at: { map: 'grid', x: 0, y: 0 }, party: ['rover'], gold: 0 },
+    characters: { rover: { name: 'Rover' } },
+    heroes: { rover: { asset: 'bot', base: stats(4, 2, 1, 0, 3), growth: stats(0, 0, 0, 0, 0), skills: [{ level: 1, skill: 'zap' }] } },
+    skills: { zap: { name: 'Zap', description: '', cost: 2, target: 'enemy', power: 2 } },
+    slots: { socket: 'Power port', bay: 'Drive bay' },
+    items: { coil: { name: 'Coil', description: '', gear: { slot: 'socket', bonus: { attack: 3 } } } },
+    enemies: { glitch: { name: 'Glitch', asset: 'static', stats: stats(8, 0, 9, 0, 1), xp: 1, gold: 2 } },
+    encounters: { reboot: { enemies: ['glitch'] } },
+    maps: {
+      grid: {
+        name: 'Grid', tiles: ['+++'], legend: { '+': { asset: 'wire' } },
+        entities: [
+          { id: 'cache', x: 0, y: 0, chest: { items: { coil: 1 } } },
+          { id: 'node', x: 2, y: 0, touch: [{ steps: [{ t: 'battle', encounter: 'reboot' }] }] },
+        ],
+      },
+    },
+    shops: {}, quests: {}, scenes: {},
+  };
+  assert.deepEqual(checkData(data), []);
+  const game = new Game(data);
+  assert.deepEqual(Object.entries(game.view().slots), [['socket', 'Power port'], ['bay', 'Drive bay']]);
+  assert.deepEqual(game.view().party[0].gear, { socket: null, bay: null });
+  go(game, 0, 0);
+  ok(game, { t: 'next' });
+  ok(game, { t: 'equip', hero: 'rover', item: 'coil' });
+  const save = JSON.parse(JSON.stringify(game.save()));
+  assert.deepEqual(save.state.party[0].gear, { socket: 'coil' });
+  const resumed = new Game(data, { state: loadSave(save, data), random: () => 0.5 });
+  assert.deepEqual(resumed.state, game.state);
+  assert.equal(resumed.view().party[0].gear.socket.name, 'Coil');
+  go(resumed, 2, 0);
+  ok(resumed, { t: 'begin' });
+  assert.equal(resumed.view().battle.actor, 'rover');
+  const [hit] = ok(resumed, { t: 'command', command: { kind: 'skill', skill: 'zap', target: 'glitch#1' } });
+  assert.equal(hit.beat.hits[0].damage, 8);
+  assert.equal(resumed.view().battle.results.won, true);
+  ok(resumed, { t: 'closeResults' });
+  assert.equal(resumed.view().gold, 2);
+  ok(resumed, { t: 'unequip', hero: 'rover', slot: 'socket' });
+  assert.equal(resumed.view().party[0].stats.attack, 1);
+  assert.deepEqual(resumed.state.bag, { coil: 1 });
+});
+
+test('invalid, removed and inherited slots cannot supply gear or bonuses', () => {
+  for (const slots of [undefined, [], { head: '' }, { head: 1 }]) {
+    assert.match(checkData({ ...world(), slots }).join('\n'), /slots:/);
+  }
+  for (const slot of ['missing', 'inherited', 'toString', '__proto__']) {
+    const data = world();
+    Object.setPrototypeOf(data.slots, { inherited: 'Hidden' });
+    data.items.cap.gear.slot = slot;
+    assert.match(checkData(data).join('\n'), /item cap: invalid slot/);
+    const state = newGame(data);
+    state.bag.cap = 1;
+    state.party[0].gear = { [slot]: 'cap', head: 'cap' };
+    const game = new Game(data, { state });
+    assert.deepEqual(game.view().slots, { head: 'Headwear' });
+    assert.equal(game.view().bag.find((item) => item.id === 'cap').slot, null);
+    assert.equal(game.view().party[0].stats.hp, 20);
+    assert.deepEqual(game.view().party[0].gear, { head: null });
+    refused(game, { t: 'equip', hero: 'hero', item: 'cap' });
+    refused(game, { t: 'unequip', hero: 'hero', slot });
+    assert.deepEqual(loadSave(game.save(), data).party[0].gear, {});
+  }
+});
+
+test('a declared slot with a prototype name starts empty and round-trips as an own key', () => {
+  const data = world();
+  data.slots = { ...data.slots, ['__proto__']: 'Extra' };
+  data.items.crown.gear.slot = '__proto__';
+  data.start.items.crown = 1;
+  assert.deepEqual(checkData(data), []);
+  const game = new Game(data);
+  assert.equal(game.view().party[0].gear.__proto__, null);
+  refused(game, { t: 'unequip', hero: 'hero', slot: '__proto__' });
+  ok(game, { t: 'equip', hero: 'hero', item: 'crown' });
+  const loaded = loadSave(JSON.parse(JSON.stringify(game.save())), data);
+  assert.deepEqual(loaded.party[0].gear, { ['__proto__']: 'crown' });
+  assert.deepEqual(loaded.bag, { bun: 2 });
 });
 
 test('saves round-trip, convert old versions, survive removed content and refuse damage', () => {

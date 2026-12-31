@@ -1,5 +1,6 @@
-import type { Dir } from '../engine/types.ts'
-import { pixels, type Pixels } from './pixels.ts'
+import type { Dir } from '../../engine/types.ts'
+import type { BattlePose as Pose } from '../../map/index.ts'
+import { pixels, type Pixels } from '../../map/pixels.ts'
 
 const ink = '#492e45'
 const cream = '#fff7d9'
@@ -10,7 +11,6 @@ const teal = '#168595'
 const leaf = '#70cd62'
 const jade = '#227367'
 
-type Pose = 'idle' | 'attack' | 'hurt' | 'down'
 const key = (id: string) => id.split('.').at(-1)!
 
 // Provisional stuffed toys. All parts share a dark plum seam and top-left light.

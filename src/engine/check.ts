@@ -1,5 +1,5 @@
 import type { Condition, EntityDef, GameData, Id, Place, Step } from './types.ts';
-import { covers, isSolid, tileAt } from './rules.ts';
+import { covers, isSlot, isSolid, tileAt } from './rules.ts';
 
 /** Finds broken references in game data. An empty list means it is ready to play. */
 export function checkData(data: GameData): string[] {
@@ -68,6 +68,16 @@ export function checkData(data: GameData): string[] {
   for (const [id, hero] of Object.entries(data.heroes)) {
     ref('characters', id, `hero ${id}`);
     refs('skills', hero.skills.map((k) => k.skill), `hero ${id}`);
+  }
+  if (!data.slots || typeof data.slots !== 'object' || Array.isArray(data.slots)) {
+    problems.push('slots: expected a mapping of equipment slot IDs to labels');
+  } else {
+    for (const slot of Object.keys(data.slots)) {
+      if (!isSlot(data, slot)) problems.push(`slots: invalid ID or label for "${slot}"`);
+    }
+    for (const [id, item] of Object.entries(data.items)) {
+      if (item.gear && !isSlot(data, item.gear.slot)) problems.push(`item ${id}: invalid slot "${item.gear.slot}"`);
+    }
   }
   for (const [id, enemy] of Object.entries(data.enemies)) {
     refs('items', (enemy.drops ?? []).map((d) => d.item), `enemy ${id}`);

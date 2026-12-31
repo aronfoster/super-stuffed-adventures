@@ -1,5 +1,5 @@
 import type { Dir, GameData, GameState, HeroState, Id, Place, SaveFile, Slot, Step } from './types.ts';
-import { clampHero, levelFor, tileAt } from './rules.ts';
+import { clampHero, levelFor, tileAt, wornItem } from './rules.ts';
 import { stepsFit } from './check.ts';
 
 export const SAVE_VERSION = 1;
@@ -67,10 +67,12 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS)
   const party = raw.party.map((h: unknown): HeroState => {
     need(isObject(h) && typeof h.id === 'string' && Object.hasOwn(data.heroes, h.id), 'party');
     need(isCount(h.xp) && isCount(h.hp) && isCount(h.mp) && isObject(h.gear), 'party');
-    const gear: HeroState['gear'] = {};
-    for (const [slot, id] of Object.entries(h.gear)) {
-      if (typeof id === 'string' && Object.hasOwn(data.items, id) && data.items[id].gear?.slot === slot) gear[slot as Slot] = id;
+    const entries: [Slot, Id][] = [];
+    for (const slot of Object.keys(h.gear)) {
+      const id = wornItem(data, h.gear, slot);
+      if (id !== undefined) entries.push([slot, id]);
     }
+    const gear = Object.fromEntries(entries);
     const hero: HeroState = { id: h.id, xp: h.xp, level: levelFor(data, h.xp), hp: Math.max(1, h.hp), mp: h.mp, gear };
     clampHero(data, hero);
     return hero;

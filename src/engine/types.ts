@@ -5,7 +5,7 @@
 export const TILE_SIZE = 16;
 
 export type Id = string;
-/** Semantic asset key, such as "baba" or "tile.sand". The renderer maps keys to files. */
+/** Semantic asset key. The renderer maps keys to files. */
 export type AssetKey = string;
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export interface Point { x: number; y: number }
@@ -24,6 +24,8 @@ export interface GameData {
   /** Playable characters. Keys also exist in `characters`. */
   heroes: Record<Id, HeroDef>;
   skills: Record<Id, SkillDef>;
+  /** Equipment slot IDs and labels in display order. */
+  slots: Record<Slot, string>;
   items: Record<Id, ItemDef>;
   enemies: Record<Id, EnemyDef>;
   encounters: Record<Id, EncounterDef>;
@@ -69,7 +71,7 @@ export interface SkillDef {
   asset?: AssetKey;
 }
 
-export type Slot = 'hat' | 'tool' | 'charm';
+export type Slot = string;
 
 export interface ItemDef {
   name: string;
@@ -350,6 +352,7 @@ export interface GameView {
   battle: BattleView | null;
   /** Use battle.fighters and battle.skills for live resources and readiness during combat. */
   party: HeroView[];
+  slots: Record<Slot, string>;
   bag: ItemView[];
   gold: number;
   quests: { id: Id; name: string; description: string; goal: string | null; done: boolean }[];

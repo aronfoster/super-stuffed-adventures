@@ -1,4 +1,4 @@
-import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, StatName, Stats, WildZone } from './types.ts';
+import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, WildZone } from './types.ts';
 
 const STAT_NAMES: StatName[] = ['hp', 'mp', 'attack', 'defense', 'speed'];
 
@@ -14,13 +14,28 @@ export function holds(when: Condition | undefined, s: GameState): boolean {
     && s.gold >= gold;
 }
 
+export function isSlot(data: GameData, slot: unknown): slot is Slot {
+  return typeof slot === 'string' && slot.trim() !== '' && Object.hasOwn(data.slots, slot)
+    && typeof data.slots[slot] === 'string' && data.slots[slot].trim() !== '';
+}
+
+/** Only count an item in its own, still-declared slot. */
+export function wornItem(data: GameData, gear: Record<string, unknown>, slot: Slot): Id | undefined {
+  if (!isSlot(data, slot) || !Object.hasOwn(gear, slot)) return;
+  const id = gear[slot];
+  if (typeof id === 'string' && Object.hasOwn(data.items, id) && data.items[id].gear?.slot === slot) return id;
+}
+
 /** Level growth plus gear. `hp` and `mp` are the maximums. */
 export function heroStats(data: GameData, hero: HeroState): Stats {
   const def = data.heroes[hero.id];
   const total = { ...def.base };
-  for (const name of STAT_NAMES) {
-    total[name] += def.growth[name] * (hero.level - 1);
-    for (const id of Object.values(hero.gear)) total[name] += data.items[id].gear?.bonus[name] ?? 0;
+  for (const name of STAT_NAMES) total[name] += def.growth[name] * (hero.level - 1);
+  for (const slot of Object.keys(hero.gear)) {
+    const id = wornItem(data, hero.gear, slot);
+    if (id === undefined) continue;
+    const bonus = data.items[id].gear!.bonus;
+    for (const name of STAT_NAMES) total[name] += bonus[name] ?? 0;
   }
   return total;
 }

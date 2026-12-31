@@ -1,5 +1,3 @@
-export const LOTUS_ENVIRONMENT_URL = `${import.meta.env.BASE_URL}lotus-environment.png`
-
 type Frame = readonly [x: number, y: number, width: number, height: number]
 
 // Pixel rectangles. Sprites with transparency are drawn over a ground tile.

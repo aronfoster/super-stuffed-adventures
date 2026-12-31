@@ -1,5 +1,5 @@
-import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroView, Id, ItemView, Mode, SkillView, Slot } from './types.ts';
-import { heroSkills, heroStats, isSolid, present, sellPrice, tappable } from './rules.ts';
+import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroView, Id, ItemView, Mode, SkillView } from './types.ts';
+import { heroSkills, heroStats, isSlot, isSolid, present, sellPrice, tappable, wornItem } from './rules.ts';
 import { fighterName, fighterStats, roundOrder } from './battle.ts';
 
 export function modeOf(s: GameState): Mode {
@@ -14,7 +14,7 @@ function itemView(data: GameData, s: GameState, id: Id): ItemView {
   return {
     id, name: item.name, description: item.description, count: s.bag[id] ?? 0,
     buy, sell: sellPrice(item), canBuy: buy !== null && s.gold >= buy,
-    slot: item.gear?.slot ?? null, bonus: item.gear?.bonus ?? {}, usable: !!(item.use?.hp || item.use?.mp),
+    slot: isSlot(data, item.gear?.slot) ? item.gear.slot : null, bonus: item.gear?.bonus ?? {}, usable: !!(item.use?.hp || item.use?.mp),
   };
 }
 
@@ -85,18 +85,21 @@ export function buildView(data: GameData, s: GameState): GameView {
   const party = s.party.map((h): HeroView => {
     const def = data.heroes[h.id];
     const character = data.characters[h.id];
-    const worn = (slot: Slot) => (h.gear[slot] ? itemView(data, s, h.gear[slot]) : null);
+    const gear = Object.fromEntries(Object.keys(data.slots).map((slot) => {
+      const id = wornItem(data, h.gear, slot);
+      return [slot, id === undefined ? null : itemView(data, s, id)];
+    }));
     return {
       id: h.id, name: character.name, description: character.description ?? '', portrait: character.portrait ?? null,
       asset: def.asset, level: h.level, xp: h.xp, nextXp: data.levels[h.level] ?? null, hp: h.hp, mp: h.mp,
       stats: heroStats(data, h), skills: heroSkills(data, h).map((id) => skillView(data, id, h.mp)),
-      gear: { hat: worn('hat'), tool: worn('tool'), charm: worn('charm') },
+      gear,
       strengths: def.strengths ?? '', weaknesses: def.weaknesses ?? '',
     };
   });
 
   return {
-    mode, party, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
+    mode, party, slots: { ...data.slots }, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
     map: {
       id: s.at.map, name: map.name, indoor: !!map.indoor,
       width: map.tiles[0].length, height: map.tiles.length, tiles: map.tiles, legend: map.legend,

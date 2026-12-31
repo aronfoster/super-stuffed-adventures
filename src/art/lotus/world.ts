@@ -1,17 +1,17 @@
-import { LOTUS_ENVIRONMENT_FRAMES, LOTUS_ENVIRONMENT_URL } from '../art/lotusEnvironment.ts'
-import { TILE_SIZE as T, type GameView } from '../engine/types.ts'
+import { LOTUS_ENVIRONMENT_FRAMES } from './lotusEnvironment.ts'
+import { TILE_SIZE as T, type Dir, type EntityView } from '../../engine/types.ts'
+import type { MapView } from '../../map/index.ts'
+import { pixels, noise, type Pixels } from '../../map/pixels.ts'
 import { drawBaba, drawFriend } from './characters.ts'
-import { pixels, noise, type Pixels } from './pixels.ts'
-import { bobOffset } from './picking.ts'
 import { lotus, palm } from './scenery.ts'
 
-type Island = GameView['map']
+type Island = MapView['map']
 const water = (id: string) => id === 'water' || id === 'lotus_water'
 const tileAt = (map: Island, x: number, y: number) => map.legend[map.tiles[y]?.[x]]?.asset.slice(5)
 
 export async function loadAtlas() {
   const image = new Image()
-  image.src = LOTUS_ENVIRONMENT_URL
+  image.src = `${import.meta.env.BASE_URL}lotus-environment.png`
   await image.decode()
   return image
 }
@@ -285,25 +285,44 @@ function prop(p: Pixels, id: string, x: number, y: number) {
   }
 }
 
+function drawSprite(p: Pixels, asset: string, x: number, y: number, dir: Dir = 'down', stride = 0) {
+  const id = asset.split('.').at(-1)!
+  if (asset.startsWith('prop.')) prop(p, id, x, y)
+  else if (id === 'baba') drawBaba(p, x, y, dir, stride)
+  else drawFriend(p, id, x, y)
+}
+
+const bobOffset = (frame: number, x: number) => (frame + x) % 10 < 5 ? 0 : 1
+
+// The mask and the drawing must follow the same animation, including stationary props.
+function spriteFeet(e: EntityView, frame: number) {
+  const bob = e.asset?.startsWith('prop.') ? 0 : bobOffset(frame, e.x)
+  return { x: (e.x + e.w / 2) * T, y: (e.y + e.h) * T - bob }
+}
+
 // Draw each silhouette once, feet at bottom center. Leave the ground shadow out.
 const masks = new Map<string, ImageData>()
-export function fieldMask(asset: string) {
-  if (LOTUS_ENVIRONMENT_FRAMES[asset]) return
+function fieldMask(asset: string) {
   const cached = masks.get(asset)
   if (cached) return cached
   const size = 3 * T
   const p = pixels(size)
-  const id = asset.split('.').at(-1)!
-  if (asset.startsWith('prop.')) prop(p, id, size / 2, size - 1)
-  else drawFriend(p, id, size / 2, size - 1)
+  drawSprite(p, asset, size / 2, size - 1)
   const mask = p.ctx.getImageData(0, 0, size, size)
   masks.set(asset, mask)
   return mask
 }
 
-export function drawActors(p: Pixels, view: GameView, player: GameView['player'], stride: number, frame: number, atlas: HTMLImageElement) {
+export function hitMask(e: EntityView, frame: number) {
+  if (!e.asset || LOTUS_ENVIRONMENT_FRAMES[e.asset]) return
+  const mask = fieldMask(e.asset)
+  const { x, y } = spriteFeet(e, frame)
+  return { mask, x: x - mask.width / 2, y: y - mask.height + 1 }
+}
+
+export function drawActors(p: Pixels, view: MapView, stride: number, frame: number, atlas: HTMLImageElement) {
   const { box, oval } = p
-  const { map } = view
+  const { map, player } = view
   for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) {
     if (tileAt(map, i, j) === 'water') {
       const x = i * T, y = j * T, n = noise(i, j)
@@ -314,9 +333,9 @@ export function drawActors(p: Pixels, view: GameView, player: GameView['player']
   }
   for (const e of view.entities) {
     const x = (e.x + e.w / 2) * T, y = (e.y + e.h) * T
-    const bob = bobOffset(frame, e.x)
     if (!e.asset) {
       if (e.id.startsWith('exit')) {
+        const bob = bobOffset(frame, e.x)
         p.ctx.save()
         p.ctx.translate(x, y - e.h * 8)
         const turn = e.x === 0 ? -1 : e.x + e.w === map.width ? 1 : e.y + e.h === map.height ? 2 : 0
@@ -329,11 +348,10 @@ export function drawActors(p: Pixels, view: GameView, player: GameView['player']
     }
     oval('#47355855', x, y - 2, 8, 2)
     if (stamp(p, atlas, e.asset, x, y)) continue
-    const id = e.asset.split('.').at(-1)!
-    if (e.asset.startsWith('prop.')) prop(p, id, x, y)
-    else drawFriend(p, id, x, y - bob)
+    const feet = spriteFeet(e, frame)
+    drawSprite(p, e.asset, feet.x, feet.y)
   }
   const x = Math.round((player.x + .5) * T), y = Math.round((player.y + 1) * T)
   oval('#47355866', x, y - 2, 9, 2)
-  drawBaba(p, x, y, player.dir, stride)
+  if (!stamp(p, atlas, player.asset, x, y)) drawSprite(p, player.asset, x, y, player.dir, stride)
 }

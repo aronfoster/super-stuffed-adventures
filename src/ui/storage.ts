@@ -8,9 +8,7 @@ export type LoadResult<T> =
   | { status: 'error'; message: string; exists: boolean }
 export type SaveResult = { ok: true } | { ok: false; message: string }
 
-const saveKey = 'super-stuffed-adventures.lotus.save'
-const backupKey = saveKey + '.backup'
-const settingsKey = 'super-stuffed-adventures.settings'
+export interface StorageKeys { save: string; settings: string }
 
 function describe(error: unknown): string {
   const name = error instanceof Error || error instanceof DOMException ? error.name : ''
@@ -20,7 +18,8 @@ function describe(error: unknown): string {
 }
 
 /** `open` is a function because merely touching localStorage can throw. */
-export function createStore(open: () => StorageLike) {
+export function createStore(open: () => StorageLike, { save: saveKey, settings: settingsKey }: StorageKeys) {
+  const backupKey = saveKey + '.backup'
   return {
     /** Tries the newest save, then the one before it. `decode` throws on bad data. */
     load<T>(decode: (text: string) => T): LoadResult<T> {
