@@ -244,7 +244,7 @@ test('data structure and all cross-references are valid', () => {
 
 test('map graph, exits, chests, NPCs, and progression gates are reachable', () => {
   // Phase 1: early game (before grove_opened / briar_cleared)
-  const earlyFlags = new Set(['intro_done'])
+  const earlyFlags = new Set(['ship_damaged'])
   const visitedMaps = new Set()
   const queue = [{ map: data.start.at.map, x: data.start.at.x, y: data.start.at.y }]
   const reachableByMap = new Map()
@@ -286,13 +286,13 @@ test('map graph, exits, chests, NPCs, and progression gates are reachable', () =
     'every map is reachable from start'
   )
 
-  // Before briar_cleared, Great Lotus Heart must NOT be reachable across the sealed bridge
+  // Before briar_cleared, the big screen must NOT be reachable across the sealed bridge
   const groveEarly = reachableByMap.get('lotus_grove')
   const bossEnt = data.maps.lotus_grove.entities.find(e => e.id === 'prop_lotus_heart')
   assert.equal(hasAdjacentReachable(bossEnt, groveEarly), false, 'boss must stay gated before briar_cleared')
 
   // After briar_cleared, EVERY entity in lotus_grove (boss, chests, Elder Calla, south exit) is reachable
-  const lateFlags = new Set(['intro_done', 'learned_truth', 'got_star', 'grove_opened', 'lotus_refused', 'briar_cleared'])
+  const lateFlags = new Set(['ship_damaged', 'met_nori', 'learned_truth', 'bee_rescued', 'playground_ready', 'grove_opened', 'lotus_refused', 'briar_cleared'])
   const groveLate = bfsReachable(data.maps.lotus_grove, 11, 20, lateFlags)
   for (const ent of data.maps.lotus_grove.entities) {
     if (!isEntityActive(ent, lateFlags)) continue
@@ -329,10 +329,10 @@ test('map graph, exits, chests, NPCs, and progression gates are reachable', () =
 test('V1 gameplay requirements are covered by game data', () => {
   const mainQuest = data.quests.lotus_island
   const goalKinds = new Set(mainQuest.stages.map(s => s.goal.kind))
-  for (const kind of ['reach', 'talk', 'find', 'deliver', 'battle']) {
-    assert.ok(goalKinds.has(kind), `main quest includes ${kind} goal`)
-  }
-  assert.ok(mainQuest.stages.length >= 6, 'multi-stage main quest')
+  assert.deepEqual(goalKinds, new Set(['reach', 'talk', 'find', 'deliver', 'flag', 'battle']))
+  assert.equal(mainQuest.stages.length, 12)
+  assert.equal(data.title, 'The Island of Lotus Eaters')
+  assert.doesNotMatch(JSON.stringify(data), /cocomelon|roblox|whale|towel|patchwork.star|Island of One More/i)
 
   // Enterable indoor map
   assert.ok(Object.values(data.maps).some(m => m.indoor), 'includes at least one indoor map')

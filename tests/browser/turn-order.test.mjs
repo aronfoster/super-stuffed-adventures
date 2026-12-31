@@ -4,8 +4,8 @@ import { lotusGame } from '../helpers/lotus.mjs'
 import { openGame } from './game.mjs'
 
 const baba = 'Baba Bunny'
-const hopper = 'Clover Hopper'
-const puff = 'Petal Puff'
+const hopper = 'Gaming Tablet'
+const puff = 'Commercial TV'
 const opening = [baba, hopper, puff, baba, hopper, puff]
 
 // Capture the strip with each live message and HP change, before the summary
@@ -66,14 +66,14 @@ test('turns skip a knocked-out foe at impact and clear before victory and result
     await page.locator('.figure-enemy', { hasText: name }).tap()
   }
   await page.getByRole('dialog', { name: 'Battle results' }).waitFor()
-  const reply = turn('Petal Puff attacked Baba Bunny.', puff, baba, puff)
+  const reply = turn(`${puff} attacked Baba Bunny.`, puff, baba, puff)
   assert.deepEqual(await frames.jsonValue(), [
-    turn('Baba Bunny attacked Clover Hopper.', ...opening),
-    turn('Baba Bunny attacked Clover Hopper.', baba, puff, baba, puff),
+    turn(`Baba Bunny attacked ${hopper}.`, ...opening),
+    turn(`Baba Bunny attacked ${hopper}.`, baba, puff, baba, puff),
     reply, reply,
     turn('commands', baba, puff, baba, puff),
-    turn('Baba Bunny attacked Petal Puff.', baba, puff, baba, puff),
-    turn('Baba Bunny attacked Petal Puff.', baba),
+    turn(`Baba Bunny attacked ${puff}.`, baba, puff, baba, puff),
+    turn(`Baba Bunny attacked ${puff}.`, baba),
     turn('victory'),
     turn('results'),
   ])
@@ -85,9 +85,9 @@ test('automatic revival keeps the attacking foe’s turn and Continue restarts t
   const initial = await hp.innerText()
   await button('Defend').tap()
   await button('Attack').waitFor()
-  const attack = 'Clover Hopper attacked Baba Bunny.'
+  const attack = `${hopper} attacked Baba Bunny.`
   const revive = 'Second-Wind Bell helped Baba Bunny back up!'
-  const reply = guarded(baba, 'Petal Puff attacked Baba Bunny.', puff, baba, hopper, puff)
+  const reply = guarded(baba, `${puff} attacked Baba Bunny.`, puff, baba, hopper, puff)
   assert.deepEqual(await frames.jsonValue(), [
     guarded(baba, 'Baba Bunny is ready to block.', ...opening),
     guarded(baba, attack, hopper, puff, baba, hopper, puff),
@@ -109,8 +109,8 @@ test('Defend shows the outline immediately and through both grove hits until com
   const { button, frames } = await startBattle(t, { encounter: 'wild_grove_pair', level: 4 })
   await button('Defend').tap()
   await button('Attack').waitFor()
-  const moth = 'Velvet Dreammoth'
-  const dew = 'Drowsy Dewdrop'
+  const moth = 'Streaming Tablet'
+  const dew = 'Ad Tablet'
   const order = [baba, moth, dew, baba, moth, dew]
   const first = guarded(baba, `${moth} attacked ${baba}.`, ...order.slice(1))
   const second = guarded(baba, `${dew} attacked ${baba}.`, ...order.slice(2))
@@ -121,8 +121,8 @@ test('Defend shows the outline immediately and through both grove hits until com
 })
 
 test('an enemy guards through the next hit and drops the outline when it attacks', async t => {
-  const crab = 'Shell Snapper'
-  // This seed makes the injured Snapper defend once, then attack.
+  const crab = 'Streaming Tablet'
+  // This seed makes the injured tablet defend once, then attack.
   const { page, button, frames } = await startBattle(t, { encounter: 'wild_meadow_crab', level: 3, seed: 2 })
   for (let i = 0; i < 2; i++) {
     await button('Attack').tap()

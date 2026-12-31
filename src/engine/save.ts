@@ -34,7 +34,7 @@ function need(ok: unknown, part: string): asserts ok {
  * Upgrades and checks a parsed save. Obsolete inventory and gear can be dropped,
  * but skipping pending story steps could strand the player. Reject that checkpoint.
  */
-export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS): GameState {
+export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS, resumeStory?: (state: GameState) => void): GameState {
   need(isObject(file) && file.format === 'ssa-save' && typeof file.version === 'number' && Number.isInteger(file.version), 'format');
   if (file.version > SAVE_VERSION) throw new NewerSaveError();
   need(file.version >= 0 && isObject(file.state), 'format');
@@ -88,14 +88,6 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS)
   });
 
   const queue = raw.queue as unknown as Step[];
-  let fits;
-  try {
-    fits = stepsFit(data, queue);
-  } catch {
-    fits = false;
-  }
-  need(fits, 'story');
-
   const start = { dir: 'down' as Dir, ...data.start.at };
   const safe = place(raw.safe, 'safe place') ?? start;
   const state: GameState = {
@@ -103,5 +95,15 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS)
     gold: raw.gold, quiet: raw.quiet, seed: raw.seed, backdrop: queue.length ? raw.backdrop : null,
     flags: strings(raw.flags, 'flags'), opened: strings(raw.opened, 'opened'), battle: null, checkpoint: null,
   };
+  // Old checkpoints can still be displaying a reward that has since changed.
+  // Translate story progress before checking the resulting steps against today's data.
+  let fits;
+  try {
+    resumeStory?.(state);
+    fits = stepsFit(data, state.queue);
+  } catch {
+    fits = false;
+  }
+  need(fits, 'story');
   return state;
 }

@@ -9,11 +9,13 @@ export interface LaunchOptions {
   art: GameArt
   storageKeys: StorageKeys
   storage: () => StorageLike
+  /** Translate quest progress and pending dialogue when the story changes. */
+  resumeStory?: (state: GameState) => void
   /** Start in play instead of showing the title screen. */
   state?: GameState
 }
 
-export async function launch({ data, art, storageKeys, storage, state }: LaunchOptions) {
+export async function launch({ data, art, storageKeys, storage, state, resumeStory }: LaunchOptions) {
   const world = document.querySelector<HTMLElement>('#world')!
   const ui = document.querySelector<HTMLElement>('#ui')!
   const notices = document.querySelector<HTMLElement>('#notices')!
@@ -23,6 +25,6 @@ export async function launch({ data, art, storageKeys, storage, state }: LaunchO
   new App({
     ui, notices, renderer, art, store, settings, title: data.title,
     createGame: state => new Game(data, { state }),
-    readSave: text => loadSave(JSON.parse(text), data),
+    readSave: text => loadSave(JSON.parse(text), data, undefined, resumeStory),
   }, state)
 }

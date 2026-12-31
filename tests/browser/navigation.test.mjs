@@ -7,8 +7,8 @@ import { openGame } from './game.mjs'
 async function interruptStep(t, direction, input) {
   const save = lotusGame().save()
   save.state.at = { map: 'sunlit_meadow', x: 18, y: 10, dir: 'right' }
-  save.state.flags = ['lotus_refused']
-  save.state.seed = 7 // The first step right into clover starts a Petal Puff battle.
+  save.state.flags = ['met_nori']
+  save.state.seed = 7 // The first step right into clover starts a Commercial TV battle.
   const page = await openGame(t, { save })
   const button = name => page.getByRole('button', { name, exact: true })
   await button(/^Continue/).tap()

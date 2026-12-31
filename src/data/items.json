@@ -1,6 +1,10 @@
 {
   "slots": { "hat": "Hat", "tool": "Tool", "charm": "Charm" },
   "items": {
+    "legos": {
+      "name": "Box of Legos",
+      "description": "Enough bricks for a castle. Bee-Bee knows how to build a drawbridge."
+    },
     "clover_cookie": {
       "name": "Clover Cookie",
       "description": "Crisp clover biscuit. Heals 18 health.",
@@ -75,17 +79,13 @@
     },
     "patchwork_charm": {
       "name": "Homeward Charm",
-      "description": "Cedar stitch charm. Raises health 10, attack 3, defense 3.",
+      "description": "Bee-Bee's stitching. Raises health 10, attack 3, defense 3.",
       "gear": { "slot": "charm", "bonus": { "hp": 10, "attack": 3, "defense": 3 } }
-    },
-    "patchwork_star": {
-      "name": "Patchwork Star",
-      "description": "Stitched cloth star from home. Smells of cedar and stories."
     }
   },
   "shops": {
     "shop_pippa": {
-      "name": "Pippa's Curio Shop",
+      "name": "Pip's Shop",
       "stock": [
         "clover_cookie",
         "mint_tea",

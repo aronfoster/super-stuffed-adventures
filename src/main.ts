@@ -1,9 +1,10 @@
 import { lotusArt } from './art/lotus/index.ts'
 import { data, storageKeys } from './data/index.ts'
+import { resumeStory } from './data/resume.ts'
 import { launch } from './launch.ts'
 import { button, h } from './ui/dom.ts'
 
-launch({ data, art: lotusArt, storageKeys, storage: () => localStorage }).catch(error => {
+launch({ data, art: lotusArt, storageKeys, resumeStory, storage: () => localStorage }).catch(error => {
   console.error('The game could not start', error)
   const ui = document.querySelector<HTMLElement>('#ui')!
   ui.replaceChildren(h('div', { class: 'boot', role: 'alert' },

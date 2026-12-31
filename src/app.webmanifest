@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Super Stuffed Adventures: Island of the Lotus Eaters",
-  "short_name": "Lotus Island",
-  "description": "Baba Bunny explores a beautiful island and helps two friends remember home.",
+  "name": "The Island of Lotus Eaters",
+  "short_name": "Lotus Eaters",
+  "description": "Help Baba Bunny rescue his friends from the Lotus Screens, mend their ship and sail home.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",

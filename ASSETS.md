@@ -25,6 +25,8 @@ Run `npm run check` to catch missing fields, duplicate records, missing files an
 
 ## What ships
 
+The SSA-12 script was written in the game data with OpenAI GPT assistance from the owner's screen-time premise, character direction and activity list. Lego is referenced by name. The draft reuses existing drawings, including signs and open chests as playground markers. No new artwork, third-party characters, logos, video, game assets or music were imported for this revision. The asset register lists the separate exports under `assets/files/`.
+
 The provisional Lotus Island environment atlas is a compact CC0-1.0 export assembled from selected Kenney and Shade pixel tiles. CC0 permits modified files to be redistributed in this public repository and served as part of the offline game, without required attribution. The build credits the creators, and [`src/art/lotus/lotusEnvironment.ts`](src/art/lotus/lotusEnvironment.ts) maps game keys to the atlas frames.
 
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, checkData, loadSave } from '../src/engine/index.ts'
 import { data } from '../src/data/index.ts'
+import { resumeStory } from '../src/data/resume.ts'
 
 function drainStory(game, choices = []) {
   let guard = 0
@@ -96,12 +97,106 @@ test('engine checkData reports zero problems', () => {
   assert.deepEqual(checkData(data), [])
 })
 
+test('early Legos and all six repair orders survive reloads before, during and after Bee-Bee’s rescue', () => {
+  const repairs = [[5, 'gym_fixed'], [10, 'trampoline_fixed'], [14, 'swings_fixed']]
+  for (const first of repairs) for (const second of repairs.filter(r => r !== first)) {
+    const order = [first, second, repairs.find(r => r !== first && r !== second)]
+    for (const before of [0, 1, 2, 3]) {
+      const random = () => 0.5
+      let game = new Game(data, { random })
+      function visit(x, y) {
+        walkTo(game, x, y)
+        drainStory(game)
+      }
+      function repair([y, flag]) {
+        walkTo(game, 16, y)
+        assert.deepEqual(game.view().choices, ['Repair', 'Maybe later'])
+        drainStory(game, [1])
+        assert.ok(!game.state.flags.includes(flag))
+        walkTo(game, 16, y)
+        const events = game.dispatch({ t: 'choose', index: 0 })
+        assert.ok(events.some(e => e.t === 'autosave'))
+        game = new Game(data, { state: loadSave(game.save(), data), random })
+        assert.ok(game.state.flags.includes(flag))
+        drainStory(game)
+        walkTo(game, 16, y)
+        assert.equal(game.view().mode, 'say', 'fixed equipment cannot be repaired twice')
+        drainStory(game)
+      }
+      visit(12, 0)
+      visit(0, 10)
+      visit(5, 2)
+      assert.equal(game.state.bag.legos, 1)
+      for (const spot of order.slice(0, before)) repair(spot)
+      visit(22, 4)
+      assert.ok(!game.state.flags.includes('grove_opened'))
+      visit(27, 10)
+      visit(8, 6)
+      visit(6, 2)
+      visit(7, 10)
+      visit(22, 13)
+      visit(0, 10)
+      visit(22, 4)
+      assert.equal(game.state.quests.lotus_island, 6, 'finding Legos early skips the search')
+      assert.equal(game.view().entities.find(e => e.id === 'chest_legos').tappable, false)
+      assert.equal(game.state.bag.legos, 1, 'cannot collect twice')
+      visit(27, 10)
+      visit(22, 13)
+      assert.equal(game.state.bag.legos, undefined)
+      assert.equal(game.state.quests.lotus_island, before === 3 ? 8 : 7)
+      visit(13, 0)
+      assert.ok(game.view().entities.some(e => e.name === 'Locked Gate'))
+      visit(11, 21)
+      visit(0, 10)
+      for (const spot of order.slice(before)) {
+        visit(22, 4)
+        assert.ok(!game.state.flags.includes('grove_opened'))
+        repair(spot)
+      }
+      assert.equal(game.state.quests.lotus_island, 8)
+      visit(22, 4)
+      assert.ok(game.state.flags.includes('grove_opened'))
+      assert.equal(game.state.quests.lotus_island, 9)
+      visit(22, 4)
+      assert.equal(game.state.bag.patchwork_charm, 1)
+    }
+  }
+})
+
+test('old draft saves keep the collected item, battles and ending at the right checkpoints', () => {
+  for (const [old, next, collected] of [[5, 5], [6, 5], [6, 6, true], [7, 9], [8, 10], [9, 11], ['done', 'done']]) {
+    const game = new Game(data)
+    drainStory(game)
+    const file = game.save()
+    file.state.quests.lotus_island = old
+    file.state.flags = ['intro_done', 'learned_truth']
+    if (collected) {
+      file.state.flags.push('got_star')
+      file.state.bag.patchwork_star = 1
+      file.state.queue = [{ t: 'card', card: { kind: 'found', items: { patchwork_star: 1 }, gold: 0 } }]
+    }
+    if (old === 8) file.state.queue = [{ t: 'battle', encounter: 'boss_great_lotus' }, { t: 'say', text: 'Old script' }]
+    const state = loadSave(file, data, undefined, resumeStory)
+    resumeStory(state)
+    assert.equal(state.quests.lotus_island, next)
+    assert.equal(state.bag.legos, collected ? 1 : undefined)
+    if (collected) assert.deepEqual(new Game(data, { state }).view().card.lines, ['Box of Legos'])
+    assert.equal(state.flags.includes('grove_opened'), old >= 7 || old === 'done')
+    if (old === 8) {
+      assert.equal(new Game(data, { state }).view().mode, 'battle')
+      assert.equal(state.queue[1].flag, 'lotus_defeated')
+      assert.equal(state.queue[2].scene, 'scene_grove_resolution')
+    }
+    if (old === 'done') assert.ok(state.flags.includes('sailed_home'))
+  }
+})
+
 test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => {
   const game = new Game(data, { random: () => 0.5 })
 
   // Opening cutscene starts main quest
   assert.equal(game.view().mode, 'say')
-  assert.equal(game.view().backdrop, 'backdrop.arrival')
+  assert.equal(game.view().backdrop, 'backdrop.sail_home')
   drainStory(game)
   assert.equal(game.view().mode, 'explore')
   assert.equal(game.view().map.id, 'harbor_cove')
@@ -121,13 +216,13 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   assert.equal(game.view().map.id, 'lotus_village')
   assert.equal(game.state.quests.lotus_island, 1)
 
-  // Enter Sunbeam Teahouse indoor map (Stage 1 -> Stage 2)
+  // Enter the Boathouse (Stage 1 -> Stage 2)
   walkTo(game, 8, 6)
   assert.equal(game.view().map.id, 'teahouse_interior')
   assert.equal(game.view().map.indoor, true)
   assert.equal(game.state.quests.lotus_island, 2)
 
-  // Talk to Nori (Stage 2 -> Stage 3), open welcome basket, rest on cushion
+  // Talk to Nori (Stage 2 -> Stage 3), open welcome basket, rest on couch
   walkTo(game, 6, 2)
   drainStory(game)
   assert.equal(game.state.quests.lotus_island, 3)
@@ -136,11 +231,11 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   walkTo(game, 11, 5)
   drainStory(game, [0]) // curl up and rest (free)
 
-  // Exit Teahouse back to village
+  // Exit Boathouse back to village
   walkTo(game, 7, 10)
   assert.equal(game.view().map.id, 'lotus_village')
 
-  // Shop at Pippa's Curio Stall: sell sea-pebble, buy Woven Sunhat, equip it
+  // Shop at Pip's stall: sell sea-pebble, buy Woven Sunhat, equip it
   walkTo(game, 6, 14)
   drainStory(game)
   assert.equal(game.view().mode, 'shop')
@@ -178,24 +273,49 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   assert.equal(game.state.quests.lotus_island, 5)
   assert.ok(game.state.flags.includes('learned_truth'))
 
-  // Open meadow chests and pick up Patchwork Star (Stage 5 -> Stage 6)
+  // Find the Legos, then visit the optional clover chest.
   walkTo(game, 5, 2)
   drainStory(game)
+  assert.equal(game.state.bag.legos, 1)
+  assert.equal(game.view().bag.find(i => i.id === 'legos').sell, null)
   assert.equal(game.state.quests.lotus_island, 6)
-  assert.equal(game.state.bag.patchwork_star, 1)
   walkTo(game, 4, 16)
   drainStory(game)
   game.dispatch({ t: 'equip', hero: 'baba', item: 'clover_ribbon' })
 
-  // Return to Honeyblossom Village and deliver Patchwork Star to Bee-Bee (Stage 6 -> Stage 7)
+  // Deliver the Legos to Bee-Bee.
   walkTo(game, 27, 10)
   assert.equal(game.view().map.id, 'lotus_village')
+  assert.equal(game.state.quests.lotus_island, 6)
   walkTo(game, 22, 13)
+  assert.equal(game.state.bag.legos, undefined)
   drainStory(game)
   assert.equal(game.state.quests.lotus_island, 7)
-  assert.equal(game.state.bag.patchwork_star ?? 0, 0)
   assert.equal(game.state.bag.patchwork_charm, 1)
+  assert.ok(game.state.flags.includes('bee_rescued'))
+  assert.ok(!game.state.flags.includes('grove_opened'))
+  assert.ok(!game.view().entities.some(e => e.name === 'Bee-Bee'))
+  walkTo(game, 0, 10)
+  assert.ok(game.view().entities.some(e => e.id === 'npc_beebee_meadow'))
+  walkTo(game, 20, 4)
+  assert.equal(game.view().say.name, 'Bee-Bee')
+  drainStory(game)
+  walkTo(game, 22, 4)
+  drainStory(game)
+  assert.equal(game.state.quests.lotus_island, 7, 'Bee-Bee alone cannot rescue Green Dragon')
+  for (const y of [5, 10, 14]) {
+    walkTo(game, 16, y)
+    assert.equal(game.view().mode, 'choice')
+    drainStory(game, [0])
+  }
+  assert.equal(game.state.quests.lotus_island, 8)
+  assert.ok(!game.state.flags.includes('grove_opened'))
+  walkTo(game, 22, 4)
+  drainStory(game)
   assert.ok(game.state.flags.includes('grove_opened'))
+  assert.equal(game.state.quests.lotus_island, 9)
+  assert.ok(game.view().entities.some(e => e.asset === 'green_dragon'))
+  walkTo(game, 27, 10)
   game.dispatch({ t: 'equip', hero: 'baba', item: 'patchwork_charm' })
 
   // Buy Carved Oar Paddle before heading north
@@ -209,25 +329,26 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
     game.dispatch({ t: 'closeShop' })
   }
 
-  // Enter Heartblossom Grove
+  // Enter Signal Hill
   walkTo(game, 13, 0)
   assert.equal(game.view().map.id, 'lotus_grove')
 
-  // Verify Great Lotus Heart is blocked before clearing Clinging Briar
+  // The Autoplay Gate blocks the big screen
   assert.equal(game.route(11, 4), null, 'boss cannot be reached while briar blocks bridge')
 
-  // Trigger Personal Temptation & Clinging Lotus Briar story encounter (Stage 7 -> Stage 8)
+  // Put down the screen and battle the gate (Stage 9 -> Stage 10)
   walkTo(game, 11, 13)
-  drainStory(game, [0]) // Option 0: "No! I want my friends and our real home!"
+  drainStory(game, [0])
+  assert.ok(!game.state.flags.includes('watched_race'))
   assert.equal(game.view().mode, 'battle')
   assert.equal(game.state.battle?.encounter, 'story_clinging_briar')
   fightToWin(game)
   drainStory(game)
   assert.ok(game.state.flags.includes('lotus_refused'))
   assert.ok(game.state.flags.includes('briar_cleared'))
-  assert.equal(game.state.quests.lotus_island, 8)
+  assert.equal(game.state.quests.lotus_island, 10)
 
-  // Collect best sanctuary gear in Heartblossom Grove
+  // Collect gear on Signal Hill
   walkTo(game, 3, 7)
   drainStory(game)
   walkTo(game, 20, 7)
@@ -241,7 +362,7 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
     game.dispatch({ t: 'useItem', item: 'clover_cookie', hero: 'baba' })
   }
 
-  // Confront and defeat the Great Lotus Heart (Stage 8 -> Stage 9)
+  // Confront and defeat the big screen (Stage 10 -> Stage 11)
   walkTo(game, 11, 4)
   drainStory(game)
   assert.equal(game.view().mode, 'battle')
@@ -249,13 +370,15 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   fightToWin(game)
   drainStory(game)
   assert.ok(game.state.flags.includes('lotus_defeated'))
-  assert.equal(game.state.quests.lotus_island, 9)
+  assert.ok(game.view().entities.some(e => e.name === 'Dark Screen'))
+  assert.ok(!game.view().entities.some(e => e.name === 'Giant Lotus Screen'))
+  assert.equal(game.state.quests.lotus_island, 11)
 
   // Save/load round-trip check
   const saveFile = game.save('2026-12-31T09:00:00.000Z')
   const restored = new Game(data, { state: loadSave(saveFile, data), random: () => 0.5 })
   assert.equal(restored.view().map.id, 'lotus_grove')
-  assert.equal(restored.state.quests.lotus_island, 9)
+  assert.equal(restored.state.quests.lotus_island, 11)
 
   // Victory walk back to Driftwood Cove and sail home with Bee-Bee & Green Dragon!
   walkTo(restored, 11, 21)
@@ -271,6 +394,11 @@ test('full playable walkthrough from Driftwood Cove to Sail Home ending', () => 
   drainStory(restored)
   assert.ok(restored.state.flags.includes('sailed_home'))
   assert.equal(restored.state.quests.lotus_island, 'done')
+  const gold = restored.state.gold
+  walkTo(restored, 12, 14)
+  assert.equal(restored.view().mode, 'choice')
+  drainStory(restored, [0])
+  assert.equal(restored.state.gold, gold, 'rereading the book does not repeat the reward')
 })
 
 test('solo revive Second-Wind Bell triggers automatically on KO in battle', () => {
@@ -296,7 +424,7 @@ test('solo revive Second-Wind Bell triggers automatically on KO in battle', () =
   assert.ok(g.view().battle.fighters.find(f => f.id === 'baba').hp > 0)
 })
 
-test('personal temptation gives real agency: staying steps back, refusing moves story on', () => {
+test('watching one race is remembered, but Baba can still put the screen down and cross', () => {
   const game = new Game(data, { random: () => 0.5 })
   drainStory(game)
   const custom = structuredClone(game.state)
@@ -305,59 +433,37 @@ test('personal temptation gives real agency: staying steps back, refusing moves 
   const g = new Game(data, { state: custom, random: () => 0.5 })
 
   g.dispatch({ t: 'interact', id: 'prop_clinging_briar' })
-  drainStory(g, [1]) // Option 1: stay a little longer
+  drainStory(g, [1])
+  assert.ok(g.state.flags.includes('watched_race'))
   assert.equal(g.state.flags.includes('lotus_refused'), false)
   assert.equal(g.view().mode, 'explore')
   assert.equal(g.view().backdrop, null)
 
   g.dispatch({ t: 'interact', id: 'prop_clinging_briar' })
-  drainStory(g, [0]) // Option 0: refuse and leave
+  drainStory(g, [0])
   assert.ok(g.state.flags.includes('lotus_refused'))
   assert.equal(g.view().mode, 'battle')
   assert.equal(g.state.battle?.encounter, 'story_clinging_briar')
 })
 
-test('wild encounters stay quiet on the peaceful island and activate after lotus_refused', () => {
-  const base = new Game(data, { random: () => 0.01 })
+test('screens interrupt outdoor walks only while broadcasting; the Boathouse is safe', () => {
+  const base = new Game(data)
   drainStory(base)
-
-  // Meadow clover stays peaceful before lotus_refused
-  const meadowEarlyState = structuredClone(base.state)
-  meadowEarlyState.at = { map: 'sunlit_meadow', x: 12, y: 2, dir: 'right' }
-  meadowEarlyState.quiet = 0
-  const meadowEarly = new Game(data, { state: meadowEarlyState, random: () => 0.01 })
-  meadowEarly.dispatch({ t: 'step', to: { x: 13, y: 2 } })
-  assert.equal(meadowEarly.view().mode, 'explore', 'meadow stays peaceful before lotus_refused')
-
-  // Meadow clover triggers friendly sparring after lotus_refused
-  const meadowState = structuredClone(meadowEarlyState)
-  meadowState.flags.push('lotus_refused')
-  const meadowGame = new Game(data, { state: meadowState, random: () => 0.01 })
-  meadowGame.dispatch({ t: 'step', to: { x: 13, y: 2 } })
-  assert.equal(meadowGame.view().mode, 'battle', 'meadow clover triggers friendly sparring after reveal')
-  assert.ok(meadowGame.state.battle.encounter.startsWith('wild_meadow_'))
-
-  // Grove petals stay quiet before lotus_refused
-  const groveEarlyState = structuredClone(base.state)
-  groveEarlyState.at = { map: 'lotus_grove', x: 10, y: 11, dir: 'right' }
-  groveEarlyState.quiet = 0
-  groveEarlyState.flags.push('grove_opened', 'briar_cleared')
-  const groveEarly = new Game(data, { state: groveEarlyState, random: () => 0.01 })
-  groveEarly.dispatch({ t: 'step', to: { x: 11, y: 11 } })
-  assert.equal(groveEarly.view().mode, 'explore', 'grove stays peaceful before lotus_refused')
-
-  // Grove petals trigger encounters after lotus_refused
-  const groveRevealState = structuredClone(groveEarlyState)
-  groveRevealState.flags.push('lotus_refused')
-  const groveReveal = new Game(data, { state: groveRevealState, random: () => 0.01 })
-  groveReveal.dispatch({ t: 'step', to: { x: 11, y: 11 } })
-  assert.equal(groveReveal.view().mode, 'battle', 'grove petals trigger encounters after reveal')
-  assert.ok(groveReveal.state.battle.encounter.startsWith('wild_grove_'))
-
-  // Grove petals turn peaceful again after lotus_defeated
-  const grovePeaceState = structuredClone(groveRevealState)
-  grovePeaceState.flags.push('lotus_defeated')
-  const grovePeace = new Game(data, { state: grovePeaceState, random: () => 0.01 })
-  grovePeace.dispatch({ t: 'step', to: { x: 11, y: 11 } })
-  assert.equal(grovePeace.view().mode, 'explore', 'grove turns peaceful again after victory')
+  function step(map, x, y, flags) {
+    const state = { ...base.state, flags, quiet: 0, at: { map, x: x - 1, y, dir: 'right' } }
+    const game = new Game(data, { state, random: () => 0.01 })
+    game.dispatch({ t: 'step', to: { x, y } })
+    assert.equal(game.state.at.x, x)
+    return game.view().mode
+  }
+  for (const [map, x, y, flag] of [
+    ['harbor_cove', 8, 3, 'met_nori'], ['lotus_village', 5, 8, 'met_nori'],
+    ['sunlit_meadow', 13, 2, 'met_nori'], ['lotus_grove', 11, 11, 'lotus_refused'],
+  ]) {
+    assert.equal(step(map, x, y, []), 'explore', map)
+    assert.equal(step(map, x, y, [flag]), 'battle', map)
+    assert.equal(step(map, x, y, [flag, 'lotus_defeated']), 'explore', map)
+  }
+  assert.equal(step('teahouse_interior', 6, 5, ['met_nori']), 'explore')
+  assert.equal(step('lotus_village', 12, 9, ['met_nori']), 'explore')
 })

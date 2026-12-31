@@ -197,7 +197,7 @@ export type Step =
   | { t: 'shop'; shop: Id }                                               // *
   | { t: 'battle'; encounter: Id }                                        // *
   | { t: 'backdrop'; asset: AssetKey | null }                             // full-screen cutscene art, null clears
-  | { t: 'flag'; flag: Id; off?: boolean }
+  | { t: 'flag'; flag: Id; off?: boolean; autosave?: boolean }
   | { t: 'give'; item: Id; count?: number }
   | { t: 'take'; item: Id; count?: number }
   | { t: 'gold'; amount: number }
