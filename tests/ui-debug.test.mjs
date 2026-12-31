@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { debug, describeAction, describeBeat, heroVitals } from '../src/ui/debug.ts'
 import { Session } from '../src/ui/session.ts'
+import { emptyBaseline } from '../src/ui/storage.ts'
 
 const baba = (hp, mp) => ({ id: 'baba', side: 'hero', hp, mp, name: 'Baba Bunny' })
 const field = (hp, mp, mode = 'explore') => ({ mode, party: [baba(hp, mp)], battle: null })
@@ -31,7 +32,7 @@ test('a session reports a used item with health and magic before and after', t =
     let views = 0
     let hero = field(1, 2)
     const game = { view: () => { views++; return hero }, dispatch: () => { hero = field(37, 8); return [] } }
-    new Session(game, {}, () => true, () => {}).send({ t: 'useItem', item: 'sun_berry_tart', hero: 'baba' })
+    new Session(game, {}, emptyBaseline(), () => {}).send({ t: 'useItem', item: 'sun_berry_tart', hero: 'baba' })
     return views
   }
   let views

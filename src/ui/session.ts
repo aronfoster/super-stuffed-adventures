@@ -55,6 +55,7 @@ export async function follow(
   session: Session, renderer: Pick<MapRenderer, 'walk'>, route: Route, interrupted: () => boolean = () => false,
 ): Promise<GameEvent[]> {
   const events: GameEvent[] = []
+  const savingStoppedAtStart = session.savingStopped
   let stopped = false
   if (route.steps.length) {
     await renderer.walk(route.steps, to => {
@@ -62,6 +63,7 @@ export async function follow(
       const latest = session.send({ t: 'step', to: { x: to.x, y: to.y } })
       events.push(...latest)
       stopped = session.view().mode !== 'explore'
+        || session.savingStopped !== savingStoppedAtStart
         || latest.some(event => event.t === 'travelled' || event.t === 'rejected')
         || interrupted()
       return !stopped

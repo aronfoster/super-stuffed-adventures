@@ -276,9 +276,13 @@ export class BattleScreen {
     return button([icon('back'), h('span', {}, 'Back')], () => { this.message.textContent = this.prompt(battle); this.mainCommands(battle) }, { class: 'button back' })
   }
 
-  private skills(battle: BattleView) {
+  private optionPrompt(battle: BattleView, prompt: string) {
     const actor = battle.fighters.find(fighter => fighter.id === battle.actor)
-    this.message.textContent = `Choose a skill.${actor ? ` You have ${actor.mp} MP.` : ''}`
+    return actor ? `${prompt} HP ${actor.hp}/${actor.maxHp} · MP ${actor.mp}/${actor.maxMp}` : prompt
+  }
+
+  private skills(battle: BattleView) {
+    this.message.textContent = this.optionPrompt(battle, 'Choose a skill.')
     this.showCommands([h('div', { class: 'options' }, ...battle.skills.map(skill =>
       button([h('strong', {}, skill.name), h('span', { class: 'cost' }, `${skill.cost} MP`), h('span', { class: 'option-text' }, skill.description)],
         () => this.choose(battle, skill.name, skill.target, target => ({ kind: 'skill', skill: skill.id, target }), () => this.skills(battle)),
@@ -286,7 +290,7 @@ export class BattleScreen {
   }
 
   private items(battle: BattleView) {
-    this.message.textContent = 'Choose an item.'
+    this.message.textContent = this.optionPrompt(battle, 'Choose an item.')
     this.showCommands([h('div', { class: 'options' }, ...battle.items.filter(item => item.usable).map(item =>
       button([h('strong', {}, item.name), h('span', { class: 'cost' }, `× ${item.count}`), h('span', { class: 'option-text' }, item.description)],
         () => this.choose(battle, item.name, 'ally', target => ({ kind: 'item', item: item.id, target }), () => this.items(battle)),

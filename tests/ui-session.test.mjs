@@ -65,6 +65,18 @@ test('a new tap interrupts after the current tile', async () => {
   assert.deepEqual(kinds(actions), ['step'])
 })
 
+test('a progress save conflict stops this walk but Keep playing allows the next one', async () => {
+  const reward = { events: [{ t: 'autosave', reason: 'progress' }] }
+  const { session, renderer, actions, saves } = setup({ 2: reward, 3: reward },
+    () => ({ ok: false, conflict: true, message: 'changed' }))
+  await follow(session, renderer, { steps, interact: 'nori' })
+  assert.deepEqual(kinds(actions), ['step', 'step'])
+  assert.equal(session.savingStopped, true)
+  await follow(session, renderer, { steps: steps.slice(2), interact: 'nori' })
+  assert.deepEqual(kinds(actions), ['step', 'step', 'step', 'interact'])
+  assert.equal(saves.length, 1)
+})
+
 test('autosave events write the engine save once and report failures', () => {
   const autosave = { t: 'autosave', reason: 'travel' }
   const { session, saves, autosaves } = setup({ 2: { events: [autosave, autosave] } }, () => ({ ok: false, message: 'full' }))

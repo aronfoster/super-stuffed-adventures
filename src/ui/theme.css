@@ -379,7 +379,7 @@ button, input { font: inherit; color: inherit; }
   .battle-message { min-height: 1.4em; }
   .options { max-height: 30vh; }
 }
-/* Choosing from a list needs the width more than the status does. The prompt repeats the magic left. */
+/* Give the list the full width. The prompt shows the acting fighter's HP and MP. */
 @media (orientation: landscape) {
   .is-picking .battle-controls { grid-template-columns: minmax(0, 1fr); }
   .is-picking .battle-status { display: none; }

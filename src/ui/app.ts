@@ -114,7 +114,10 @@ export class App {
   }
 
   private autosaved(result: SaveResult) {
-    if (!result.ok && result.conflict) return void this.offerReload(result.message)
+    if (!result.ok && result.conflict) {
+      this.redirect = null
+      return void this.offerReload(result.message)
+    }
     // Say it once per run of failures. The Save page always shows the current result.
     if (!result.ok && !this.saveFailed) this.notify(result.message)
     this.saveFailed = !result.ok
