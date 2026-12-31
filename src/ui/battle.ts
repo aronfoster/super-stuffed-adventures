@@ -9,6 +9,7 @@ import { pixelText } from './pixel-text.ts'
 import { beatMeters, hitFloats, readingTime, spriteScale, targetChoices } from './view-model.ts'
 
 interface Figure {
+  name: string; side: FighterView['side']
   root: HTMLButtonElement; stage: HTMLElement; image: HTMLImageElement; hp: HTMLElement; asset: string; maxHp: number; maxMp: number
 }
 
@@ -62,7 +63,8 @@ export class BattleScreen {
     const stage = h('span', { class: 'stage' }, h('span', { class: 'shadow' }), image)
     const root = h('button', { type: 'button', class: `figure figure-${fighter.side}`, disabled: true },
       stage, h('span', { class: 'figure-plate' }, h('strong', {}, fighter.name), hp))
-    this.figures.set(fighter.id, { root, stage, image, hp, asset: fighter.asset, maxHp: fighter.maxHp, maxMp: fighter.maxMp })
+    const { name, side, asset, maxHp, maxMp } = fighter
+    this.figures.set(fighter.id, { root, stage, image, hp, name, side, asset, maxHp, maxMp })
     return root
   }
 
@@ -111,7 +113,9 @@ export class BattleScreen {
     }
     this.round = []
     for (const event of events) if (event.t === 'beat') await this.play(event.beat)
-    if (events.some(event => event.t === 'ended') && this.host.view().battle?.results?.won) {
+    const ended = events.find(event => event.t === 'ended')
+    if (ended) this.drawOrder([])
+    if (ended?.outcome === 'victory') {
       this.layer.replaceChildren(h('div', { class: 'victory' }, confetti(), pixelText('VICTORY!', 'banner-text')))
       await this.pause(1800)
     }
@@ -129,6 +133,7 @@ export class BattleScreen {
   }
 
   private async play(beat: Beat) {
+    this.drawOrder(beat.order)
     this.round.push(beat.text)
     this.message.textContent = beat.text
     const actor = this.figures.get(beat.actor)
@@ -148,6 +153,7 @@ export class BattleScreen {
       for (const { kind, text } of hitFloats(hit)) this.float(target, text, `float-${kind}`)
     }
     this.showMeters(beat)
+    if (beat.impactOrder) this.drawOrder(beat.impactOrder)
     debug('beat', () => describeBeat(beat, this.shown(beat)))
     await wait(420)
     for (const hit of beat.hits) {
@@ -202,10 +208,9 @@ export class BattleScreen {
       setMeter(figure.hp, fighter.hp, fighter.maxHp)
       figure.root.classList.toggle('is-ko', fighter.ko)
       figure.root.classList.toggle('is-guarding', fighter.guarding)
-      figure.root.classList.toggle('is-turn', fighter.id === battle.actor)
       this.pose(fighter.id, fighter.ko ? 'down' : 'idle')
     }
-    this.drawOrder(battle)
+    this.drawOrder(battle.order)
     this.drawStatus(battle, view)
     this.layer.replaceChildren()
     if (view.mode === 'results') return this.results(battle)
@@ -222,10 +227,10 @@ export class BattleScreen {
     this.mainCommands(battle)
   }
 
-  private drawOrder(battle: BattleView) {
-    const fighters = new Map(battle.fighters.map(fighter => [fighter.id, fighter]))
-    this.order.replaceChildren(...battle.order.slice(0, 6).flatMap((id, index) => {
-      const fighter = fighters.get(id)
+  private drawOrder(order: string[]) {
+    for (const [id, figure] of this.figures) figure.root.classList.toggle('is-turn', id === order[0])
+    this.order.replaceChildren(...order.slice(0, 6).flatMap((id, index) => {
+      const fighter = this.figures.get(id)
       return fighter ? [h('li', { class: `turn turn-${fighter.side}`, 'aria-current': index === 0 && 'step' },
         picture(this.host.art.getBattleSprite(fighter.asset, 'idle'), 'turn-picture'),
         h('span', { class: index === 0 ? 'turn-label' : 'turn-label quiet' }, index === 0 ? `Now: ${fighter.name}` : fighter.name))] : []

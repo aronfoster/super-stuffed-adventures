@@ -26,12 +26,24 @@ export function fighterName(data: GameData, battle: BattleState, f: Fighter): st
 }
 
 const alive = (b: BattleState, side: Fighter['side']) => b.fighters.filter((f) => f.side === side && f.hp > 0);
+const remaining = (b: BattleState) => b.order.filter((id) => b.fighters.some((f) => f.id === id && f.hp > 0));
 
 /** Fastest first. Heroes win ties. */
 export function roundOrder(data: GameData, s: GameState, b: BattleState): Id[] {
   return b.fighters.filter((f) => f.hp > 0)
     .sort((a, z) => fighterStats(data, s, z).speed - fighterStats(data, s, a).speed)
     .map((f) => f.id);
+}
+
+/** The rest of this round and the next, at the instant shown. */
+export function turnOrder(data: GameData, s: GameState): Id[] {
+  const b = s.battle;
+  if (!b || b.phase === 'victory' || b.phase === 'defeat') return [];
+  const standing = remaining(b);
+  if (standing[0] !== b.order[0]) return []; // A self-KO doesn't start the next turn.
+  // The finishing action is still playing, but there is no next turn unless someone revives.
+  if (!alive(b, 'enemy').length || !alive(b, 'hero').length) return standing.slice(0, 1);
+  return [...standing, ...roundOrder(data, s, b)];
 }
 
 export function startBattle(c: Context, encounter: Id) {
@@ -61,7 +73,7 @@ export function runTurns(c: Context) {
   for (;;) {
     if (!alive(b, 'enemy').length) return finish(c, true);
     if (!alive(b, 'hero').length) return finish(c, false);
-    b.order = b.order.filter((id) => b.fighters.some((f) => f.id === id && f.hp > 0));
+    b.order = remaining(b);
     if (!b.order.length) {
       b.round++;
       b.order = roundOrder(c.data, c.s, b);
@@ -102,12 +114,17 @@ export function heroCommand(c: Context, command: BattleCommand) {
       ? (use.hp && who.hp < max.hp) || (use.mp && who.mp < max.mp)
       : use.revive), 'That would not help right now.');
     addItem(c.s, command.item, -1);
+    const order = turnOrder(c.data, c.s);
+    const reviving = who.hp === 0;
     const heal = Math.min(max.hp - who.hp, who.hp > 0 ? use.hp ?? 0 : use.revive!);
     const mp = who.hp > 0 ? Math.min(max.mp - who.mp, use.mp ?? 0) : 0;
     who.hp += heal;
     who.mp += mp;
     const names = [fighterName(c.data, b, actor), c.data.items[command.item].name];
-    beat(c, actor, { kind: 'item', id: command.item, text: `${names[0]} used ${names[1]}.`, hits: [hit(who, { heal, mp })] });
+    beat(c, actor, {
+      kind: 'item', id: command.item, text: `${names[0]} used ${names[1]}.`, hits: [hit(who, { heal, mp })],
+      order, ...(reviving && { impactOrder: turnOrder(c.data, c.s) }),
+    });
   }
   b.order.shift();
   runTurns(c);
@@ -152,7 +169,7 @@ function beat(c: Context, actor: Fighter, action: Omit<Beat, 'actor' | 'actorMp'
 
 function defend(c: Context, actor: Fighter) {
   actor.guarding = true;
-  beat(c, actor, { kind: 'defend', text: `${fighterName(c.data, c.s.battle!, actor)} is ready to block.`, hits: [] });
+  beat(c, actor, { kind: 'defend', text: `${fighterName(c.data, c.s.battle!, actor)} is ready to block.`, hits: [], order: turnOrder(c.data, c.s) });
 }
 
 function useSkill(c: Context, actor: Fighter, id: Id, targets: Fighter[]) {
@@ -165,6 +182,7 @@ function strike(c: Context, actor: Fighter, targets: Fighter[], skillId?: Id) {
   const skill = skillId === undefined ? undefined : c.data.skills[skillId];
   const power = skill ? skill.power ?? 0 : 1;
   const name = fighterName(c.data, b, actor);
+  const order = turnOrder(c.data, c.s);
   const hits = targets.map((target) => {
     let heal = 0;
     let damage = 0;
@@ -183,6 +201,7 @@ function strike(c: Context, actor: Fighter, targets: Fighter[], skillId?: Id) {
   });
   beat(c, actor, {
     kind: skill ? 'skill' : 'attack', hits,
+    order, ...(hits.some((h) => h.ko) && { impactOrder: turnOrder(c.data, c.s) }),
     ...(skill && { id: skillId, asset: skill.asset }),
     text: skill ? `${name} used ${skill.name}.` : `${name} attacked ${fighterName(c.data, b, targets[0])}.`,
   });
@@ -195,9 +214,11 @@ function wake(c: Context, hero: Fighter) {
   if (!id) return;
   const item = c.data.items[id];
   addItem(c.s, id, -1);
+  const order = turnOrder(c.data, c.s);
   hero.hp = Math.min(item.use!.revive!, fighterStats(c.data, c.s, hero).hp);
   beat(c, hero, {
     kind: 'revive', id, hits: [hit(hero, { heal: hero.hp })],
+    order, impactOrder: turnOrder(c.data, c.s),
     text: `${item.name} helped ${fighterName(c.data, c.s.battle!, hero)} back up!`,
   });
 }

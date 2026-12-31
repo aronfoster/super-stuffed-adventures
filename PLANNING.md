@@ -21,6 +21,8 @@ What is decided, what needs a choice, and earlier ideas worth keeping. Listing a
 - **Play:** Play is turn-based, with no real-time mechanics.
 - **Maps:** Maps are built from tiles, and the player taps to walk. *Final Fantasy VI* is a style reference for maps only.
 - **Start:** The game begins with one playable character, still to be chosen. A later party is an option.
+- **Saving (SAV04, locked):** No saving during battle. The pre-battle autosave (SAV05) stays; **Continue** from it starts the fight over.
+- **Friendly practice losses (SAV06):** In friendly bouts, including meadow fights, Baba carries on with 1 HP. Normal defeats offer a retry or a return to safety.
 
 ## Existing constraints
 

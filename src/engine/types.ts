@@ -318,6 +318,10 @@ export type GameEvent =
 /** One battle action, in play order. Animate these, then show the settled view. */
 export interface Beat {
   actor: Id;
+  /** Turn owner first, then upcoming turns. Automatic revivals belong to the triggering turn. */
+  order: Id[];
+  /** Replacement order when a hit knocks someone out or brings them back. */
+  impactOrder?: Id[];
   /** Actor's MP after this action, before later turns or level gains. Each hit reports its target's mpLeft. */
   actorMp: number;
   kind: 'attack' | 'skill' | 'item' | 'defend' | 'revive';

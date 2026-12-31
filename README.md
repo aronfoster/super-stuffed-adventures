@@ -2,7 +2,7 @@
 
 A family-built, single-player JRPG starring Baba Bunny, Bee-Bee, and Green Dragon. The kids who know these toys best are helping design the game. See the [planning guide](PLANNING.md) and [feature checklist](FEATURES.md).
 
-**Current build: Island of the Lotus Eaters.** A short, complete, turn-based adventure for touch screens. A storm washes Baba Bunny ashore on a sunny island, and he sets out to find his friends and get everyone home. You tap to walk, talk to islanders, open chests, shop, rest, and fight friendly turn-based battles that lead to an ending. Baba Bunny is the only playable character. Bee-Bee and Green Dragon appear in the story. The art, balance, and story are provisional. [V1.md](V1.md) lists what this version includes and how to check each feature.
+**Current preview: Island of the Lotus Eaters.** A short, complete, turn-based adventure for touch screens. A storm washes Baba Bunny ashore on a sunny island, and he sets out to find his friends and get everyone home. You tap to walk, talk to islanders, open chests, shop, rest, and fight turn-based battles that lead to an ending. Baba Bunny is the only playable character. Bee-Bee and Green Dragon appear in the story. The art is provisional, and the script, plot, and balance are pending owner review. [V1.md](V1.md) lists what this version includes and how to check each feature.
 
 The story is an original retelling of the Lotus Eaters episode in Book 9 of Homer's *Odyssey*, the ancient Greek epic. It is written for this project and does not include any modern translation.
 
@@ -23,7 +23,7 @@ Open the local URL that Vite prints and choose **New Game**.
 - **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
 - **Battle:** Pick a command from the menu, then tap a target. The strip at the top shows the turn order.
 - **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
-- **If Baba loses:** Nothing is lost. Try the battle again or wake up somewhere safe. Either way he keeps a little experience.
+- **If Baba loses:** In friendly practice, including meadow fights, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
 
 | Command | Purpose |
 | --- | --- |
@@ -51,7 +51,7 @@ Run `npm run dev:battle`, choose an encounter, then choose **Start battle**. You
 ## Speech, saves, and offline play
 
 - **No speech in this version.** By owner decision, V1 uses on-screen text only. Narration for beginning readers remains a goal for a later version. **Text size** and **Movement** can be changed under Settings.
-- **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden. You can save from the Save page except during a scene. The browser's local storage holds the latest save and keeps the previous one as a backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
+- **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden while Baba is exploring and standing still. For now, manual saves are available only during exploration: Menu › Save › **Save now**. There is no saving during battle. **Continue** from the pre-battle checkpoint starts the fight over. The browser's local storage holds the latest save and keeps the previous one as a backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
 - **Starting over.** **New Game** asks before it replaces the saved game.
 - **Offline.** Only the production build works offline. Run `npm run build` and `npm run preview`, open the preview once while online, and wait for the service worker to activate. Then reload with DevTools set to Offline. When testing a new build, close every tab of the old preview and reopen it online so the update takes effect.
 - For Android installation tests, use a dedicated HTTPS origin with the build at its root. The intended home is on `foster.cool`. This repository has no deployment workflow.
@@ -72,7 +72,7 @@ To run another game, call `launch` from [`src/launch.ts`](src/launch.ts) on a pa
 
 Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the Gear menu reads the slots and labels from the game data.
 
-A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. When a save loads, the game checks it and drops references to content an update removed. There is a path for converting older save formats. It is tested on a made-up older format, because no earlier saves have shipped. A battle is never saved in progress. Saving during a battle keeps the moment before it began. `npm test` checks that every reference in the data resolves and that the story can be finished.
+A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. When a save loads, the game checks it and drops references to content an update removed. There is a path for converting older save formats. It is tested on a made-up older format, because no earlier saves have shipped. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
 
 ### Replacing art
 
