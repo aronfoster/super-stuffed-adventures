@@ -20,7 +20,8 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  /* Only a short, narrow window needs to scroll. Everywhere else the map and palette share the space. */
+  overflow: hidden auto;
   background: var(--st-paper);
   color: var(--st-ink);
   font-family: 'Avenir Next', 'Nunito Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -865,6 +866,11 @@
   .ssa-tiles .st-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(160px, 1fr) minmax(150px, 38%);
+  }
+
+  /* The two rows above. Any shorter and the palette ends up out of reach under the footer. */
+  .ssa-tiles:not(.is-objects) .st-body {
+    min-height: 310px;
   }
 
   .ssa-tiles.is-objects .st-body {

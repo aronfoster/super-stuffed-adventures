@@ -32,7 +32,11 @@ async function waitPaint(page) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 }
 
-/** Sample rendered map pixels inside the room rectangle to prove actual art content is visible. */
+/**
+ * Sample rendered map pixels inside the room rectangle to prove actual art content is visible.
+ * The sample covers 6x4 tiles, and the room is fitted to the window, so its size in pixels varies with
+ * the fonts that wrap the toolbar. `painted` is the opaque share of it, and 0 if nothing could be sampled.
+ */
 async function sampleMapCanvas(canvas) {
   return canvas.evaluate(el => {
     const rect = el.getBoundingClientRect()
@@ -40,10 +44,10 @@ async function sampleMapCanvas(canvas) {
     const ox = Number(el.dataset.originX), oy = Number(el.dataset.originY), cell = Number(el.dataset.cell)
     const sx = Math.max(0, Math.round((ox + cell) * dpr))
     const sy = Math.max(0, Math.round((oy + cell) * dpr))
-    const sw = Math.min(el.width - sx, Math.max(1, Math.round(cell * 6 * dpr)))
-    const sh = Math.min(el.height - sy, Math.max(1, Math.round(cell * 4 * dpr)))
+    const sw = Math.max(0, Math.min(el.width - sx, Math.round(cell * 6 * dpr)))
+    const sh = Math.max(0, Math.min(el.height - sy, Math.round(cell * 4 * dpr)))
     const ctx = el.getContext('2d')
-    const { data } = ctx.getImageData(sx, sy, sw, sh)
+    const data = sw && sh ? ctx.getImageData(sx, sy, sw, sh).data : []
     const colors = new Set()
     let opaque = 0
     for (let i = 0; i < data.length; i += 4) {
@@ -55,7 +59,8 @@ async function sampleMapCanvas(canvas) {
       height: el.height,
       rect: { width: Math.round(rect.width), height: Math.round(rect.height) },
       cell,
-      opaque,
+      sample: `${sw}x${sh}`,
+      painted: data.length ? opaque / (sw * sh) : 0,
       uniqueColors: colors.size,
       patch: Array.from(data.slice(0, 64)),
     }
@@ -152,7 +157,8 @@ describe('painter remount, brush sizes, tilesets and objects mode', { concurrenc
 
       const sample = await sampleMapCanvas(canvas)
       assert.ok(sample.rect.width >= 500 && sample.rect.height >= 300, `round ${round}: collapsed canvas`)
-      assert.ok(sample.opaque > 100 && sample.uniqueColors > 12, `round ${round}: blank/flat canvas (${sample.uniqueColors} colors)`)
+      assert.ok(sample.painted > 0.99 && sample.uniqueColors > 12,
+        `round ${round}: blank/flat canvas (${sample.uniqueColors} colors, ${sample.painted} of ${sample.sample} px painted)`)
 
       // Responsive painting after remount: one tap -> one undoable edit (no duplicate handlers).
       const beforeUndo = await page.locator('#undo').getAttribute('title')
@@ -484,8 +490,11 @@ describe('painter remount, brush sizes, tilesets and objects mode', { concurrenc
       const sample = await sampleMapCanvas(canvas)
       assert.ok(sample.height >= 100 && sample.rect.height >= 100,
         `${label}: canvas height collapsed (${sample.rect.width}x${sample.rect.height}, bitmap ${sample.width}x${sample.height})`)
-      assert.ok(sample.opaque > 100 && sample.uniqueColors > 12,
-        `${label}: canvas missing painted art (${sample.uniqueColors} colors, ${sample.opaque} opaque px)`)
+      assert.ok(sample.painted > 0.99 && sample.uniqueColors > 12,
+        `${label}: canvas missing painted art (${sample.uniqueColors} colors, ${sample.painted} of ${sample.sample} px painted)`)
+      // A tap in a test can scroll to parts that a person cannot, so check that nothing is cut off.
+      const cut = await page.locator('.st-body').evaluate(el => el.scrollHeight - el.clientHeight)
+      assert.ok(cut <= 1, `${label}: ${cut}px of the map and palette cannot be reached`)
       const [hx, hy] = await cellPoint(canvas, 5, 5)
       const hitTag = await page.evaluate(([x, y]) => {
         const el = document.elementFromPoint(x, y)
