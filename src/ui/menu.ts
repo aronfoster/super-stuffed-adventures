@@ -3,8 +3,8 @@ import type { Action, MenuAction, ActionPreview, GameEvent, GameView, HeroView, 
 import type { GameArt } from '../map/index.ts'
 import { button, h, meter, picture } from './dom.ts'
 import { icon } from './icons.ts'
-import { menuIcon, type MenuIcon } from './menu-icons.ts'
-import { settingsPanel } from './panels.ts'
+import { itemIcon as itemPicture, menuIcon, type MenuIcon } from './menu-icons.ts'
+import { coinTotal, screen, settingsPanel } from './panels.ts'
 import type { SaveResult, Settings } from './storage.ts'
 import { bonusText, comparedStats, condition, gearFor, isLow, itemCategories, levelProgress, signed, statHint, statNames, statsOf } from './view-model.ts'
 
@@ -90,12 +90,7 @@ export function createMenu(host: MenuHost): Menu {
   /** The whole figure, so long ears and wings stay recognizable. */
   const portrait = (hero: HeroView) => picture(host.art.getBattleSprite(hero.asset, hero.hp > 0 ? 'idle' : 'down'), 'fg-art')
 
-  function itemIcon(item: ItemView): Node {
-    const own = item.asset && host.art.getItemIcon?.(item.asset)
-    if (own) return picture(own, 'icon fg-icon')
-    if (item.kind === 'supply') return menuIcon(item.use?.mp && !item.use.hp ? 'ether' : 'potion')
-    return icon(item.kind === 'gear' ? 'star' : 'gift')
-  }
+  const itemIcon = (item: ItemView) => itemPicture(host.art, item)
 
   function slotLine(view: GameView, hero: HeroView, slot: Slot) {
     const worn = hero.gear[slot]
@@ -538,16 +533,15 @@ export function createMenu(host: MenuHost): Menu {
     const page = comparing ? compare(view, comparing)
       : tab === 'items' ? items(view) : tab === 'adventure' ? adventure(view) : tab === 'system' ? systemPage(view)
         : heroId ? status(view, heroOf(view, heroId)) : party(view)
-    root.replaceChildren(h('div', { class: 'fg-screen', role: 'dialog', 'aria-label': 'Menu' },
-      h('header', { class: 'fg-head' },
-        h('nav', { class: 'fg-tabs', 'aria-label': 'Menu sections' }, ...(Object.keys(tabs) as Tab[]).map(id =>
-          plain([menuIcon(id), h('span', {}, tabs[id])], () => open(id), `tab:${id}`, { class: 'fg-tab', 'aria-current': id === tab && 'page' }))),
-        h('div', { class: 'fg-coins' }, menuIcon('coin'), h('span', {}, 'Coins'), h('strong', {}, view.gold.toLocaleString('en-US'))),
-        framed([menuIcon('close'), h('span', {}, 'Menu')], () => {
-          // This sits where the Menu button was, so a double tap would open and close it at once.
-          if (performance.now() - openedAt > 250) host.close()
-        }, 'close', { class: 'fg-close', 'aria-label': 'Close Menu' })),
-      h('div', { class: 'fg-body fg-scroll', tabindex: '-1' }, page)))
+    root.replaceChildren(screen('Menu', [
+      h('nav', { class: 'fg-tabs', 'aria-label': 'Menu sections' }, ...(Object.keys(tabs) as Tab[]).map(id =>
+        plain([menuIcon(id), h('span', {}, tabs[id])], () => open(id), `tab:${id}`, { class: 'fg-tab', 'aria-current': id === tab && 'page' }))),
+      coinTotal(view.gold),
+      framed([menuIcon('close'), h('span', {}, 'Menu')], () => {
+        // This sits where the Menu button was, so a double tap would open and close it at once.
+        if (performance.now() - openedAt > 250) host.close()
+      }, 'close', { class: 'fg-close', 'aria-label': 'Close Menu' }),
+    ], page))
     for (const list of root.querySelectorAll<HTMLElement>('[data-scroll]')) {
       list.scrollTop = scrolls.get(list.dataset.scroll!) ?? 0
       const chosen = list.querySelector<HTMLElement>('[aria-pressed="true"]')

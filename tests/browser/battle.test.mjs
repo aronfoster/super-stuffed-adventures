@@ -14,7 +14,8 @@ function readHud(hud, watchHits) {
     const visible = element => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
     if (!visible(value) || !visible(fill) || !fill.getBoundingClientRect().height) return null
     const style = getComputedStyle(track)
-    const width = track.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+    const width = edges.reduce((sum, edge) => sum - parseFloat(style[edge]), track.getBoundingClientRect().width)
     const text = value.innerText
     const points = Number(text.split('/')[1]) * fill.getBoundingClientRect().width / width
     return { text, points: Number(points.toFixed(1)) }

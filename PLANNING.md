@@ -102,6 +102,8 @@ Play the adventure straight. The heroes live in their world. A player should rec
 
 For visual calibration, the 1280 × 800 example uses navy `#182966` to `#091236`, cream `#FFF6DF` and active gold `#FFDB83`. Its bevel ends 5 px from the outer edge on panels and 4 px on controls. Adjust spacing, scale, contrast and touch targets to suit the device. Preserve the fine edge and the emphasis on heroes and numbers.
 
+**The whole game uses this style (SSA-25).** The player status, danger, goal, dialogue, choices, shop, title buttons, Settings, questions, messages and battle share the menu's frames, buttons, meters and lettering. The shop and title Settings also use its header and panes. While exploring and talking, panels stay small so the world remains visible. Map and battle art, the title lettering, damage numbers and hit effects keep their own look. This changes appearance only.
+
 ### Try the decisions
 
 Start each example with **Reset demo**. The numbers below make the behavior easy to check.

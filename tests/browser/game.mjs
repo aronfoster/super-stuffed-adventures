@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { storageKeys } from '../../src/data/index.ts'
 
-/** Open the production build in a disposable touch browser, optionally with a saved game. */
+/** Open the production build in a disposable touch browser, optionally with a saved game and settings. */
 export async function openGame(t, options) {
   if (!existsSync('dist/index.html')) throw new Error('Run npm run build before the browser tests.')
   const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -21,7 +21,7 @@ export async function closeMenu(page) {
 }
 
 /** Take ownership of a loopback Vite server. The caller chooses where to navigate. */
-export async function openPage(t, server, { save, viewport = { width: 1280, height: 800 } } = {}) {
+export async function openPage(t, server, { save, settings, viewport = { width: 1280, height: 800 } } = {}) {
   const errors = []
   let browser
   t.after(async () => {
@@ -36,7 +36,8 @@ export async function openPage(t, server, { save, viewport = { width: 1280, heig
   browser = await chromium.launch(process.env.CHROME_PATH
     ? { executablePath: process.env.CHROME_PATH }
     : { channel: 'chrome' })
-  const localStorage = save ? [{ name: storageKeys.save, value: JSON.stringify(save) }] : []
+  const localStorage = Object.entries({ save, settings }).filter(([, value]) => value)
+    .map(([key, value]) => ({ name: storageKeys[key], value: JSON.stringify(value) }))
   const context = await browser.newContext({
     viewport, hasTouch: true, reducedMotion: 'reduce',
     storageState: { cookies: [], origins: [{ origin, localStorage }] },

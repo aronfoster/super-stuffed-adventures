@@ -38,7 +38,7 @@ export class BattleScreen {
   private skip: (() => void) | null = null
   /** Asked for during an animation. It opens when the fighters settle. */
   private menuWanted = false
-  private readonly menuButton = button([icon('menu'), h('span', {}, 'Menu')], () => this.requestMenu(), { class: 'button primary battle-menu' })
+  private readonly menuButton = button([icon('menu'), h('span', {}, 'Menu')], () => this.requestMenu(), { class: 'button battle-menu' })
 
   constructor(host: BattleHost) {
     this.host = host
@@ -313,7 +313,7 @@ export class BattleScreen {
     this.showCommands([h('div', { class: 'options' }, ...battle.skills.map(skill =>
       button([h('strong', {}, skill.name), h('span', { class: 'cost' }, `${skill.cost} MP`), h('span', { class: 'option-text' }, skill.description)],
         () => this.choose(battle, skill.name, skill.target, target => ({ kind: 'skill', skill: skill.id, target }), () => this.skills(battle)),
-        { class: 'button option', disabled: !skill.ready }))), this.back(battle)])
+        { class: 'tile option', disabled: !skill.ready }))), this.back(battle)])
   }
 
   private items(battle: BattleView) {
@@ -321,7 +321,7 @@ export class BattleScreen {
     this.showCommands([h('div', { class: 'options' }, ...battle.items.filter(item => item.usable).map(item =>
       button([h('strong', {}, item.name), h('span', { class: 'cost' }, `× ${item.count}`), h('span', { class: 'option-text' }, item.description)],
         () => this.choose(battle, item.name, 'ally', target => ({ kind: 'item', item: item.id, target }), () => this.items(battle)),
-        { class: 'button option' }))), this.back(battle)])
+        { class: 'tile option' }))), this.back(battle)])
   }
 
   private choose(

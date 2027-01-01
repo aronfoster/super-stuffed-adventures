@@ -31,7 +31,7 @@ The build copies the register into `dist/credits.txt` alongside the software lic
 
 ## Menu fonts
 
-The game menu uses three font files. They are byte-for-byte the files embedded in the [menu reference](docs/SSA-Fine-Gold.html), with no subsetting, renaming or conversion.
+The game's menus and screens use three font files. They are byte-for-byte the files embedded in the [menu reference](docs/SSA-Fine-Gold.html), with no subsetting, renaming or conversion.
 
 | File | Source | Size |
 | --- | --- | --- |

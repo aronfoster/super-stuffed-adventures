@@ -1,5 +1,10 @@
-// Icons for the Fine gold menu, always shown beside a word. Drawn on a 24-pixel grid.
+// Icons for the Fine gold screens, always shown beside a word. Drawn on a 24-pixel grid.
 // The artwork comes from docs/SSA-Fine-Gold.html. See ASSETS.md for its terms.
+import type { ItemView } from '../engine/types.ts'
+import type { GameArt } from '../map/index.ts'
+import { picture } from './dom.ts'
+import { icon } from './icons.ts'
+
 type Layer = readonly [fill: string, path: string]
 const art = {
   back: [
@@ -82,4 +87,12 @@ export function menuIcon(name: MenuIcon): SVGSVGElement {
     svg.append(path)
   }
   return svg
+}
+
+/** The game's own picture when it has one. */
+export function itemIcon(art: GameArt, item: ItemView): Node {
+  const own = item.asset && art.getItemIcon?.(item.asset)
+  if (own) return picture(own, 'icon fg-icon')
+  if (item.kind === 'supply') return menuIcon(item.use?.mp && !item.use.hp ? 'ether' : 'potion')
+  return icon(item.kind === 'gear' ? 'star' : 'gift')
 }

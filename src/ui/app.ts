@@ -3,9 +3,9 @@ import type { Action, GameEvent, GameState, GameView, Point } from '../engine/ty
 import type { GameArt, MapRenderer } from '../map/index.ts'
 import { BattleScreen } from './battle.ts'
 import { button, h, picture } from './dom.ts'
-import { icon } from './icons.ts'
 import { createMenu, type Menu } from './menu.ts'
-import { ask, card, dangerPanel, dialogue, hud, settingsPanel } from './panels.ts'
+import { menuIcon } from './menu-icons.ts'
+import { ask, card, dangerPanel, dialogue, hud, screen, settingsPanel } from './panels.ts'
 import { pixelText, titleWords } from './pixel-text.ts'
 import { follow, Session, type GameLike } from './session.ts'
 import { createShop } from './shop.ts'
@@ -179,7 +179,7 @@ export class App {
     const canReload = saved.status === 'ok'
     const reason = saved.status === 'empty' ? 'There is no saved game.' : canReload ? '' : saved.message
     const warning = canReload ? 'Reloading will lose unsaved progress here.' : `${reason} Leaving will lose unsaved progress here.`
-    const proceed = await ask('Saved game changed', `${message} ${warning}`, canReload ? 'Reload save' : 'Go to title', 'Keep playing', this.menuView ? 'fg' : '')
+    const proceed = await ask('Saved game changed', `${message} ${warning}`, canReload ? 'Reload save' : 'Go to title', 'Keep playing')
     if (!proceed) return this.notify('Saving is off. Choose Save now to check for a save to reload.')
     if (canReload) this.resumeSave()
     else this.title()
@@ -228,11 +228,10 @@ export class App {
   }
 
   private titleSettings() {
-    this.mount(h('div', { class: 'overlay overlay-full' },
-      h('section', { class: 'panel window window-plain', role: 'dialog', 'aria-label': 'Settings' },
-        h('header', { class: 'window-head' },
-          button([icon('back'), h('span', {}, 'Back')], () => this.title(), { class: 'button back' }), h('h1', {}, 'Settings')),
-        h('div', { class: 'window-body' }, settingsPanel(this.settings, settings => this.changeSettings(settings))))))
+    this.mount(h('div', { class: 'menu-root fg' }, screen('Settings', [
+      button([menuIcon('back'), h('span', {}, 'Back')], () => this.title(), { class: 'button fg-close back' }),
+      h('h1', { class: 'page-title' }, 'Settings'),
+    ], h('section', { class: 'settings-page fg-pane fg-frame' }, settingsPanel(this.settings, settings => this.changeSettings(settings))))))
     this.focus('.back')
   }
 
@@ -416,7 +415,7 @@ export class App {
       }
       case 'card': this.mount(backdrop, card(view.card!, next)); this.focus('.next'); break
       case 'shop':
-        this.mount(createShop({ view: () => session.view(), send: action => session.send(action), notify: text => this.notify(text) },
+        this.mount(createShop({ art, view: () => session.view(), send: action => session.send(action), notify: text => this.notify(text) },
           () => { this.clearNotice(); this.send({ t: 'closeShop' }); this.render() }))
         break
       default:
@@ -502,7 +501,7 @@ export class App {
   }
 
   private async loadFromMenu(session: Session) {
-    const proceed = await ask('Load your saved game?', 'Anything since that save will be lost.', 'Load game', 'Keep playing', 'fg')
+    const proceed = await ask('Load your saved game?', 'Anything since that save will be lost.', 'Load game', 'Keep playing')
     if (proceed && this.session === session) this.resumeSave()
   }
 
@@ -512,7 +511,7 @@ export class App {
     if (saved.ok) this.saveFailed = false
     if (!saved.ok && saved.conflict && !alreadyWarned) return this.offerReload(saved.message)
     const leave = await ask('Go to the title screen?',
-      saved.ok ? 'Your game is saved.' : `${saved.message} Anything since the last save will be lost.`, 'Go to title', 'Keep playing', 'fg')
+      saved.ok ? 'Your game is saved.' : `${saved.message} Anything since the last save will be lost.`, 'Go to title', 'Keep playing')
     if (leave) this.title()
   }
 }

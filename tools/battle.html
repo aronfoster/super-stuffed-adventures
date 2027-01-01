@@ -7,12 +7,14 @@
     <link rel="icon" href="/heart.svg">
     <style>
       #setup:not([hidden]) { display: grid; height: 100%; overflow: auto; padding: 1rem; }
-      #setup form { width: min(100%, 46rem); margin: auto; padding: 1rem; gap: .65rem; }
+      #setup form { width: min(100%, 46rem); margin: auto; padding: 1rem; gap: .65rem; background: #fff6df; color: #17333b; font-weight: 400; }
+      #setup h1 { text-shadow: none; }
+      #setup form button { min-height: 56px; padding: .5rem 1.15rem; border: 3px solid #17333b; background: #ffd166; color: inherit; font-weight: bold; cursor: pointer; }
       #setup label { display: grid; gap: .3rem; min-width: 0; font-weight: bold; }
       #setup :is(input, select) { width: 100%; min-height: 48px; font: inherit; color: inherit; padding: .4rem; }
       #setup fieldset { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; align-items: end; }
       #setup #stats { grid-template-columns: repeat(3, 1fr); }
-      #setup [role=alert] { color: var(--accent-deep); font-weight: bold; }
+      #setup [role=alert] { color: #b42e58; font-weight: bold; }
       #trial:not([hidden]) { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
       #trial > nav { display: flex; align-items: center; gap: .5rem; padding: 0 .75rem; background: var(--sea-deep); color: var(--cream); }
       #trial > nav strong { margin-right: auto; }
@@ -25,7 +27,7 @@
   </head>
   <body>
     <div id="setup" hidden>
-      <form class="panel stack">
+      <form class="stack">
         <h1>Battle lab</h1>
         <p>Saves and settings last only until you leave or reload this page.</p>
         <p role="alert" hidden></p>
@@ -39,7 +41,7 @@
         <fieldset id="gear" aria-label="Equipped gear"></fieldset>
         <fieldset>
           <label>Extra item <select name="item"><option value="">Starting bag only</option></select></label>
-          <button class="button primary">Start battle</button>
+          <button>Start battle</button>
         </fieldset>
       </form>
     </div>
