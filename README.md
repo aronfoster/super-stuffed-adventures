@@ -36,6 +36,7 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 | `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
 | `npm run test:browser` | After building, run the Playwright suite in a touch-enabled browser |
 | `npm run dev:battle` | Open the development-only battle lab for manual testing |
+| `npm run dev:editor` | Open the development-only [room editor](#edit-rooms-and-dialogue) |
 | `npm run preview` | Serve the last production build on localhost |
 
 The development server leaves the service worker off, so edits show up immediately.
@@ -45,6 +46,39 @@ The development server leaves the service worker off, so edits show up immediate
 Add Playwright coverage in `tests/browser/` for every new player-facing feature, along with `npm test` coverage for new rules behavior. In a clean checkout, run `npm ci`, `npm run build` (which runs `npm test`), then `npm run test:browser`. Browser tests use installed Chrome (or set `CHROME_PATH` to a Chrome or Chromium executable) and run against local servers in fresh browser contexts with isolated storage. Use `PWDEBUG=1 npm run test:browser` to step through taps in the Playwright Inspector. `npm test` and `npm run build` need no browser.
 
 To diagnose a play session, append `#debug` to the game URL, enable **Verbose** in the Chrome DevTools Console, and reproduce the issue. Look for `[ssa] action` and `[ssa] beat` entries. Remove `#debug` to stop logging. Logs stay in the console; nothing is uploaded.
+
+### Edit rooms and dialogue
+
+Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without touching JSON. It opens `/tools/editor.html` in your browser. Chrome or Edge on a computer can save straight into the game.
+
+1. Choose a **Room**, then **Tiles**, **Objects** or **Dialogue**. **New room** makes one from a tileset and size you pick. It can add a way in from a room you choose, with an exit back. Add people and things to it in **Objects**.
+2. Choose **Playtest** to try unsaved changes in the real game. Baba starts in the current room, just after the opening story. Playtest saves are thrown away. **Back to editor** returns to your work.
+3. Choose **Save**. The first time, pick this checkout, its `src/data` folder, or another folder and allow changes. Only `maps.json` and `story.json` are written, and unchanged lines stay as they were. Picking a plain folder without `maps.json` and `story.json` asks before creating a complete pair there; folders with only one file or unrelated JSON are refused so nothing is overwritten by mistake.
+4. Look at the checks in the bottom corner, then run `npm test` before sharing.
+
+- **Save As & backups:** Use **Files › Save As…** any time (even with no unsaved changes) to choose a new destination folder; the active folder is shown in the footer. Save and Save As use the files as they were when you pressed the button. Later edits stay unsaved. Before replacing existing files, the editor writes a verified backup of both previous files into `.ssa-backups/` inside that folder (gitignored). It keeps the latest 10 complete backups, including any kept after a failed write. To restore a backup, use **Files › Open JSON files…** to load `maps.json` and `story.json` from a snapshot inside `.ssa-backups/` (one undoable step that keeps your active folder), then choose **Save** in your project folder. Do not open a `.ssa-backups/` snapshot with **Files › Open game folder…**, as that switches the active save folder to the archive.
+
+- **Brush sizes** from 1×1 to 7×7 are beside the paint tools. One drag is one undo step.
+- **Room settings** changes the tileset, the terrain outside the room and the size. Each change shows at once and is one undo step.
+- **Undo** covers every edit, including New room and Open JSON files. Ctrl+Z, Ctrl+Shift+Z and Ctrl+S work too.
+- **If either file changed outside the editor,** Save stops and names the changed files, even on the first Save to a different checkout. You can keep editing, download your version or load the changed files. Loading writes nothing. The next Save checks the combined maps and story again.
+- **Open game folder** switches folders and loads changed files. It asks first if that would replace your edits. Loading changed files from a folder clears earlier undo history. Edits to other files stay in place, and one Undo brings back any edits the load replaced.
+- **Unsaved work** is kept in this browser and comes back when you reopen the editor. Use one editor tab at a time.
+- **In other browsers,** Save becomes **Download**. Put the downloaded files in `src/data`. **Files › Open JSON files** brings them back into any editor as one undoable change.
+- **Every room needs a way in.** You can paint and playtest a room without one, but `npm test` and `npm run build` fail until something leads there. Save warns you first. Choose the room, then **Connect room**, to add a pair of exits.
+- **Check the way back, too.** A one-way exit needs a free tile to land on. The editor warns if a room can be entered but has no route back to the starting room. Add an exit in **Objects**.
+- **Not in the editor yet:** deleting rooms, conditions, battles and the opening scene.
+
+**Tilesets** are named after the rooms they came from: Driftwood Cove, Honeyblossom Village, The Boathouse, Breezeclover Meadow and Signal Hill. A tileset sets the tiles you can paint with, the mood (night on Signal Hill) and whether the room is indoors.
+
+- `maps.json` stores the choice as `tileset`: `harbor_cove`, `lotus_village`, `teahouse_interior`, `sunlit_meadow` or `lotus_grove`. Rooms without one are matched by the tiles in their `legend`. The sets are fixed in `tools/editor/tilesets.mjs`, so editing one room never changes what another offers.
+- Each kind of tile has one letter in every set, such as `w` for water and `p` for path. A room that already uses another letter keeps it, as Driftwood Cove does with `~` for water. If an imported tile has taken a letter, the new tile gets a free one.
+- Switching never repaints anything. Tiles the new set lacks keep their letter, look and walking rules, and stay in the palette while the room uses them. Hand-made tiles always stay. If you paint nothing in between, switching back leaves nothing to save.
+- `outside` is `water`, `grass`, `sand`, `darkness` or `floor`. Leave it out for the usual: darkness indoors, water elsewhere.
+
+**Room size** can be up to 250 tiles on a side and 16,384 tiles in total, such as 128 by 128. The game draws a whole room as one picture, and this keeps it near 17 MB and under 4,096 pixels a side for tablets. Resizing adds or removes space at the right and bottom, so nothing moves. If moving an edge would turn an automatic exit arrow, the editor saves its current direction. Choose **Auto** in **Objects** to follow the new edges. Outdoor rooms need at least 21 by 13 tiles. The checks note a room that is too small, such as The Boathouse moved outdoors. Resizing asks before removing painted tiles and refuses to cut off an object or a place where people arrive.
+
+The editor is excluded from the production build. Its code is in [`tools/editor/`](tools/editor/): `main.mjs` is the shell, `document.mjs` holds the data, undo and checks, and `tilesets.mjs` lists the tilesets. `tiles.mjs` draws the map for the Tiles and Objects tabs, `objects.mjs` is the Objects panel, and `dialogue.mjs` is the Dialogue tab.
 
 ### Manual battle testing
 

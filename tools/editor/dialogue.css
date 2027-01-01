@@ -1,0 +1,162 @@
+/* Scoped layout and preview styles for the Dialogue tab. Shared controls come from editor.css. */
+
+.dlg-tab {
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr) minmax(280px, 345px);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--paper, #fff6df);
+  color: var(--ink, #17333b);
+}
+.dlg-tab h2, .dlg-tab h3, .dlg-tab p { margin: 0; }
+.dlg-tab textarea { width: 100%; resize: vertical; }
+
+.dlg-tab .dlg-mini { min-height: 36px; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+.dlg-tab .dlg-danger:hover:enabled { border-color: #a3264f; color: #a3264f; }
+.dlg-tab .dlg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.dlg-tab .dlg-actions { display: flex; align-items: center; gap: 0.35rem; margin-left: auto; }
+.dlg-tab .dlg-meta { font-size: 0.83rem; color: var(--muted, #4a6268); }
+.dlg-tab .dlg-code { padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--paper, #fff6df); border: 1px solid var(--line, #d8c79b); font-size: 0.78rem; color: var(--muted, #4a6268); }
+
+.dlg-tab .dlg-pill, .dlg-tab .dlg-count {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: #fff0c7;
+  color: var(--ink, #17333b);
+  white-space: nowrap;
+}
+.dlg-tab .dlg-pill-sea { background: #dff3ec; color: #0b4f5b; }
+.dlg-tab .dlg-count { background: var(--paper, #fff6df); border: 1px solid var(--line, #d8c79b); color: var(--muted, #4a6268); font-variant-numeric: tabular-nums; }
+.dlg-tab .dlg-count.is-warn { border-color: #944a0c; color: #944a0c; }
+
+/* ---------------------------------------------------------------- navigator */
+
+.dlg-tab .dlg-nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 2px solid var(--line, #d8c79b);
+  background: color-mix(in srgb, var(--panel, #fffcf3) 65%, var(--paper, #fff6df));
+}
+.dlg-tab .dlg-search-bar { display: flex; gap: 0.4rem; padding: 0.6rem; border-bottom: 2px solid var(--line, #d8c79b); background: var(--panel, #fffcf3); }
+.dlg-tab .dlg-search-bar input { flex: 1; min-width: 0; }
+.dlg-tab .dlg-nav-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.65rem; display: flex; flex-direction: column; gap: 0.85rem; }
+.dlg-tab .dlg-nav-section { display: flex; flex-direction: column; gap: 0.35rem; }
+.dlg-tab .dlg-nav-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #4a6268); }
+.dlg-tab .dlg-nav-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  font-weight: 500;
+  border-color: transparent;
+}
+.dlg-tab .dlg-nav-item .dlg-row { justify-content: space-between; }
+.dlg-tab .dlg-nav-item.is-selected { background: #fff0c7; border-color: var(--ink, #17333b); box-shadow: inset 5px 0 0 var(--accent, #f2b63c); }
+.dlg-tab .dlg-snippet { font-size: 0.82rem; opacity: 0.85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------------------------------------------------------------- editor */
+
+.dlg-tab .dlg-editor {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.9rem 1.05rem 1.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.dlg-tab .dlg-editor-head { display: flex; flex-direction: column; gap: 0.4rem; padding-bottom: 0.7rem; border-bottom: 2px solid var(--line, #d8c79b); }
+.dlg-tab .dlg-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 2px solid var(--line, #d8c79b);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel, #fffcf3) 75%, var(--paper, #fff6df));
+}
+.dlg-tab .dlg-branch > .dlg-row { justify-content: space-between; padding-bottom: 0.45rem; border-bottom: 1px solid var(--line, #d8c79b); }
+.dlg-tab .dlg-steps { display: flex; flex-direction: column; gap: 0.55rem; }
+.dlg-tab .dlg-steps.is-nested { padding-left: 0.75rem; border-left: 3px solid var(--line, #d8c79b); }
+
+.dlg-tab .dlg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border: 2px solid var(--line, #d8c79b);
+  border-radius: 8px;
+  background: var(--panel, #fffcf3);
+}
+.dlg-tab .dlg-card.is-previewing, .dlg-tab .dlg-logic.is-previewing { border-color: var(--ink, #17333b); box-shadow: 0 0 0 3px rgb(242 182 60 / 0.3); }
+.dlg-tab .dlg-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.dlg-tab .dlg-card-head select, .dlg-tab .dlg-add-bar select { min-height: 36px; padding: 0.25rem 0.55rem; font-size: 0.88rem; }
+.dlg-tab .dlg-option { padding: 0.6rem; border: 1.5px solid var(--line, #d8c79b); border-left: 4px solid #0f6f7c; border-radius: 6px; display: flex; flex-direction: column; gap: 0.45rem; background: color-mix(in srgb, #dff3ec 24%, var(--panel, #fffcf3)); }
+.dlg-tab .dlg-option input { flex: 1; min-width: 10rem; min-height: 38px; }
+.dlg-tab .dlg-if { border-left: 4px solid var(--accent, #f2b63c); }
+.dlg-tab .dlg-branch-sub { display: flex; flex-direction: column; gap: 0.3rem; }
+
+.dlg-tab .dlg-logic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1.5px dashed var(--line, #d8c79b);
+  border-radius: 6px;
+  background: var(--paper, #fff6df);
+}
+.dlg-tab .dlg-logic-text { flex: 1; min-width: 8rem; font-size: 0.86rem; }
+.dlg-tab .dlg-add-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border: 1.5px dashed var(--line, #d8c79b); border-radius: 6px; }
+.dlg-tab .dlg-empty { padding: 1.5rem; color: var(--muted, #4a6268); }
+
+/* ---------------------------------------------------------------- game-style preview */
+
+.dlg-tab .dlg-preview-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.85rem;
+  border-left: 2px solid var(--line, #d8c79b);
+  background: color-mix(in srgb, var(--panel, #fffcf3) 65%, var(--paper, #fff6df));
+}
+.dlg-tab .dlg-stage { padding: 1rem 0.8rem 0.85rem; border-radius: 8px; border: 2px solid var(--ink, #17333b); background: linear-gradient(175deg, #1b8c94, #0b4652); }
+.dlg-tab .dlg-box { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.8rem; background: #fff6df; color: #17333b; border: 3px solid #17333b; box-shadow: inset 0 0 0 3px #e8a92f; }
+.dlg-tab .dlg-box.is-center { align-items: center; text-align: center; }
+.dlg-tab .dlg-nameplate { align-self: flex-start; margin-top: -1.35rem; padding: 0.15rem 0.6rem; background: #0f6f7c; color: #fff6df; font-size: 0.85rem; font-weight: 800; border: 2px solid #17333b; }
+.dlg-tab .dlg-choices { display: flex; flex-direction: column; gap: 0.35rem; }
+.dlg-tab .dlg-choices button { text-align: left; }
+
+/* ---------------------------------------------------------------- responsive */
+
+/* #workspace is the container. An element cannot query its own size. */
+@container workspace (max-width: 1080px) {
+  .dlg-tab { grid-template-columns: minmax(210px, 255px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .dlg-tab .dlg-nav { grid-row: 1 / -1; }
+  .dlg-tab .dlg-preview-pane { grid-column: 2; grid-row: 1; border-left: 0; border-bottom: 2px solid var(--line, #d8c79b); max-height: min(300px, 30vh); }
+  .dlg-tab .dlg-editor { grid-column: 2; grid-row: 2; padding-inline: 0.7rem; }
+  /* Nesting costs width, so spend less of it on padding. */
+  .dlg-tab .dlg-branch, .dlg-tab .dlg-card { padding: 0.5rem; }
+  .dlg-tab .dlg-option { padding: 0.45rem; }
+  .dlg-tab .dlg-steps.is-nested { padding-left: 0.4rem; }
+}
+@container workspace (max-width: 680px) {
+  .dlg-tab { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(140px, 28%) auto minmax(0, 1fr); }
+  .dlg-tab .dlg-nav { grid-column: 1; grid-row: 1; border-right: 0; border-bottom: 2px solid var(--line, #d8c79b); }
+  .dlg-tab .dlg-preview-pane { grid-column: 1; grid-row: 2; border-left: 0; border-bottom: 2px solid var(--line, #d8c79b); max-height: 220px; }
+  .dlg-tab .dlg-editor { grid-column: 1; grid-row: 3; }
+}
+@media (pointer: coarse) {
+  .dlg-tab .dlg-mini, .dlg-tab .dlg-card-head select, .dlg-tab .dlg-add-bar select { min-height: 44px; }
+}

@@ -1,8 +1,30 @@
-import { TILE_SIZE as T, type EntityView } from '../../engine/types.ts'
+import { TILE_SIZE as T, type ArrowDir, type EntityView } from '../../engine/types.ts'
+import { isArrowDir } from '../../engine/rules.ts'
 import type { MapView } from '../../map/index.ts'
 import { pixels, type Pixels } from '../../map/pixels.ts'
 import { drawSprite, sprite, type Sheets } from './characters.ts'
 import { fixture } from './lotusEnvironment.ts'
+
+export type ExitArrowTarget = { x: number; y: number; w?: number; h?: number; arrow?: ArrowDir | string }
+export type ExitArrowTurn = -1 | 0 | 1 | 2
+
+const ARROW_TURNS: Record<ArrowDir, ExitArrowTurn> = { up: 0, right: 1, down: 2, left: -1 }
+
+/** Effective arrow direction for an exit: explicit override, otherwise inferred from map edges. */
+export function exitArrowDir(entity: ExitArrowTarget, map: { width: number; height: number }): ArrowDir {
+  if (isArrowDir(entity.arrow)) return entity.arrow
+  const w = Math.max(1, Number(entity.w) || 1)
+  const h = Math.max(1, Number(entity.h) || 1)
+  if (entity.x === 0) return 'left'
+  if (entity.x + w === map.width) return 'right'
+  if (entity.y + h === map.height) return 'down'
+  return 'up'
+}
+
+/** Quarter-turns clockwise from up for drawing the exit arrow fixture (`rotate(turn * Math.PI / 2)`). */
+export function exitArrowTurn(entity: ExitArrowTarget, map: { width: number; height: number }): ExitArrowTurn {
+  return ARROW_TURNS[exitArrowDir(entity, map)]
+}
 
 const bobOffset = (frame: number, x: number) => (frame + x) % 10 < 5 ? 0 : 1
 
@@ -43,7 +65,7 @@ export function drawActors(p: Pixels, view: MapView, stride: number, frame: numb
     const x = (e.x + e.w / 2) * T, y = (e.y + e.h) * T
     if (!e.asset) {
       if (e.id.startsWith('exit')) {
-        const turn = e.x === 0 ? -1 : e.x + e.w === map.width ? 1 : e.y + e.h === map.height ? 2 : 0
+        const turn = exitArrowTurn(e, map)
         p.ctx.save()
         p.ctx.translate(x, y - e.h * T / 2)
         p.ctx.rotate(turn * Math.PI / 2)

@@ -6,6 +6,19 @@ import { drawSprite, type Sheets } from './characters.ts'
 type Island = MapView['map']
 type Landscape = Sheets & Record<'environment' | 'edges' | 'village', HTMLImageElement>
 
+export const LOTUS_OUTSIDES = ['water', 'grass', 'sand', 'darkness', 'floor'] as const
+export type LotusOutside = typeof LOTUS_OUTSIDES[number]
+export const LOTUS_TILESETS = ['harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'lotus_grove'] as const
+export type LotusTileset = typeof LOTUS_TILESETS[number]
+
+export function isLotusOutside(value: unknown): value is LotusOutside {
+  return typeof value === 'string' && (LOTUS_OUTSIDES as readonly string[]).includes(value)
+}
+
+export function isLotusTileset(value: unknown): value is LotusTileset {
+  return typeof value === 'string' && (LOTUS_TILESETS as readonly string[]).includes(value)
+}
+
 // The ground sheet has four columns of 64 px swatches. Sample at world
 // coordinates so the pattern continues over tile boundaries as the camera pans.
 const ground = {
@@ -65,10 +78,14 @@ function surface(id: string, indoor: boolean, dusk: boolean): Ground {
   throw Error('Missing Lotus terrain: ' + id)
 }
 
+function neighborAt(map: Island, i: number, j: number, outside: LotusOutside) {
+  return baseAt(map, i, j) || (outside === 'darkness' || outside === 'water' ? '' : outside)
+}
+
 // Each row has four north-facing 16×8 edges followed by a northwest 8×8
 // corner. Rotate those PNG frames for the other sides. A diagonal gets a
 // rounded corner only when neither of its two bordering sides is present.
-function borders(p: Pixels, sheet: HTMLImageElement, map: Island, i: number, j: number, id: string, dusk: boolean) {
+function borders(p: Pixels, sheet: HTMLImageElement, map: Island, i: number, j: number, id: string, dusk: boolean, outside: LotusOutside) {
   function row(neighbor: string) {
     if (!neighbor || water(neighbor)) return -1
     if (id === 'path' && neighbor === 'sand') return 5
@@ -77,13 +94,13 @@ function borders(p: Pixels, sheet: HTMLImageElement, map: Island, i: number, j: 
     if (dusk) return 3
     return id === 'lotus_water' || lawn(neighbor) ? 2 : 0
   }
-  const sides = directions.map(([dx, dy]) => row(baseAt(map, i + dx, j + dy)))
+  const sides = directions.map(([dx, dy]) => row(neighborAt(map, i + dx, j + dy, outside)))
   directions.forEach(([dx, dy], turn) => {
     const previous = (turn + 3) % 4
     const corner = sides[turn] < 0
     if (corner && sides[previous] >= 0) return
     const [px, py] = directions[previous]
-    const edge = corner ? row(baseAt(map, i + dx + px, j + dy + py)) : sides[turn]
+    const edge = corner ? row(neighborAt(map, i + dx + px, j + dy + py, outside)) : sides[turn]
     if (edge < 0) return
     const width = corner ? T / 2 : T
     const u = corner ? swatch : (Math.abs(dx ? j : i) % 4) * T
@@ -149,36 +166,43 @@ function decorate(p: Pixels, sheets: Landscape, map: Island, i: number, j: numbe
 }
 
 export function terrain(map: Island, sheets: Landscape) {
-  const dusk = Object.values(map.legend).some(tile => tile.asset === 'tile.petals')
-  const sea = dusk ? 'night' : 'water'
+  const indoor = !!map.indoor
+  if (map.tileset !== undefined && !isLotusTileset(map.tileset)) throw Error('Missing Lotus tileset: ' + map.tileset)
+  if (map.outside !== undefined && !isLotusOutside(map.outside)) throw Error('Missing Lotus outside: ' + map.outside)
+  const dusk = map.tileset !== undefined
+    ? map.tileset === 'lotus_grove'
+    : Object.values(map.legend).some(tile => tile.asset === 'tile.petals')
+  const outside: LotusOutside = map.outside ?? (indoor ? 'darkness' : 'water')
+  const surroundGround = outside === 'darkness' ? null : surface(outside, indoor, dusk)
   // Leave space for the tree crowns and shoreline at the outer map boundary.
-  const pad = map.indoor ? 0 : T
+  const pad = indoor ? 0 : T
   const layer = pixels(map.width * T + pad * 2, map.height * T + pad * 2)
   layer.ctx.translate(pad, pad)
   const waves: { x: number, y: number, offset: number }[] = []
   const margin = pad / T
   for (let j = -margin; j < map.height + margin; j++) for (let i = -margin; i < map.width + margin; i++) {
-    const id = baseAt(map, i, j) || 'water'
-    texture(layer, sheets.environment, surface(id, map.indoor, dusk), i * T, j * T)
-    if (water(id) || id === 'path' || id === 'sand') borders(layer, sheets.edges, map, i, j, id, dusk)
+    const id = baseAt(map, i, j) || (outside === 'darkness' ? '' : outside)
+    if (!id) continue
+    texture(layer, sheets.environment, surface(id, indoor, dusk), i * T, j * T)
+    if (water(id) || id === 'path' || id === 'sand') borders(layer, sheets.edges, map, i, j, id, dusk, outside)
     if (id === 'water') waves.push({ x: i * T, y: j * T, offset: noise(i, j) })
   }
   for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) {
     decorate(layer, sheets, map, i, j, tileAt(map, i, j), dusk)
   }
-  if (map.indoor && map.width >= 5 && tileAt(map, Math.floor(map.width / 2), 0) === 'wall') {
+  if (indoor && map.width >= 5 && tileAt(map, Math.floor(map.width / 2), 0) === 'wall') {
     fixture(layer, sheets.village, 'workshop', (map.width * T - 80) / 2, 0, 80, 20)
   }
 
   return (p: Pixels, x: number, y: number, frame: number) => {
     const { width, height } = p.canvas
-    if (map.indoor) {
+    if (surroundGround === null) {
       // Surround the room with the dark interior of the doorway.
       fixture(p, sheets.village, 'surround', x, y, width, height)
     } else {
       for (let v = Math.floor(y / swatch) * swatch; v < y + height; v += swatch)
         for (let u = Math.floor(x / swatch) * swatch; u < x + width; u += swatch)
-          texture(p, sheets.environment, sea, u, v, swatch)
+          texture(p, sheets.environment, surroundGround, u, v, swatch)
     }
     p.ctx.drawImage(layer.canvas, -pad, -pad)
     for (const wave of waves) {

@@ -47,6 +47,11 @@ function scroll(focus: number, size: number, visible: number, inset: number) {
   return Math.round(start - inset)
 }
 
+function sameMap(a: MapView['map'] | undefined, b: MapView['map']) {
+  return !!a && a.id === b.id && a.indoor === b.indoor && a.outside === b.outside && a.tileset === b.tileset &&
+    a.width === b.width && a.height === b.height && a.tiles === b.tiles && a.legend === b.legend
+}
+
 export async function createMapRenderer(container: HTMLElement, opts: { reducedMotion: boolean; art: GameArt }): Promise<MapRenderer> {
   if (!document.createElement('canvas').getContext('2d')) throw Error('Canvas unavailable')
   const art = await opts.art.loadMapArt()
@@ -117,10 +122,13 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
             },
             showMap(next) {
               finish?.()
-              if (view?.map.id !== next.map.id) {
+              const switched = view?.map.id !== next.map.id
+              if (switched || !sameMap(view?.map, next.map)) {
                 drawMap = art.createMap(next.map)
-                pan = undefined
-                mapVisible = false
+                if (switched) {
+                  pan = undefined
+                  mapVisible = false
+                }
               }
               const player = { ...next.player }
               view = { map: next.map, entities: next.entities, player }

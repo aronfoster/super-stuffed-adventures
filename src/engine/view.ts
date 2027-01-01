@@ -119,12 +119,15 @@ export function buildView(data: GameData, s: GameState): GameView {
     mode, danger: dangerView(data, s), party, slots: { ...data.slots }, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
     map: {
       id: s.at.map, name: map.name, indoor: !!map.indoor,
+      ...(map.outside !== undefined && { outside: map.outside }),
+      ...(map.tileset !== undefined && { tileset: map.tileset }),
       width: map.tiles[0].length, height: map.tiles.length, tiles: map.tiles, legend: map.legend,
     },
     player: { x: s.at.x, y: s.at.y, dir: s.at.dir, asset: data.heroes[s.party[0].id].asset },
     entities: present(map, s).map((e) => ({
       id: e.id, name: e.name ?? '', x: e.x, y: e.y, w: e.w ?? 1, h: e.h ?? 1, solid: isSolid(e), tappable: tappable(e, s),
       asset: (s.opened.includes(e.id) && e.chest?.opened) || picture(e.asset),
+      ...(e.arrow !== undefined && { arrow: e.arrow }),
     })),
     say: first?.t === 'say' || first?.t === 'choice' ? { name: speaker?.name ?? '', portrait: picture(speaker?.portrait), text: first.text } : null,
     choices: first?.t === 'choice' ? first.options.map((o) => o.text) : [],

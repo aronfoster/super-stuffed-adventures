@@ -1,5 +1,5 @@
 import type { Condition, EntityDef, GameData, Id, Place, Step } from './types.ts';
-import { covers, isSlot, isSolid, tileAt } from './rules.ts';
+import { covers, isArrowDir, isSlot, isSolid, tileAt } from './rules.ts';
 
 /** Finds broken references in game data. An empty list means it is ready to play. */
 export function checkData(data: GameData): string[] {
@@ -100,6 +100,12 @@ export function checkData(data: GameData): string[] {
   }
 
   for (const [id, map] of Object.entries(data.maps)) {
+    if (map.outside !== undefined && (typeof map.outside !== 'string' || map.outside === '' || map.outside.trim() !== map.outside)) {
+      problems.push(`map ${id}: invalid outside`);
+    }
+    if (map.tileset !== undefined && (typeof map.tileset !== 'string' || map.tileset === '' || map.tileset.trim() !== map.tileset)) {
+      problems.push(`map ${id}: invalid tileset`);
+    }
     const width = map.tiles[0]?.length;
     map.tiles.forEach((row, y) => {
       if (row.length !== width) problems.push(`map ${id} row ${y}: ${row.length} wide, expected ${width}`);
@@ -118,6 +124,7 @@ export function checkData(data: GameData): string[] {
       if (entities.has(e.id)) problems.push(`${where}: id is used twice`);
       entities.set(e.id, e);
       if (!tileAt(map, e.x, e.y) || !tileAt(map, e.x + (e.w ?? 1) - 1, e.y + (e.h ?? 1) - 1)) problems.push(`${where}: outside the map`);
+      if (e.arrow !== undefined && !isArrowDir(e.arrow)) problems.push(`${where}: invalid arrow "${String(e.arrow)}"`);
       condition(e.when, where);
       refs('items', Object.keys(e.chest?.items ?? {}), where);
       for (const branch of [...(e.use ?? []), ...(e.touch ?? [])]) {
