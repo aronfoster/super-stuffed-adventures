@@ -209,4 +209,27 @@ describe('objects', { concurrency: true }, () => {
     await button('← All objects').tap()
     await button('+ Chest').waitFor()
   })
+
+  test('on a phone the panel scrolls to its last control, clear of the footer', async t => {
+    const { page, panel, button, title } = await objects(t, { viewport: { width: 412, height: 915 } })
+    await panel.locator('[data-object=zz_sign]').tap()
+    await title('Yard Sign')
+    const seen = await panel.evaluate(node => {
+      node.scrollTop = node.scrollHeight
+      const box = target => target.getBoundingClientRect()
+      const last = box([...node.querySelectorAll('button')].at(-1))
+      const map = box(document.querySelector('[data-tiles-canvas]'))
+      return {
+        last: last.bottom, panel: box(node).bottom, footer: box(document.querySelector('#editor > footer')).top,
+        height: box(node).height, map: map.height, onTop: document.elementFromPoint(last.left + last.width / 2, last.top + last.height / 2)?.textContent,
+      }
+    })
+    assert.ok(seen.panel <= seen.footer + 1 && seen.last <= seen.footer, JSON.stringify(seen))
+    assert.ok(seen.height >= 120 && seen.map >= 100, JSON.stringify(seen))
+    assert.equal(seen.onTop, 'Delete…')
+    await button('Delete…').tap()
+    await panel.getByText('Delete Yard Sign?').waitFor()
+    await button('Delete').tap()
+    await page.locator('#message').filter({ hasText: 'Deleted Yard Sign.' }).waitFor()
+  })
 })

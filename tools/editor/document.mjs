@@ -252,12 +252,19 @@ export function findNotes(files) {
     for (const item of Object.values(value)) walk(item, where)
   }
   for (const [id, scene] of Object.entries(data.scenes)) walk(scene, `scene ${id}`)
+  if (!Object.values(data.maps).some(map => map.indoor)) {
+    notes.push(`No room is indoors, and the game needs at least one. Choose ${tilesets.teahouse_interior.name} as a room's tileset`)
+  }
   const connected = connectedRooms(data.maps)
   for (const [id, map] of Object.entries(data.maps)) {
     check(map.name, nameLimit, `map ${id} name`)
     const width = map.tiles[0].length, height = map.tiles.length
     if (Math.max(width, height) > limits.side || width * height > limits.tiles) {
       notes.push(`map ${id}: ${width} by ${height} tiles may be too large for a tablet`)
+    }
+    const least = sizes(false)
+    if (!map.indoor && (width < least.width || height < least.height)) {
+      notes.push(`map ${id}: outdoor rooms need at least ${least.width} by ${least.height} tiles, and this is ${width} by ${height}. Make it larger in Room settings, or use an indoor tileset`)
     }
     if (!connected.has(id)) notes.push(`map ${id}: no exit leads here yet. Use Connect room`)
     const { reach, loose } = access(data, id)

@@ -516,4 +516,47 @@ describe('painter remount, brush sizes, tilesets and objects mode', { concurrenc
     await waitPaint(page)
     assert.match(await page.locator('#undo').getAttribute('title'), /^Undo: Paint 9 tiles/)
   })
+
+  test('a lifted finger leaves no brush preview over what Undo brings back, and a mouse keeps its own', async t => {
+    const { page, origin } = await openPage(t, { httpServer: server.httpServer, close() {} })
+    page.setDefaultTimeout(10_000)
+    const maps = JSON.parse(shipped.maps)
+    maps.zz_touch = { name: 'Zz Touch', tiles: Array(14).fill(','.repeat(24)), legend: { ',': { asset: 'tile.grass' }, w: { asset: 'tile.water', solid: true } }, entities: [] }
+    const fixture = { maps: JSON.stringify(maps), story: shipped.story }
+    await page.route(/\/src\/data\/(maps|story)\.json$/, route =>
+      route.fulfill({ contentType: 'application/json', body: fixture[/(\w+)\.json$/.exec(route.request().url())[1]] }))
+    await page.goto(`${origin}/tools/editor.html`)
+    await page.locator('[data-tiles-status]').filter({ hasNotText: 'Loading game art' }).waitFor()
+    await page.locator('#room').selectOption('zz_touch')
+    await page.locator('[data-tiles-swatch="w"]').tap()
+    await page.locator('[data-tiles-brush-size="3"]').tap()
+    await waitPaint(page)
+    const canvas = page.locator('[data-tiles-canvas]')
+    /** Every pixel of the 5x5 tiles around (8, 6). */
+    const around = async () => {
+      await waitPaint(page)
+      return canvas.evaluate(el => {
+        const ratio = el.width / el.clientWidth
+        const { originX, originY, cell } = el.dataset
+        return el.getContext('2d').getImageData((+originX + 6 * cell) * ratio, (+originY + 4 * cell) * ratio, 5 * cell * ratio, 5 * cell * ratio).data.join()
+      })
+    }
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    const grass = await around()
+    await page.touchscreen.tap(...await cellPoint(canvas, 8, 6))
+    assert.match(await undo.getAttribute('title'), /^Undo: Paint 9 tiles/)
+    assert.ok(await around() !== grass, 'the tap painted')
+    await undo.tap()
+    assert.ok(await around() === grass, 'Undo shows the grass again, with no preview on it')
+
+    await page.mouse.move(...await cellPoint(canvas, 8, 6))
+    assert.ok(await around() !== grass, 'a mouse shows a preview')
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.keyboard.press('Control+z')
+    assert.ok(await undo.isDisabled())
+    assert.ok(await around() !== grass, 'the preview stays under a resting mouse')
+    await page.mouse.move(2, 2)
+    assert.ok(await around() === grass)
+  })
 })

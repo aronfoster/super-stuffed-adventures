@@ -72,7 +72,7 @@ Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without
 - Switching never repaints anything. Tiles the new set lacks keep their letter, look and walking rules, and stay in the palette while the room uses them. Hand-made tiles always stay. If you paint nothing in between, switching back leaves nothing to save.
 - `outside` is `water`, `grass`, `sand`, `darkness` or `floor`. Leave it out for the usual: darkness indoors, water elsewhere.
 
-**Room size** can be up to 250 tiles on a side and 16,384 tiles in total, such as 128 by 128. The game draws a whole room as one picture, and this keeps it near 17 MB and under 4,096 pixels a side for tablets. Resizing adds or removes space at the right and bottom, so nothing moves. It asks before removing painted tiles and refuses to cut off an object or a place where people arrive.
+**Room size** can be up to 250 tiles on a side and 16,384 tiles in total, such as 128 by 128. The game draws a whole room as one picture, and this keeps it near 17 MB and under 4,096 pixels a side for tablets. Resizing adds or removes space at the right and bottom, so nothing moves. Outdoor rooms need at least 21 by 13 tiles. The checks note a room that is too small, such as The Boathouse moved outdoors. Resizing asks before removing painted tiles and refuses to cut off an object or a place where people arrive.
 
 The editor is excluded from the production build. Its code is in [`tools/editor/`](tools/editor/): `main.mjs` is the shell, `document.mjs` holds the data, undo and checks, and `tilesets.mjs` lists the tilesets. `tiles.mjs` draws the map for the Tiles and Objects tabs, `objects.mjs` is the Objects panel, and `dialogue.mjs` is the Dialogue tab.
 

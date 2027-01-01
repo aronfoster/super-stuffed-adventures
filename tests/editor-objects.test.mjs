@@ -48,6 +48,13 @@ test('a tap finds overlapping versions first, then whoever is drawn over the til
   assert.deepEqual(objectsAt(maps.zz_yard, 6, 4).map(e => e.id), ['zz_swings', 'zz_swings_ready'])
   assert.deepEqual(objectsAt(maps.zz_yard, 9, 6).map(e => e.id), ['zz_sign'])
   assert.deepEqual(objectsAt(maps.zz_yard, 2, 7), [])
+
+  // Art this game does not have, as in an imported file, has no overhang but can still be chosen.
+  const yard = structuredClone(maps.zz_yard)
+  yard.entities.push({ id: 'zz_unknown', name: 'Unknown', x: 2, y: 9, asset: 'prop.from_another_game' })
+  assert.deepEqual(objectsAt(yard, 2, 9).map(e => e.id), ['zz_unknown'])
+  assert.deepEqual(objectsAt(yard, 2, 8), [])
+  assert.deepEqual(objectsAt(yard, 9, 6).map(e => e.id), ['zz_sign'], 'pictures of other objects still work')
 })
 
 test('added objects get new permanent IDs and working data', () => {

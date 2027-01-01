@@ -70,7 +70,12 @@ export function objectsAt(map, x, y) {
   if (hits.length) return hits
   return map.entities.filter(e => {
     if (!e.asset) return false
-    const size = sprite(e.asset)[2] / 16
+    let size
+    try {
+      size = sprite(e.asset)[2] / 16
+    } catch {
+      return false // Unknown art has no picture to tap. Its own tiles still work.
+    }
     const { x: left, y: top, w, h } = box(e)
     return y < top + h && y + 1 > top + h - size && Math.abs(x + 0.5 - left - w / 2) < size / 2
   }).sort((a, b) => b.y - a.y)

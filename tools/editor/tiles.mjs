@@ -1747,7 +1747,8 @@ export function mount(root, api, { objects = false, entityId } = {}) {
   }
 
   function onLeave(e) {
-    if (destroyed || e.pointerType !== 'mouse' || gesture) return
+    // A lifted finger leaves too. Its brush preview would hide what is really there, such as after Undo.
+    if (destroyed || gesture) return
     state.hover = null
     updateStatus()
     requestRender()

@@ -453,6 +453,22 @@ test('a tileset or outside the game cannot draw is reported, and choosing anothe
   assert.deepEqual(names, [...LOTUS_TILESETS])
 })
 
+test('a small room moved outdoors, and a game with no indoor room, are noted as the project tests refuse them', () => {
+  const files = open().live
+  const original = files.maps.teahouse_interior
+  files.maps.teahouse_interior = withTileset(original, 'sunlit_meadow', original)
+  const small = /^map teahouse_interior: outdoor rooms need at least 21 by 13 tiles, and this is 14 by 11/
+  const none = /^No room is indoors/
+  const found = () => findNotes(files).map(note => small.test(note) ? 'small' : none.test(note) ? 'none' : note)
+  assert.deepEqual(found(), ['none', 'small'])
+  resizeRoom(files, 'teahouse_interior', { width: 21, height: 13, fill: ',' })
+  assert.deepEqual(found(), ['none'], 'the smallest outdoor size is enough')
+  addRoom(files, { name: 'Zz Hut', width: 8, height: 8, tileset: 'teahouse_interior', fill: '_' })
+  assert.deepEqual(found(), ['map room_zz_hut: no exit leads here yet. Use Connect room'], 'a small indoor room is fine')
+  files.maps.teahouse_interior = withTileset(files.maps.teahouse_interior, 'teahouse_interior', original)
+  assert.equal(findNotes(files).length, 1)
+})
+
 test('terrain outside the room can be chosen and cleared', () => {
   const map = meadow()
   const grass = withOutside(map, 'grass')
