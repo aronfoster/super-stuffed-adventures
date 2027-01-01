@@ -110,6 +110,8 @@ button { touch-action: manipulation; }
 .hero-chip-name strong { font: 700 1.15rem/1.15 var(--fg-title); text-shadow: 0 2px 1px #060b20; }
 .hero-chip-name span { color: var(--fg-gold); font-size: 0.95rem; }
 .hero-chip-meters { display: grid; gap: 1px; min-width: 12.5rem; }
+/* Closer lines, not smaller letters, keep the map's north exits clear of the status. */
+:root[data-text='largest'] .hero-chip :is(.hero-chip-name, strong, .meter) { line-height: 1.05; }
 /* Small meters for the map and battle, where the world needs the room. */
 :is(.hud, .battle) .meter { grid-template-columns: 1.7rem minmax(3rem, 1fr) auto; gap: 0.45rem; min-height: 0; font-size: 1rem; }
 :is(.hud, .battle) .meter-track { height: 13px; }
@@ -320,7 +322,9 @@ button { touch-action: manipulation; }
 .commands.is-waiting { opacity: 0; }
 .command { flex: 1; min-width: 0; min-height: 72px; padding-inline: 0.8rem; }
 .options { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.4rem; max-height: min(19rem, 45vh); overflow: auto; padding: 2px; }
-.option { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0.1rem 0.8rem; min-height: max(56px, 3.3rem); padding: 0.45rem 0.9rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.option { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0.1rem 0.8rem; min-height: max(56px, 3.3rem); padding: 0.45rem 0.9rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+/* The rounded corners take taps too. */
+.option::after { content: ''; position: absolute; inset: -1px; }
 .option .cost { color: #99daff; white-space: nowrap; }
 .option-text { grid-column: 1 / -1; color: var(--fg-soft); font-size: 1rem; font-weight: 400; }
 .battle-layer { position: absolute !important; inset: 0; pointer-events: none; }
