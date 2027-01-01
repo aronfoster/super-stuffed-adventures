@@ -47,7 +47,7 @@ Separate power from cost so spending MP doesn't weaken the next spell. A physica
 
 ### Menu navigation
 
-Keep **Menu** visible and in reach during play, including battles with multiple enemies and up to three active heroes. Opening it always shows Party. Closing it returns to play. Keep the existing rule against saving during battle.
+Keep **Menu** visible and in reach during play, including battles with multiple enemies and up to three active heroes. Opening it always shows Party. Closing it returns to play. Saving during battle stays disabled. The actions below describe exploration. [Battle action rules remain open](#open-menu-questions).
 
 In portrait and landscape, keep these four tabs across the top in this order. Highlight the active one. A tap goes straight to that tab’s starting screen, even from Status or an equipment comparison. This lets a player who spots low HP reach a potion without retracing their steps. Back or Escape dismisses the explanation or goes up one level. From a tab’s starting screen it closes the menu.
 
@@ -80,7 +80,7 @@ Use one comparison screen for both slots. There is no Equipment tab. Players can
 
 Show the two equipped slots on Status. Open the inventory only when needed. Let the filtered list scroll independently so a long inventory never pushes the comparison away. Keep the equipped and proposed items, bonuses, special effects and resulting stat changes visible together. Give flavor text its own space so players can tell what the item actually does. If the new maximum would reduce current MP, preview that loss too.
 
-Trying gear is safe. Only **Equip** commits a swap. Return the old item to inventory, apply the new stats and cap current MP at the new maximum. Equip, Cancel and Back return to the same hero on Status or the same category and list position in Items. Leaving by any route, including switching tabs or closing Menu, discards an unconfirmed swap.
+Trying gear is safe. Only **Equip** commits a swap. Move one copy from spares to the hero, return the old item to inventory, apply the new stats and cap current MP at the new maximum. An equipped copy never counts as a spare. Equip, Cancel and Back return to the same hero on Status or the same category and list position in Items. Leaving by any route, including switching tabs or closing Menu, discards an unconfirmed swap.
 
 ### Fine gold menu style
 
@@ -100,11 +100,17 @@ Start each example with **Reset demo**. The numbers below make the behavior easy
 
 1. **Help Bee-Bee.** Spot 7/32 HP in Party. Choose Items → Supplies → Healing Potion. Preview Green Dragon at 39/44 HP. Only 5 of the possible 18 HP would help. Switch to Bee-Bee and confirm 7 → 25 (↑ +18). Check the new HP in Party and the remaining potion count in Items.
 2. **Weigh a tradeoff.** Open Baba Bunny → Tide Gem and preview Fire Gem. Attack goes 21 → 24 (↑ +3), maximum MP goes 28 → 24 (↓ −4) and current MP stays at 19. Basic hits trade MP recovery for burning. Tap Attack to compare 19 + 2 with 19 + 5. Cancel and check that Tide Gem is still equipped.
-3. **Start with the spare.** Open Items → Gems → Fire Gem → Baba Bunny. Check the same comparison, then Equip. Find Tide Gem back in Items and Fire Gem on Baba. Try a Ribbon, switch tabs during the preview and check that the Ribbon stayed put.
+3. **Start with the spare.** Open Items → Gems → Fire Gem → Baba Bunny. Check the same comparison, then Equip. Verify that Tide Gem replaces Fire Gem in Items and only Baba wears Fire Gem. Try a Ribbon, switch tabs during the preview and check that the Ribbon stayed put.
 
-**Implementation latitude.** Choose the rendering and input techniques, responsive breakpoints, component structure and data representation within the [project constraints](AGENTS.md). The HTML uses sample heroes, art, maps, gear, effects, values, a temporary save and review controls. It only previews skill details. It does not demonstrate field casting, combat, persistent saves or spoken guidance. The world picker, orientation buttons and reset control are for reviewers.
+**Implementation latitude.** Choose the rendering and input techniques, responsive breakpoints, component structure and data representation within the [project constraints](AGENTS.md). The demo uses three fully equipped heroes. Check one- and two-hero layouts separately. Its art, maps, gear, effects, values and low-resource thresholds are examples. It only previews skill details. It omits field casting, combat, persistent saves and spoken guidance. The temporary save, world picker, orientation buttons and reset control are for reviewers.
 
-**Still open.** Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and save migration need separate decisions. The menu decision leaves dialogue portraits, battle layout and game-wide orientation support open.
+### Open menu questions
+
+- **Battle actions.** V1 only opens Menu during exploration. To preserve turn order, decide which actions are available during a fight and what they cost. Can players only inspect the party, or can they use supplies, cast skills or change gear from Menu? Which actions cost a turn? Can Load or returning to the title abandon the fight?
+- **Empty slots.** [V1](V1.md#items-and-gear) supports Take off (ITM08). Can a hero start without a Gem or Ribbon or remove one? If so, show the empty slot on Status and compare the first item against the hero's stats without that gear. Preview any MP loss on removal too.
+- **Other V1 features.** Where do players check coins, find sellable treasures such as Sea Glass and return to the title screen? Preserve these needs when mapping V1 to the four tabs. The example omits them.
+
+Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and save migration need separate decisions. The menu decision leaves dialogue portraits, battle layout and game-wide orientation support open.
 
 ## Existing constraints
 
