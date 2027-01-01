@@ -126,7 +126,8 @@
 
 .fg .meter { grid-template-columns: 2.2rem minmax(2.5rem, 1fr) auto; gap: 0.7rem; width: 100%; min-height: 2.2rem; font-size: 1.25rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .fg .meter-track { height: 16px; padding: 0; overflow: hidden; background: #040921; border: 2px solid #09102a; border-radius: 5px; box-shadow: 0 0 0 1px #6e83b0; }
-.fg .meter .meter-fill { background: linear-gradient(var(--light) 0 29%, var(--shade) 32% 90%, var(--light)); border-radius: 1px; }
+/* The low colors need their own selector to outrank the shared .meter.is-low fill in theme.css. */
+.fg .meter .meter-fill, .fg .meter.is-low .meter-fill { background: linear-gradient(var(--light) 0 29%, var(--shade) 32% 90%, var(--light)); border-radius: 1px; }
 .fg .meter-label { color: var(--light); font-size: 1.15rem; }
 .fg .meter-value { min-width: 4.6rem; color: var(--fg-cream); text-align: right; }
 .fg .meter-hp { --light: #78f5af; --shade: #139651; }
@@ -292,7 +293,7 @@ p.fg-status { min-height: 1.5em; color: var(--fg-mint); font-size: 1.12rem; }
 .fg .fg-popup, .ask.fg { width: min(35rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; border: 0; color: var(--fg-cream); }
 .fg .fg-popup { --face: linear-gradient(#182966, #0c1a4a 51%, #091236); padding: 1.3rem; overflow: visible; }
 .fg .fg-popup[open] { position: fixed; display: grid; grid-template-rows: minmax(0, 1fr); }
-.fg-popup-body { display: flex; flex-direction: column; gap: 1.1rem; min-height: 0; padding: 0.6rem 0.8rem; }
+.fg-popup-body { container: pane / inline-size; display: flex; flex-direction: column; gap: 1.1rem; min-height: 0; padding: 0.6rem 0.8rem; }
 .fg-popup-body > * { flex: none; }
 .fg .fg-popup::backdrop, .ask.fg::backdrop { background: #04071eaa; }
 .fg-popup h2 { display: flex; align-items: center; gap: 0.8rem; font-size: 1.95rem; }

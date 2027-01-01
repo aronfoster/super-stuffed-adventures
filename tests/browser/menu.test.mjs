@@ -236,6 +236,69 @@ test('field healing costs MP, previews the real result and never helps somebody 
   assert.match(await text('.fg-vital .meter-hp'), /44\/44/)
 })
 
+test('the ally healing preview stays readable and reachable with the Largest text', async t => {
+  const page = await openPreview(t)
+  const { button, tap, row, popup, target, text } = menu(page)
+  await tap('Menu', 'System', 'Settings')
+  await page.getByRole('radio', { name: 'Largest' }).tap()
+  await tap('Party')
+  await row('Bee-Bee').tap()
+  await page.locator('.fg-skill', { hasText: 'Honey Drop' }).tap()
+  for (const [width, height] of [[1280, 800], [800, 1280], [600, 1024]]) {
+    await page.setViewportSize({ width, height })
+    const at = `${width}×${height}`
+    for (const [name, change] of [['Baba Bunny', /HP 42 → 54 ↑ \+12/], ['Bee-Bee', /HP 7 → 19 ↑ \+12/], ['Green Dragon', /HP 39 → 44 ↑ \+5/]]) {
+      await target(name).tap()
+      assert.match(await text('.fg-popup .fg-preview'), change, `${name} at ${at}`)
+      assert.ok(await button(`Use on ${name}`).isEnabled(), `${name} at ${at}`)
+    }
+    const problems = await popup.evaluate(async dialog => {
+      const found = []
+      const targets = [...dialog.querySelectorAll('.fg-target')]
+      if (targets.length !== 3) found.push(`${targets.length} targets`)
+      for (const card of targets) {
+        const name = card.querySelector('.fg-name').textContent
+        const edge = card.getBoundingClientRect()
+        const parts = ['.fg-art', '.fg-name', '.meter-label', '.meter-track', '.meter-value', '.fg-change'].map(part => {
+          const el = card.querySelector(part)
+          if (!el) { found.push(`${name} has no ${part}`); return null }
+          // Measure the words themselves, which can spill out of their box.
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const box = el.textContent.trim() ? range.getBoundingClientRect() : el.getBoundingClientRect()
+          if (!box.width || !box.height) found.push(`${name}: ${part} is not showing`)
+          if (box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1) found.push(`${name}: ${part} leaves its card`)
+          return { part, box }
+        }).filter(Boolean)
+        parts.forEach((a, i) => parts.slice(i + 1).forEach(b => {
+          const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
+          const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
+          if (across > 1 && down > 1) found.push(`${name}: ${a.part} overlaps ${b.part}`)
+        }))
+      }
+      const body = dialog.querySelector('.fg-popup-body')
+      if (body.scrollWidth > body.clientWidth + 1) found.push('the popup scrolls sideways')
+      for (const control of dialog.querySelectorAll('button')) {
+        control.scrollIntoView({ block: 'nearest' })
+        await new Promise(requestAnimationFrame)
+        const box = control.getBoundingClientRect()
+        const label = control.textContent.trim()
+        if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) found.push(`${label} is off the screen`)
+        if (box.height < 43.5 || box.width < 43.5) found.push(`${label} is ${Math.round(box.width)}×${Math.round(box.height)}`)
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        if (!control.contains(hit)) found.push(`${label} is covered`)
+      }
+      return found
+    })
+    assert.deepEqual(problems, [], at)
+  }
+  const fill = await target('Bee-Bee').locator('.meter.is-low .meter-fill').evaluate(el => getComputedStyle(el).backgroundImage)
+  assert.match(fill, /rgb\(255, 160, 132\).*rgb\(214, 75, 57\)/, 'a low meter uses the menu colors')
+  await tap('Use on Green Dragon')
+  assert.equal(await popup.count(), 0)
+  assert.match(await text('.fg-vital .meter-mp'), /9\/16/)
+})
+
 test('a hero can take off gear with no spares, and an empty slot explains itself', async t => {
   const page = await openPreview(t, { query: '?spares=no&party=2' })
   const { tap, row, gem, popup, text } = menu(page)
