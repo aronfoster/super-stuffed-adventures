@@ -4,7 +4,7 @@ import cast from '../../src/data/characters.json' with { type: 'json' }
 import goods from '../../src/data/items.json' with { type: 'json' }
 import battles from '../../src/data/battles.json' with { type: 'json' }
 import { checkData, Game, newGame } from '../../src/engine/index.ts'
-import { covers, distanceTo, isSolid, walkable } from '../../src/engine/rules.ts'
+import { covers, distanceTo, hasDirectTravel, isSolid, walkable } from '../../src/engine/rules.ts'
 import { patchJson } from './json.mjs'
 
 export const names = ['maps', 'story']
@@ -141,15 +141,18 @@ export function connectedRooms(maps) {
 const arrivals = (data, roomId) =>
   [data.start.at, ...travels([data.maps, data.scenes, data.start.steps])].filter(to => to.map === roomId)
 
-/** Tiles joined on foot to (x, y). A diagonal step needs both sides clear, so four ways are enough. */
-function flood(open, x, y, seen = new Set()) {
+/** Tiles joined on foot to (x, y). Tiles that `leave` the room are reached but not crossed. */
+function flood(open, x, y, seen = new Set(), leave = () => false) {
   const queue = [[x, y]]
   while (queue.length) {
     const [x, y] = queue.pop()
     const key = `${x},${y}`
     if (seen.has(key) || !open(x, y)) continue
     seen.add(key)
+    if (leave(x, y)) continue
     queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
+    // A diagonal step needs both sides clear. It only matters between two exits.
+    for (const dx of [1, -1]) for (const dy of [1, -1]) if (open(x + dx, y) && open(x, y + dy)) queue.push([x + dx, y + dy])
   }
   return seen
 }
@@ -167,22 +170,40 @@ function areasOf(map, open) {
   return areas
 }
 
-/** Tiles the player can walk to from any way into the room, as [x, y]. */
-function walkableFrom(data, id) {
+/** Whether standing here always leaves the room. Exits that wait for the story may not. */
+const alwaysLeaves = e => !e.when && !!e.touch?.[0] && !e.touch[0].when && hasDirectTravel(e.touch[0].steps)
+
+/**
+ * What the player can get to from any way into the room. Routes never cross an exit, but people who
+ * arrive on one can walk off it. `loosely` ignores that, as the project's tests do.
+ */
+function access(data, id) {
   const map = data.maps[id]
+  const landings = arrivals(data, id)
   // Scenery that comes and goes may open later, so only count what always blocks.
   const fixed = map.entities.filter(e => !e.when && isSolid(e))
+  const exits = map.entities.filter(alwaysLeaves)
   const open = (x, y) => {
     const tile = map.legend[map.tiles[y]?.[x]]
     return !!tile && !tile.solid && !fixed.some(e => covers(e, x, y))
   }
-  const seen = new Set()
-  for (const { x, y } of arrivals(data, id)) flood(open, x, y, seen)
-  return [...seen].map(key => key.split(',').map(Number))
+  const leave = (x, y) => exits.some(e => covers(e, x, y)) && !landings.some(to => to.x === x && to.y === y)
+  const walk = leave => {
+    const seen = new Set()
+    for (const { x, y } of landings) flood(open, x, y, seen, leave)
+    return [...seen].map(key => key.split(',').map(Number))
+  }
+  const tiles = walk(leave)
+  const ground = tiles.filter(([x, y]) => !leave(x, y))
+  const all = walk()
+  // The engine's rules: stand on an exit, or within one tile of anything else, where a corner is too far.
+  const meets = (e, tiles, ground) => e.touch ? tiles.some(([x, y]) => covers(e, x, y)) : ground.some(([x, y]) => distanceTo(e, x, y) <= 1)
+  return {
+    reach: e => meets(e, tiles, ground),
+    loosely: e => meets(e, all, all),
+    loose: (x, y) => all.some(tile => tile[0] === x && tile[1] === y),
+  }
 }
-
-/** The engine's rules: stand on an exit, or within one tile of anything else, where a corner is too far. */
-const canReach = (e, tiles) => tiles.some(([x, y]) => e.touch ? covers(e, x, y) : distanceTo(e, x, y) <= 1)
 
 /** Everything that would break the game or strand something, in plain words. */
 export function findProblems(files) {
@@ -192,10 +213,10 @@ export function findProblems(files) {
     problems.push(...checkData(data))
     for (const [id, map] of Object.entries(data.maps)) {
       if (!arrivals(data, id).length) continue // A new room with no way in yet.
-      const tiles = walkableFrom(data, id)
+      const { reach, loosely } = access(data, id)
       for (const e of map.entities) {
-        if (!e.use && !e.touch && !e.chest) continue
-        if (!canReach(e, tiles)) problems.push(`map ${id} entity ${e.id}: nobody can walk to ${e.name ? `"${e.name}"` : 'this exit'}`)
+        if (!e.use && !e.touch && !e.chest || reach(e)) continue
+        problems.push(`map ${id} entity ${e.id}: nobody can walk to ${e.name ? `"${e.name}"` : 'this exit'}${loosely(e) ? ' without leaving through an exit' : ''}`)
       }
     }
   } catch (error) {
@@ -225,11 +246,11 @@ export function findNotes(files) {
   for (const [id, map] of Object.entries(data.maps)) {
     check(map.name, nameLimit, `map ${id} name`)
     if (!connected.has(id)) notes.push(`map ${id}: no exit leads here yet. Use Connect room`)
-    const tiles = walkableFrom(data, id)
+    const { reach, loose } = access(data, id)
     for (const e of map.entities) {
       const where = `map ${id} entity ${e.id}`
       walk([e.use, e.touch], where)
-      if (e.touch && canReach(e, tiles) && !tiles.some(([x, y]) => x === e.x && y === e.y)) {
+      if (e.touch && reach(e) && !loose(e.x, e.y)) {
         notes.push(`${where}: this exit still works, but npm test needs its first tile open (column ${e.x}, row ${e.y})`)
       }
     }

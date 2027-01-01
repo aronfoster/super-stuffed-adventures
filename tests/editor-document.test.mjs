@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Game } from '../src/engine/index.ts'
+import { findRoute } from '../src/engine/route.ts'
 import { addRoom, connectRooms, createDocument, exitSpots, findNotes, findProblems, gameData, playtestState, readFile, sizes, talkers } from '../tools/editor/document.mjs'
 import { patchJson } from '../tools/editor/json.mjs'
 
@@ -182,6 +183,47 @@ test('a wide exit works from any tile, but the project tests need its first one'
   paint(3, 5, 'T')
   assert.equal(found(findProblems).length, 1, 'standing beside an exit is not enough')
   assert.deepEqual(found(findNotes), [], 'a blocked exit is reported once')
+})
+
+test('an exit is somewhere to go, not a way past or a place to stand and talk', () => {
+  // A wall with one gap. Everyone arrives on its right.
+  const setUp = (at, change) => {
+    const { files, room, paint } = joinedRoom()
+    const { touch } = structuredClone(room.entities.at(-1))
+    for (let y = 0; y < room.tiles.length; y++) if (y !== 5) paint(4, y, 'T')
+    const exit = { id: 'exit_zz', x: 4, y: 5, solid: false, touch }
+    room.entities.push(exit, { id: 'zz_thing', name: 'Thing', ...at, asset: 'prop.sign', use: [{ steps: [] }] })
+    change?.({ files, room, paint, exit })
+    const found = findProblems(files).filter(text => text.includes('_zz:') || text.includes('zz_thing:'))
+    const data = gameData(files)
+    return { found, walks: !!findRoute(data, playtestState(data, 'room_zz_test_room'), at.x, at.y, 'shortest') }
+  }
+  const problem = 'map room_zz_test_room entity zz_thing: nobody can walk to "Thing" without leaving through an exit'
+  const beyond = { x: 1, y: 5 }
+  assert.deepEqual(setUp(beyond), { found: [problem], walks: false }, 'past the exit')
+  assert.deepEqual(setUp({ x: 3, y: 5 }), { found: [problem], walks: false }, 'beside the exit only')
+  assert.deepEqual(setUp(beyond, ({ paint }) => paint(4, 9, ',')), { found: [], walks: true }, 'a second gap')
+  assert.deepEqual(setUp(beyond, ({ room, paint, exit }) => {
+    // The engine lets a diagonal step pass between two exits.
+    paint(4, 6, ',')
+    for (let y = 0; y < room.tiles.length; y++) if (y !== 5 && y !== 6) paint(5, y, 'T')
+    room.entities.push({ ...exit, id: 'exit_zz_2', x: 5, y: 6 })
+  }), { found: [], walks: true }, 'between two exits')
+
+  // Story gates may open, and someone who lands on an exit can walk off either side.
+  assert.deepEqual(setUp(beyond, ({ exit }) => { exit.when = { flags: ['met_nori'] } }).found, [])
+  assert.deepEqual(setUp(beyond, ({ exit }) => { exit.touch[0].when = { flags: ['met_nori'] } }).found, [])
+  assert.deepEqual(setUp(beyond, ({ files, exit }) => {
+    const way = files.maps.sunlit_meadow.entities.at(-1)
+    files.maps.sunlit_meadow.entities.push({ ...way, id: 'exit_zz_way', touch: [{ steps: [{ t: 'travel', to: { map: 'room_zz_test_room', x: exit.x, y: exit.y } }] }] })
+  }).found, [])
+})
+
+test('a wide exit whose first tile is reached along the exit itself passes the project tests', () => {
+  const { files, room, paint } = joinedRoom()
+  room.entities.push({ id: 'exit_zz', x: 3, y: 3, w: 2, solid: false, touch: room.entities.at(-1).touch })
+  for (const [x, y] of [[3, 2], [2, 3], [3, 4], [4, 2]]) paint(x, y, 'T')
+  assert.deepEqual([...findProblems(files), ...findNotes(files)], [])
 })
 
 test('text the project tests would refuse is noted', () => {
