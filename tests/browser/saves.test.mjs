@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { storageKeys } from '../../src/data/index.ts'
+import { SAVE_VERSION } from '../../src/engine/index.ts'
 import { lotusGame } from '../helpers/lotus.mjs'
 import { openGame } from './game.mjs'
 
@@ -113,7 +114,7 @@ test('a newer save with a readable backup survives hiding and an offline reload'
   await button(page, /^Continue/).tap()
   await button(page, 'Menu').waitFor()
   const other = await otherTab(page)
-  const newer = { ...lotusGame({ level: 4 }).save(), version: 2 }
+  const newer = { ...lotusGame({ level: 4 }).save(), version: SAVE_VERSION + 1 }
   const saved = await replacePrimary(other, JSON.stringify(newer))
   await hide(page)
   assert.deepEqual(await slots(page), saved)

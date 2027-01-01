@@ -4,6 +4,55 @@ import { data, storageKeys } from '../../src/data/index.ts'
 import { lotusGame } from '../helpers/lotus.mjs'
 import { openGame } from './game.mjs'
 
+async function savedPosition(page) {
+  for (const name of ['Menu', 'Save', 'Save now']) await page.getByRole('button', { name, exact: true }).tap()
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)).state.at, storageKeys.save)
+}
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280 }]) {
+  test(`diagonal taps and Continue work online and offline at ${viewport.width}×${viewport.height}`, async t => {
+    const save = lotusGame().save()
+    save.version = 1
+    save.state.at = { map: 'harbor_cove', x: 12, y: 8, dir: 'up' }
+    const page = await openGame(t, { save, viewport })
+    if (viewport.width > viewport.height) await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const resume = page.getByRole('button', { name: /^Continue/ })
+    await page.evaluate(async () => { await navigator.serviceWorker.ready })
+    for (const sign of [-1, 1]) {
+      await resume.tap()
+      await page.getByRole('button', { name: 'Menu' }).waitFor()
+      // Both tablet sizes show 64 CSS pixels per tile, with Baba near the center.
+      await page.touchscreen.tap(viewport.width / 2 + sign * 64, viewport.height / 2 + sign * 64)
+      const at = await savedPosition(page)
+      assert.deepEqual(at, sign < 0 ? { map: 'harbor_cove', x: 11, y: 7, dir: 'up-left' }
+        : { map: 'harbor_cove', x: 12, y: 8, dir: 'down-right' })
+      await page.context().setOffline(true)
+      assert.ok((await page.reload()).fromServiceWorker())
+    }
+    await resume.tap()
+    assert.equal((await savedPosition(page)).dir, 'down-right')
+  })
+}
+
+test('two arrows together take one diagonal step and never detour around a blocked corner', async t => {
+  const save = lotusGame().save()
+  save.state.at = { map: 'harbor_cove', x: 8, y: 11, dir: 'up' }
+  const page = await openGame(t, { save })
+  const resume = page.getByRole('button', { name: /^Continue/ })
+  for (const side of ['Left', 'Right']) {
+    await resume.tap()
+    await page.getByRole('button', { name: 'Menu' }).waitFor()
+    await page.evaluate(side => {
+      for (const type of ['keydown', 'keyup']) for (const key of ['ArrowUp', `Arrow${side}`])
+        document.dispatchEvent(new KeyboardEvent(type, { key }))
+    }, side)
+    // The palm at (7,11) blocks only the upper-left diagonal.
+    assert.deepEqual(await savedPosition(page), side === 'Left' ? save.state.at
+      : { map: 'harbor_cove', x: 9, y: 10, dir: 'up-right' })
+    await page.reload()
+  }
+})
+
 async function interruptStep(t, direction, input) {
   const save = lotusGame().save()
   save.state.at = { map: 'sunlit_meadow', x: 18, y: 10, dir: 'right' }

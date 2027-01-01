@@ -1,8 +1,9 @@
-import type { Dir, GameData, GameState, HeroState, Id, Place, SaveFile, Slot, Step } from './types.ts';
+import { DIRECTIONS, type Dir, type GameData, type GameState, type HeroState, type Id, type Place, type SaveFile, type Slot, type Step } from './types.ts';
 import { clampHero, levelFor, tileAt, wornItem } from './rules.ts';
 import { stepsFit } from './check.ts';
 
-export const SAVE_VERSION = 1;
+// Older builds must ask for an update instead of treating a diagonal facing as save damage.
+export const SAVE_VERSION = 2;
 
 /** A newer save needs an update, so callers must protect it from replacement. */
 export class NewerSaveError extends Error {
@@ -15,7 +16,7 @@ export class NewerSaveError extends Error {
 type Json = Record<string, unknown>;
 /** migrations[n] turns the state of a version n save into version n + 1. */
 export type Migrations = Record<number, (state: Json) => Json>;
-const MIGRATIONS: Migrations = {};
+const MIGRATIONS: Migrations = { 1: (state) => state }; // All four original directions are still valid.
 
 /** During a battle this saves the moment before it began. */
 export function toSave(s: GameState, savedAt: string): SaveFile {
@@ -40,8 +41,9 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
   need(file.version >= 0 && isObject(file.state), 'format');
   let raw: Json = structuredClone(file.state);
   for (let v = file.version; v < SAVE_VERSION; v++) {
-    need(migrations[v], `version ${v}`);
-    raw = migrations[v](raw);
+    const migrate = migrations[v] ?? MIGRATIONS[v];
+    need(migrate, `version ${v}`);
+    raw = migrate(raw);
   }
 
   const strings = (v: unknown, part: string): Id[] => {
@@ -50,7 +52,7 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
   };
   const place = (v: unknown, part: string): Required<Place> | null => {
     need(isObject(v) && typeof v.map === 'string' && isCount(v.x) && isCount(v.y), part);
-    need(['up', 'down', 'left', 'right'].includes(v.dir as string), part);
+    need(DIRECTIONS.some(({ dir }) => dir === v.dir), part);
     const map = Object.hasOwn(data.maps, v.map) ? data.maps[v.map] : undefined;
     const tile = map && tileAt(map, v.x, v.y);
     return tile && !tile.solid ? { map: v.map, x: v.x, y: v.y, dir: v.dir as Dir } : null;

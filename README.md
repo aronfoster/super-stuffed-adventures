@@ -19,7 +19,7 @@ npm run dev
 
 Open the local URL that Vite prints and choose **New Game**. To play from the beginning without replacing an older save, use a fresh browser profile. **Continue** keeps your progress, so it can skip new scenes added before your checkpoint.
 
-- **Walk:** Tap a tile. Baba finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. Arrow keys also work on a desktop.
+- **Walk:** Tap a tile. Baba walks in eight directions and finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. On a desktop, press two arrow keys together to walk diagonally.
 - **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
 - **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
 - **Battle:** Pick a command, then tap a target if asked. **Defend** shows a guard outline and reduces damage until Baba's next turn. The strip at the top shows the turn order.
@@ -76,7 +76,7 @@ To run another game, call `launch` from [`src/launch.ts`](src/launch.ts) on a pa
 
 Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the Gear menu reads the slots and labels from the game data.
 
-A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. Loading can drop removed items from the bag or gear. If a pending story scene no longer works with the current game data, the checkpoint is rejected so the game can try the backup. There is a path for converting older save formats. It is tested on a made-up older format, because no earlier saves have shipped. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
+A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. Loading can drop removed items from the bag or gear. If a pending story scene no longer works with the current game data, the checkpoint is rejected so the game can try the backup. This build reads format 1 saves and writes format 2 to remember diagonal facing. Earlier builds require an update to open these saves. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
 
 ### Replacing art
 

@@ -7,7 +7,13 @@ export const TILE_SIZE = 16;
 export type Id = string;
 /** Semantic asset key. The renderer maps keys to files. */
 export type AssetKey = string;
-export type Dir = 'up' | 'down' | 'left' | 'right';
+export const DIRECTIONS = [
+  { dx: 0, dy: 1, dir: 'down' }, { dx: 1, dy: 0, dir: 'right' },
+  { dx: 0, dy: -1, dir: 'up' }, { dx: -1, dy: 0, dir: 'left' },
+  { dx: 1, dy: 1, dir: 'down-right' }, { dx: 1, dy: -1, dir: 'up-right' },
+  { dx: -1, dy: -1, dir: 'up-left' }, { dx: -1, dy: 1, dir: 'down-left' },
+] as const;
+export type Dir = typeof DIRECTIONS[number]['dir'];
 export interface Point { x: number; y: number }
 export interface Place extends Point { map: Id; dir?: Dir }
 

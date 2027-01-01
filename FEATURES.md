@@ -68,10 +68,11 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 | MAP02 | V1 | Walkable and blocked terrain, such as paths, water and cliffs | |
 | MAP03 | V2 | Solid objects and characters that block the way | |
 | MAP04 | V1 | Camera that follows the character | |
-| MAP05 | V1 | Automatic route around obstacles after a tap | |
+| MAP05 | V1 | Automatic eight-direction route around obstacles after a tap | Keep both sides of each diagonal clear. |
 | MAP06 | V1 | Travel from one map to another at edges, stairs and paths | |
 | MAP07 | V1 | Buildings you can enter, with their own indoor maps | |
 | MAP08 | V2 | Map screen that shows where you are and places you have found | |
+| MAP09 | V2 | Paint the floor by terrain class and generate borders where classes meet | Place houses, shops, people and other sprites separately. Changing a shoreline or path should update its edges and corners automatically. |
 
 [Back to sections](#jump-to-a-section)
 

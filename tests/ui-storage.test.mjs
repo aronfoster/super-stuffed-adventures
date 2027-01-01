@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { data, storageKeys } from '../src/data/index.ts'
-import { loadSave } from '../src/engine/save.ts'
+import { loadSave, SAVE_VERSION } from '../src/engine/save.ts'
 import { createStore, defaultSettings, emptyBaseline, readSettings } from '../src/ui/storage.ts'
 import { lotusGame } from './helpers/lotus.mjs'
 
@@ -105,7 +105,7 @@ test('blocked and full storage give readable messages', () => {
 
 test('a newer version in either copy requires an update, even alongside a playable save', () => {
   const good = JSON.stringify(lotusGame().save())
-  const newer = JSON.stringify({ ...lotusGame({ level: 4 }).save(), version: 2 })
+  const newer = JSON.stringify({ ...lotusGame({ level: 4 }).save(), version: SAVE_VERSION + 1 })
   for (const [current, backup] of [[newer, good], [good, newer], ['{', newer], [null, newer]]) {
     const backend = memory()
     if (current !== null) backend.map.set(keys.save, current)

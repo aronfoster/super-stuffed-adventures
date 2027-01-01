@@ -149,6 +149,50 @@ test('routes go around walls, stop beside things and avoid exits on the way', ()
   refused(game, { t: 'interact', id: 'pal' });
 });
 
+test('all eight steps agree on facing in the route, move event, view and save', () => {
+  for (const [dx, dy, dir] of [
+    [-1, -1, 'up-left'], [0, -1, 'up'], [1, -1, 'up-right'], [-1, 0, 'left'],
+    [1, 0, 'right'], [-1, 1, 'down-left'], [0, 1, 'down'], [1, 1, 'down-right'],
+  ]) {
+    const game = make((s, data) => {
+      data.maps.field.tiles = ['.....', '.....', '.....', '.....', '.....'];
+      data.maps.field.entities = [];
+      s.at.x = s.at.y = 2;
+    });
+    const to = { x: 2 + dx, y: 2 + dy };
+    assert.deepEqual(game.route(2 + 2 * dx, 2 + 2 * dy).steps, [to, { x: 2 + 2 * dx, y: 2 + 2 * dy }]);
+    assert.deepEqual(ok(game, { t: 'step', to }), [{ t: 'moved', to, dir }]);
+    assert.equal(game.view().player.dir, dir);
+    assert.equal(loadSave(game.save(), game.data).at.dir, dir);
+  }
+});
+
+test('a diagonal cannot clip even one solid side or interact across a corner', () => {
+  const wall = make(s => { s.at.x = 3; });
+  const to = { x: 2, y: 2 };
+  refused(wall, { t: 'step', to });
+  assert.deepEqual(wall.route(2, 2).steps, [{ x: 2, y: 1 }, to]);
+  const box = make(s => { s.at.y = 2; });
+  refused(box, { t: 'step', to: { x: 2, y: 3 } });
+  assert.deepEqual(box.route(2, 3).steps, [to, { x: 2, y: 3 }]);
+  ok(box, { t: 'step', to });
+  refused(box, { t: 'interact', id: 'pal' });
+  assert.deepEqual(box.route(3, 3), { steps: [{ x: 2, y: 3 }], interact: 'pal' });
+});
+
+test('routing minimizes distance even when that takes more steps', () => {
+  const game = make((s, data) => {
+    data.maps.field.tiles = ['#.....', '..#.#.', '...#..', '......'];
+    data.maps.field.entities = [];
+    s.at.x = 0;
+  });
+  // The lower path takes six steps, but three are diagonal (3 + 3√2 > 7).
+  assert.deepEqual(game.route(5, 1).steps, [
+    { x: 1, y: 1 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 },
+    { x: 4, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 1 },
+  ]);
+});
+
 test('a quest runs through find, deliver, reach and battle, then pays out', () => {
   const game = make();
   go(game, 3, 3);
@@ -425,6 +469,8 @@ test('saves round-trip, convert old versions, survive removed content and refuse
   go(game, 3, 3);
   const file = JSON.parse(JSON.stringify(game.save('2026-01-01T00:00:00.000Z')));
   assert.deepEqual(loadSave(file, world()), game.state);
+  assert.deepEqual(loadSave({ ...file, version: 1 }, world()), game.state);
+  assert.throws(() => loadSave({ ...file, state: { ...file.state, at: { ...file.state.at, dir: 'sideways' } } }, world()), /location/);
 
   const { gold, ...old } = file.state;
   const converted = loadSave({ ...file, version: 0, state: { ...old, coins: gold } }, world(), { 0: ({ coins, ...s }) => ({ ...s, gold: coins }) });

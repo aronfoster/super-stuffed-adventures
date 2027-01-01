@@ -1,5 +1,5 @@
 import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, SaveFile, Step } from './types.ts';
-import { addItem, addXp, clampHero, covers, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, tappable, tileAt, walkable, wildZone, within, wornItem } from './rules.ts';
+import { addItem, addXp, canStep, clampHero, covers, distanceTo, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepDirection, tappable, tileAt, wildZone, wornItem } from './rules.ts';
 import { heroCommand, lessonXp, must, Rejected, runTurns, startBattle } from './battle.ts';
 import type { Context } from './battle.ts';
 import { findRoute } from './route.ts';
@@ -185,10 +185,8 @@ function settleDown({ data, s }: Context) {
 function step(c: Context, x: number, y: number) {
   const { data, s } = c;
   const map = data.maps[s.at.map];
-  const dx = x - s.at.x;
-  const dy = y - s.at.y;
-  must(Math.abs(dx) + Math.abs(dy) === 1 && walkable(map, s, x, y), 'That way is blocked.');
-  const dir: Dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+  must(canStep(map, s, s.at, x, y), 'That way is blocked.');
+  const dir = stepDirection(x - s.at.x, y - s.at.y);
   Object.assign(s.at, { x, y, dir });
   c.events.push({ t: 'moved', to: { x, y }, dir });
 
@@ -208,7 +206,7 @@ function step(c: Context, x: number, y: number) {
 function interact(c: Context, id: Id) {
   const { data, s } = c;
   const e = present(data.maps[s.at.map], s).find((o) => o.id === id);
-  must(e && tappable(e, s) && within(e, s.at.x, s.at.y), 'Too far away.');
+  must(e && tappable(e, s) && distanceTo(e, s.at.x, s.at.y) <= 1, 'Too far away.');
   if (!covers(e, s.at.x, s.at.y)) {
     s.at.dir = s.at.x < e.x ? 'right' : s.at.x >= e.x + (e.w ?? 1) ? 'left' : s.at.y < e.y ? 'down' : 'up';
   }

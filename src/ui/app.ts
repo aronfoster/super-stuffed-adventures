@@ -40,6 +40,8 @@ export class App {
   /** Includes a menu requested while the current tile is still animating. */
   private menuOpen = false
   private walking = false
+  private heldArrows = new Set<string>()
+  private pendingArrow?: number
   /** Newest tap made during a walk. */
   private redirect: Point | null = null
   private mapId = ''
@@ -50,9 +52,17 @@ export class App {
   constructor(parts: AppParts, state?: GameState) {
     this.parts = parts
     this.settings = parts.settings
-    parts.renderer.onTap(tile => void this.tap(tile))
+    parts.renderer.onTap(tile => {
+      this.clearArrows()
+      void this.tap(tile)
+    })
     lessMotion.addEventListener('change', () => this.applySettings())
     document.addEventListener('keydown', event => this.key(event))
+    document.addEventListener('keyup', event => {
+      if (this.heldArrows.has(event.key) && this.pendingArrow !== undefined) this.walkArrows()
+      this.heldArrows.delete(event.key)
+    })
+    window.addEventListener('blur', () => this.clearArrows())
     // Focus rings appear only once somebody uses a keyboard.
     document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys }, true)
     const refreshTitle = () => {
@@ -63,6 +73,7 @@ export class App {
     })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        this.clearArrows()
         const session = this.session
         if (session && !session.savingStopped && !this.walking && !document.querySelector('dialog[open]') && session.view().canSave) {
           this.autosaved(session.save())
@@ -240,7 +251,7 @@ export class App {
     this.render()
   }
 
-  private async tap(to: Point) {
+  private async tap(to: Point, singleStep = false) {
     const session = this.session
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     if (this.walking) {
@@ -253,6 +264,8 @@ export class App {
         this.redirect = null
         const route = session.game.route(goal.x, goal.y)
         if (!route) break
+        // A blocked diagonal key press must not start a detour. Taps can still redirect us.
+        if (singleStep && goal === to && route.steps.length && (route.steps[0].x !== to.x || route.steps[0].y !== to.y)) break
         await follow(session, this.parts.renderer, route, () => this.redirect !== null || this.menuOpen)
         if (this.session !== session || session.view().mode !== 'explore') break
         // Put the picture back in step with the engine before the next leg.
@@ -269,6 +282,25 @@ export class App {
     this.render()
   }
 
+  private clearArrows() {
+    clearTimeout(this.pendingArrow)
+    this.pendingArrow = undefined
+    this.heldArrows.clear()
+  }
+
+  private walkArrows() {
+    clearTimeout(this.pendingArrow)
+    this.pendingArrow = undefined
+    if (this.walking || !this.session || document.querySelector('dialog[open]')) return
+    let dx = 0, dy = 0
+    for (const key of this.heldArrows) {
+      dx += arrows[key].x
+      dy += arrows[key].y
+    }
+    const { x, y } = this.session.view().player
+    if (dx || dy) void this.tap({ x: x + dx, y: y + dy }, true)
+  }
+
   private key(event: KeyboardEvent) {
     document.documentElement.dataset.keys = ''
     if (document.querySelector('dialog[open]')) return
@@ -280,11 +312,13 @@ export class App {
       return
     }
     if (!this.session) return
-    const direction = arrows[event.key]
-    if (direction && !this.menuOpen && this.session.view().mode === 'explore') {
+    if (Object.hasOwn(arrows, event.key) && !this.menuOpen && this.session.view().mode === 'explore') {
       event.preventDefault()
-      const { x, y } = this.session.view().player
-      if (!this.walking) void this.tap({ x: x + direction.x, y: y + direction.y })
+      this.heldArrows.add(event.key)
+      if (this.walking) return
+      // Allow a second arrow to join the first. A quick single tap commits on keyup.
+      if (event.repeat || this.heldArrows.size > 1) this.walkArrows()
+      else this.pendingArrow = window.setTimeout(() => this.walkArrows(), 50)
     }
   }
 
@@ -342,6 +376,8 @@ export class App {
   }
 
   private menu() {
+    if (this.pendingArrow !== undefined) this.walkArrows()
+    this.clearArrows()
     const session = this.session
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     this.menuOpen = true
