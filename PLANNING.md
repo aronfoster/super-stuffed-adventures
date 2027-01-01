@@ -26,65 +26,85 @@ What is decided, what needs a choice, and earlier ideas worth keeping. Listing a
 
 ## Party, combat and equipment
 
-These are design decisions for future work (SSA-17 and SSA-18). [V1](V1.md) still has one playable hero, five stats and three equipment slots. Its interface calls MP “Magic” and its damaging skills use Attack. The decisions below carry no release date.
+**Approved direction for future work (SSA-17 and SSA-18).** The player should be able to spot a friend in trouble, decide what would help and get back to the adventure. A child learning to read can follow the portraits and meters. A child learning arithmetic can check every number behind a decision. Both use the same menu.
+
+[**Try the Fine gold menu**](docs/SSA-Fine-Gold.html) · Download the raw HTML or open the file from a checkout in a browser. It works offline. Try the [walkthroughs](#try-the-decisions) in both orientations. Use the decisions here for behavior and the example for visual hierarchy and interaction. The sample content, dimensions and code are illustrative.
+
+[V1](V1.md) still has one playable hero, five stats and three equipment slots. It calls MP “Magic” and uses Attack for damaging skills. These decisions do not schedule a release or change existing saves.
 
 ### Six character stats
 
-| Stat | Meaning |
+| Stat | What the player needs to know |
 | --- | --- |
-| HP | Current and maximum health |
-| MP | Current and maximum magic points available to spend on skills |
-| Attack | Physical attack power |
-| Magic | Magical attack power, independent of remaining MP |
+| HP | Health left and maximum health |
+| MP | Magic points left to spend on skills and the maximum available |
+| Attack | Strength of physical attacks |
+| Magic | Strength of magical attacks |
 | Defense | Protection against both physical and magical damage |
 | Speed | Determines turn order |
 
-A skill's MP cost and its source of power are separate choices. A physical skill can cost MP and still use Attack. Make healing and applicable utility skills available outside battle.
+Separate power from cost so spending MP doesn't weaken the next spell. A physical skill can cost MP and still use Attack. One Defense keeps protection easy to compare. Allow healing and applicable utility skills in the field so the party can prepare between encounters.
 
 ### Menu navigation
 
-The menu behavior is settled for portrait and landscape. Use the same controls across adventures. Keep **Menu** in reach, including in battles with multiple enemies. Opening it shows the Party roster. Closing it returns to play. The existing ban on saving during battle still applies.
+Keep **Menu** visible and in reach during play, including battles with multiple enemies and up to three active heroes. Opening it always shows Party. Closing it returns to play. Keep the existing rule against saving during battle.
 
-Keep four tabs at the top in this order, even on Status and during equipment comparison. Highlight the active tab. Tapping any tab goes straight to its starting screen. Back or Escape dismisses the current explanation or goes up one level. From a tab’s starting screen, it closes the menu.
+In portrait and landscape, keep these four tabs across the top in this order. Highlight the active one. A tap goes straight to that tab’s starting screen, even from Status or an equipment comparison. This lets a player who spots low HP reach a potion without retracing their steps. Back or Escape dismisses the explanation or goes up one level. From a tab’s starting screen it closes the menu.
 
 | Tab | What the player can do |
 | --- | --- |
-| Party | Check the roster. Tap any hero’s row to open Status. Switch heroes there or return to the roster. |
-| Items | Choose Supplies, Gems or Ribbons. Select a supply and a hero, preview the actual recovery and confirm use. Selecting spare gear and a hero opens the equipment comparison. |
-| Adventure | See the current goal and route, or open the journal to review progress. |
+| Party | Check everyone at once. Tap a hero for Status, skills and equipment. |
+| Items | Choose Supplies, Gems or Ribbons. Use a supply or compare spare gear for a hero. |
+| Adventure | Find the current goal and route. Open the journal to review progress. |
 | System | Save, load or change settings. |
 
-Show how many supplies remain. Cap recovery at the hero’s maximum and disable use if the supply is exhausted or would have no effect. For example, an 18 HP potion takes a hero from 7 to 25 out of 32 HP, but only adds 5 HP at 39 out of 44. Update the roster and the count after use.
-
-### Equipment choices
-
-Each hero has **one Gem** for Attack and maximum MP bonuses and **one Ribbon** for Defense. Both can have special effects. A Fire Gem that adds burning to basic attacks is an example.
-
-Use one comparison screen for both slots. Equipment has no separate tab.
-
-- From **Status**, tap the equipped Gem or Ribbon. List spare items of that type for the current hero.
-- From **Items**, select a spare Gem or Ribbon, then a hero. Start the same comparison with that item selected.
-- Let the spare list scroll independently. Keep the current and prospective items, effects, flavor text and resulting stat changes in view. Show any loss of current MP if the new maximum would be lower.
-- Only **Equip** commits the swap. Return the old item to inventory and refresh the hero’s stats. Equip or Cancel returns to the originating screen, preserving the hero on Status or the category and list position in Items. Back, switching tabs or closing Menu discards an unconfirmed swap.
+For a supply, show the count, let the player select a hero and preview the **actual** recovery before confirming use. Cap recovery at the maximum. Disable use if none remain or the item would have no effect. On use, update the count and the hero everywhere.
 
 ### Party and status
 
-- Give each active hero a row with their portrait, name, level, condition, current and maximum HP and MP, and equipped Gem and Ribbon. The entire row opens Status.
-- Show level, experience, all six stats, both equipment slots with their bonuses and effects, and skills with MP costs on Status. Tap a skill for its effect and how many uses the current MP allows. Distinguish MP from Magic wherever both appear.
-- Always show numeric values. For changes, show the old and new numbers and a signed difference alongside green/up or red/down indicators. Color alone cannot convey direction.
-- Tap or click a stat to see what it does and how its value was calculated. Keep the arithmetic in that explanation. For example, show Attack rising from 13 to 16 with ↑ +3 in a comparison. The explanation can show 11 base + 5 from the Gem = 16.
-- A beginning reader needs to identify each hero, recognize low HP or MP, understand an item's effects and hear a stat explanation again offline. Keep the words visible. V1 has no narration.
+- **Roster.** Show all active heroes together, from one to three. Each row has a portrait, name, level, condition, current and maximum HP and MP with meters, and the equipped Gem and Ribbon. Keep low resources easy to spot. The whole row, including the gear, opens Status. One large touch target avoids competing actions in a small space.
+- **Status.** Switch heroes here without returning to Party. Show level, experience, HP and MP, a scannable vertical list of all six stats, both equipped slots with bonuses and effects, and skills with MP costs. Tap a skill to see its effect and how many uses the remaining MP allows. Giving one hero the space keeps six numbers per hero from crowding the roster.
+- **Numbers first, math on request.** Always show numeric values. For changes, show before and after, the signed difference and a green up or red down indicator. A player can see both direction and magnitude without relying on color. A tap or click on a stat in Status or a comparison explains what it does and shows the arithmetic, including the base value and equipment contributions. No long press or separate difficulty mode is needed.
+- **Independent play.** Keep essential words visible and let a beginning reader hear them again offline. Include names, low HP or MP warnings, stat explanations, skill and item effects, and what the next action will do. Neither V1 nor this example includes narration.
+
+### Equipment choices
+
+Give each hero **one Gem** for Attack and maximum MP bonuses and **one Ribbon** for Defense. Both can have special abilities. These two slots fit the stuffed heroes and leave room for meaningful tradeoffs without managing weapons, armor or individual body parts.
+
+Use one comparison screen for both slots. There is no Equipment tab. Players can start with either question.
+
+| Starting question | Path into the comparison |
+| --- | --- |
+| What could improve this hero? | Party → hero → Gem or Ribbon on Status. Show spares of that type. |
+| Who could use this spare? | Items → Gems or Ribbons → spare → hero. Open the same picker with that spare selected. |
+
+Show the two equipped slots on Status. Open the inventory only when needed. Let the filtered list scroll independently so a long inventory never pushes the comparison away. Keep the equipped and proposed items, bonuses, special effects and resulting stat changes visible together. Give flavor text its own space so players can tell what the item actually does. If the new maximum would reduce current MP, preview that loss too.
+
+Trying gear is safe. Only **Equip** commits a swap. Return the old item to inventory, apply the new stats and cap current MP at the new maximum. Equip, Cancel and Back return to the same hero on Status or the same category and list position in Items. Leaving by any route, including switching tabs or closing Menu, discards an unconfirmed swap.
 
 ### Fine gold menu style
 
-**Fine gold is the approved menu style** across adventures, in portrait and landscape.
+Play the adventure straight. The heroes live in their world. A player should recognize the same menu in a myth or a historical adventure. Avoid framing the experience as reading a book or tying the controls to the Lotus Eaters setting.
 
-- Dim the current world view behind the menu. Keep the camera in place so closing Menu reveals the same scene.
-- Use deep navy panels with clipped corners, a dark outline and a thin beveled gold edge. At the 1280 × 800 reference size, the bevel ends 5 px from the outer edge on panels and 4 px on buttons and hero tabs. Keep meter outlines muted blue. Omit jeweled trim and decorative stars around heroes.
-- Use the Dusk selector for the active tab. Set its label in warm gold above a fine line with a centered gold diamond. Keep the other tabs subdued.
-- Use Fraunces Bold for headings, hero names and main tabs. Use Nunito for body text, controls and aligned numerals. The reference colors are navy `#182966` to `#091236`, cream `#FFF6DF` and active gold `#FFDB83`.
+- **Keep the player oriented.** Dim the current world behind the menu and leave the camera in place. Closing Menu reveals the same scene.
+- **Frame the information.** Use deep navy panels with clipped corners, a dark outline, a fine beveled gold edge, cream text and muted blue meter outlines. Leave space for the heroes and numbers. Omit decorative stars, flags, ribbon banners and jeweled trim.
+- **Fit the art.** Design around Baba Bunny’s existing look and walk cycle. Keep the long ears and silhouette recognizable at tablet size. The example uses the public game's provisional party sprites. It doesn't set a new character design or require animated portraits.
+- **Mark the active tab.** Use the Dusk selector on all four tabs. The selected label is warm gold above a fine underline with a centered gold diamond. Other tabs are subdued.
+- **Keep text legible.** Use Fraunces Bold for headings, hero names and main tabs, and Nunito for body text, controls and aligned numerals. Reflow the content for portrait and landscape while keeping the same actions.
 
-Sample values, temporary demo saves and preview controls are illustrative. Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and equipment migration are separate game decisions.
+For visual calibration, the 1280 × 800 example uses navy `#182966` to `#091236`, cream `#FFF6DF` and active gold `#FFDB83`. Its bevel ends 5 px from the outer edge on panels and 4 px on controls. Adjust spacing, scale, contrast and touch targets to suit the device. Preserve the fine edge and the emphasis on heroes and numbers.
+
+### Try the decisions
+
+Start each example with **Reset demo**. The numbers below make the behavior easy to check.
+
+1. **Help Bee-Bee.** Spot 7/32 HP in Party. Choose Items → Supplies → Healing Potion. Preview Green Dragon at 39/44 HP. Only 5 of the possible 18 HP would help. Switch to Bee-Bee and confirm 7 → 25 (↑ +18). Check the new HP in Party and the remaining potion count in Items.
+2. **Weigh a tradeoff.** Open Baba Bunny → Tide Gem and preview Fire Gem. Attack goes 21 → 24 (↑ +3), maximum MP goes 28 → 24 (↓ −4) and current MP stays at 19. Basic hits trade MP recovery for burning. Tap Attack to compare 19 + 2 with 19 + 5. Cancel and check that Tide Gem is still equipped.
+3. **Start with the spare.** Open Items → Gems → Fire Gem → Baba Bunny. Check the same comparison, then Equip. Find Tide Gem back in Items and Fire Gem on Baba. Try a Ribbon, switch tabs during the preview and check that the Ribbon stayed put.
+
+**Implementation latitude.** Choose the rendering and input techniques, responsive breakpoints, component structure and data representation within the [project constraints](AGENTS.md). The HTML uses sample heroes, art, maps, gear, effects, values, a temporary save and review controls. It only previews skill details. It does not demonstrate field casting, combat, persistent saves or spoken guidance. The world picker, orientation buttons and reset control are for reviewers.
+
+**Still open.** Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and save migration need separate decisions. The menu decision leaves dialogue portraits, battle layout and game-wide orientation support open.
 
 ## Existing constraints
 
