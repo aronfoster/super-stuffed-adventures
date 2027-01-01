@@ -1,5 +1,5 @@
 /** Reading and writing the two data files: a chosen folder with bounded backups, or open and download. */
-import { createDocument, names, readFile } from './document.mjs'
+import { createDocument, findProblems, names, readFile } from './document.mjs'
 
 export const canWriteFolders = typeof window !== 'undefined' && 'showDirectoryPicker' in window
 export const backupDirName = '.ssa-backups'
@@ -260,6 +260,17 @@ function createFolder(root, targetDir, subpath) {
 
       const written = []
       const onDisk = { ...expected }
+      // A failed original write can still leave a necessary, complete snapshot.
+      // Apply the same bound to every retained generation, protecting this one.
+      const finish = async result => {
+        let pruneError = null
+        try {
+          await pruneBackups(backupsDir, snapName)
+        } catch (error) {
+          pruneError = error
+        }
+        return { ...result, written, backup: snapName, pruneError }
+      }
       for (const name of targets) {
         let current
         try {
@@ -269,7 +280,7 @@ function createFolder(root, targetDir, subpath) {
             try { await removeSnapshotFiles(backupsDir, snapName, snapDir) } catch {}
             throw error
           }
-          return { ok: false, error, failed: name, written, backup: snapName }
+          return finish({ ok: false, error, failed: name })
         }
         const staleNow = names.filter(file => current.texts[file] !== onDisk[file])
         if (staleNow.length) {
@@ -277,25 +288,19 @@ function createFolder(root, targetDir, subpath) {
             try { await removeSnapshotFiles(backupsDir, snapName, snapDir) } catch {}
             return { ok: false, stale: staleNow, written: [], backup: null }
           }
-          return { ok: false, stale: staleNow, failed: name, written, backup: snapName }
+          return finish({ ok: false, stale: staleNow, failed: name })
         }
 
         try {
           await writeVerified(current.handles[name], name, filesToWrite[name])
         } catch (error) {
-          return { ok: false, error, failed: name, written, backup: snapName }
+          return finish({ ok: false, error, failed: name })
         }
         written.push(name)
         onDisk[name] = filesToWrite[name]
       }
 
-      let pruneError = null
-      try {
-        await pruneBackups(backupsDir, snapName)
-      } catch (error) {
-        pruneError = error
-      }
-      return { ok: true, written, backup: snapName, pruneError }
+      return finish({ ok: true })
     },
   }
   targetDirs.set(folder, targetDir)
@@ -343,6 +348,12 @@ export function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
+/** Keep repairable issues for the checks panel. Reject data the editor cannot even inspect. */
+export function requireCheckable(files) {
+  const fatal = findProblems(files).find(text => text.startsWith('The data could not be checked'))
+  if (fatal) throw new Error(fatal)
+}
+
 /**
  * Restore a saved draft against the currently served project document.
  * Drafts with a remembered destination keep their own saved base and full working pair
@@ -360,14 +371,14 @@ export function readDraft(projectDoc, draft) {
   if (!edited.length) return null
   const roomId = typeof draft.roomId === 'string' ? draft.roomId : undefined
   const destination = typeof draft.destination === 'string' && draft.destination ? draft.destination : null
-  if (destination) {
-    saved.edit('Restore unsaved work', live => { for (const name of edited) live[name] = draft.live[name] }, { roomId })
-    return { doc: saved, destination, roomId, stale: [] }
-  }
-  const changed = projectDoc.edit('Restore unsaved work', live => { for (const name of edited) live[name] = draft.live[name] }, { roomId })
+  const doc = destination ? saved : projectDoc
+  if (destination) requireCheckable(saved.live) // Undo must also return to a usable pair.
+  const changes = Object.fromEntries(edited.map(name => [name, draft.live[name]]))
+  requireCheckable({ ...doc.live, ...changes })
+  const changed = doc.edit('Restore unsaved work', live => Object.assign(live, changes), { roomId })
   if (!changed) return null
-  const stale = edited.filter(name => draft.base[name] !== projectDoc.base[name])
-  return { doc: projectDoc, destination: null, roomId, stale }
+  const stale = destination ? [] : edited.filter(name => draft.base[name] !== projectDoc.base[name])
+  return { doc, destination, roomId, stale }
 }
 
 /**

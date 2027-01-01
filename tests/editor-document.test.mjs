@@ -7,6 +7,7 @@ import { findRoute } from '../src/engine/route.ts'
 import { addRoom, connectRooms, createDocument, exitSpots, findNotes, findProblems, gameData, limits, playtestState, readFile, resizeRoom } from '../tools/editor/document.mjs'
 import { patchJson } from '../tools/editor/json.mjs'
 import { legendOf, paletteOf, tilesetOf, tilesets, withOutside, withTileset } from '../tools/editor/tilesets.mjs'
+import { withTestField } from './helpers/editor.mjs'
 
 const texts = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
 const open = () => createDocument(texts)
@@ -360,14 +361,18 @@ test('a painted room can be connected later, but not through another room nobody
 })
 
 const names = Object.keys(tilesets)
-const meadow = () => open().live.maps.sunlit_meadow
+const field = withTestField(texts)
 
-test('every shipped room matches its own tileset, and a new room gets the same letters', () => {
+test('shipped rooms offer their selected tiles first, and new rooms get the standard letters', () => {
   const { maps } = open().live
   assert.deepEqual(names.filter(id => !maps[id]), [])
+  assert.deepEqual(names.map(id => Object.keys(legendOf(id)).join('')), ['w.,pd^TPRf', ',pw=^TPfA#DC', '#_rCD', ',;pw=^TRf', ',m*w=^Tf'])
   for (const id of names) {
-    assert.equal(tilesetOf(maps[id]), id)
-    assert.deepEqual(Object.values(legendOf(id)), Object.values(maps[id].legend), `${id} has the same tiles in the same order`)
+    assert.equal(tilesetOf({ legend: legendOf(id), indoor: id === 'teahouse_interior' }), id)
+    const selected = maps[id].tileset ?? id
+    assert.equal(tilesetOf(maps[id]), selected)
+    const tiles = Object.values(legendOf(selected))
+    assert.deepEqual(Object.values(maps[id].legend).slice(0, tiles.length), tiles, `${id} starts with the selected tiles in order`)
     assert.deepEqual(paletteOf(maps[id]), Object.keys(maps[id].legend))
     const files = open().live
     const room = files.maps[addRoom(files, { name: 'Zz', width: 24, height: 16, tileset: id, fill: Object.entries(legendOf(id)).find(([, tile]) => !tile.solid)[0] })]
@@ -405,21 +410,22 @@ test('a tileset switch keeps every painted tile and its rules, and switching bac
     assert.deepEqual(there.entities, before.entities)
     assert.equal(!!there.indoor, to === 'teahouse_interior')
     for (const tile of Object.values(legendOf(to))) assert.ok(Object.values(there.legend).some(other => JSON.stringify(other) === JSON.stringify(tile)), `${to} ${tile.asset}`)
-    doc.edit('Back', ({ maps }) => { maps[from] = withTileset(maps[from], from, original) })
+    doc.edit('Back', ({ maps }) => { maps[from] = withTileset(maps[from], tilesetOf(original), original) })
     assert.deepEqual(doc.dirty(), [], `${from} to ${to} and back`)
     assert.equal(doc.serialize('maps').text, texts.maps)
   }
 })
 
 test('tiles painted from another set survive the switch back, a save and a reopen', () => {
-  const doc = open()
-  const original = JSON.parse(texts.maps).sunlit_meadow
-  doc.edit('Hill', ({ maps }) => { maps.sunlit_meadow = withTileset(maps.sunlit_meadow, 'lotus_grove', original) })
-  assert.deepEqual(paletteOf(doc.live.maps.sunlit_meadow).slice(0, 3), [',', 'm', '*'])
-  doc.edit('Paint', ({ maps }) => { maps.sunlit_meadow.tiles[9] = 'm*' + maps.sunlit_meadow.tiles[9].slice(2) })
-  doc.edit('Back', ({ maps }) => { maps.sunlit_meadow = withTileset(maps.sunlit_meadow, 'sunlit_meadow', original) })
+  const doc = createDocument(field.texts)
+  const { id } = field
+  const original = structuredClone(doc.live.maps[id])
+  doc.edit('Hill', ({ maps }) => { maps[id] = withTileset(maps[id], 'lotus_grove', original) })
+  assert.deepEqual(paletteOf(doc.live.maps[id]).slice(0, 3), [',', 'm', '*'])
+  doc.edit('Paint', ({ maps }) => { maps[id].tiles[9] = 'm*' + maps[id].tiles[9].slice(2) })
+  doc.edit('Back', ({ maps }) => { maps[id] = withTileset(maps[id], 'sunlit_meadow', original) })
   const text = doc.serialize('maps').text
-  const room = createDocument({ ...texts, maps: text }).live.maps.sunlit_meadow
+  const room = createDocument({ ...texts, maps: text }).live.maps[id]
   assert.deepEqual([room.tiles[9].slice(0, 2), room.legend.m, room.legend['*']], ['m*', { asset: 'tile.marble', rate: 0.5 }, { asset: 'tile.petals' }])
   assert.deepEqual(Object.keys(room.legend).slice(-2), ['m', '*'], 'they follow the room\'s own tiles')
   // Petals alone used to mean night, so this room has to say which set it uses.
@@ -453,9 +459,29 @@ test('a tileset or outside the game cannot draw is reported, and choosing anothe
   assert.deepEqual(names, [...LOTUS_TILESETS])
 })
 
-test('a small room moved outdoors, and a game with no indoor room, are noted as the project tests refuse them', () => {
+test('an enterable room with no way home is noted, including a one-way trap', () => {
   const files = open().live
-  const original = files.maps.teahouse_interior
+  assert.deepEqual(findNotes(files), [])
+  const id = roomWith(files)
+  files.maps.sunlit_meadow.entities.push({
+    id: 'exit_zz_one_way', x: 5, y: 5, solid: false,
+    touch: [{ steps: [{ t: 'travel', to: { map: id, x: 12, y: 7, dir: 'down' } }] }],
+  })
+  assert.deepEqual(findProblems(files), [])
+  assert.deepEqual(findNotes(files), [`map ${id}: no way back to the starting room. Add an exit in Objects`])
+  files.maps[id].entities.push({
+    id: 'exit_zz_home', x: 12, y: 13, solid: false,
+    touch: [{ steps: [{ t: 'travel', to: { map: 'sunlit_meadow', x: 5, y: 6, dir: 'down' } }] }],
+  })
+  assert.deepEqual([...findProblems(files), ...findNotes(files)], [])
+})
+
+test('a small room moved outdoors, and a game with no indoor room, are noted as the project tests refuse them', () => {
+  const start = { name: 'Start', tiles: Array(13).fill(','.repeat(21)), legend: legendOf('sunlit_meadow'), entities: [] }
+  const original = { name: 'Hut', indoor: true, tiles: Array(11).fill('_'.repeat(14)), legend: legendOf('teahouse_interior'), entities: [] }
+  const files = { maps: { harbor_cove: start, teahouse_interior: original }, story: { scenes: {} } }
+  connectRooms(files, { from: 'harbor_cove', x: 1, y: 1, to: 'teahouse_interior' })
+  assert.deepEqual(findNotes(files), [])
   files.maps.teahouse_interior = withTileset(original, 'sunlit_meadow', original)
   const small = /^map teahouse_interior: outdoor rooms need at least 21 by 13 tiles, and this is 14 by 11/
   const none = /^No room is indoors/
@@ -470,7 +496,7 @@ test('a small room moved outdoors, and a game with no indoor room, are noted as 
 })
 
 test('terrain outside the room can be chosen and cleared', () => {
-  const map = meadow()
+  const map = createDocument(field.texts).live.maps[field.id]
   const grass = withOutside(map, 'grass')
   assert.equal(grass.outside, 'grass')
   assert.deepEqual(Object.keys(grass).slice(0, 3), ['name', 'outside', 'tiles'])
@@ -479,30 +505,68 @@ test('terrain outside the room can be chosen and cleared', () => {
 })
 
 test('a room grows and shrinks at the right and bottom without moving or cutting off anything placed', () => {
-  const files = open().live
-  const before = structuredClone(files.maps.sunlit_meadow)
+  const files = createDocument(field.texts).live
+  const before = structuredClone(files.maps[field.id])
   const width = before.tiles[0].length, height = before.tiles.length
-  const resize = (width, height, fill = ';') => resizeRoom(files, 'sunlit_meadow', { width, height, fill })
+  const resize = (width, height, fill = ';') => resizeRoom(files, field.id, { width, height, fill })
   resize(128, 128)
-  const { tiles, entities } = files.maps.sunlit_meadow
+  const { tiles, entities } = files.maps[field.id]
   assert.deepEqual([tiles.length, ...new Set(tiles.map(row => row.length))], [128, 128])
   assert.deepEqual(tiles.slice(0, height).map(row => row.slice(0, width)), before.tiles)
   assert.match(tiles[0].slice(width) + tiles.slice(height).join(''), /^;+$/)
-  assert.deepEqual(entities, before.entities)
+  const expected = structuredClone(before)
+  expected.entities.find(e => e.id === 'exit_zz_east').arrow = 'right'
+  assert.deepEqual(entities, expected.entities)
   assert.deepEqual([...findProblems(files), ...findNotes(files)], [])
   resize(width, height)
-  assert.deepEqual(files.maps.sunlit_meadow, before)
+  assert.deepEqual(files.maps[field.id], expected)
 
-  for (const [w, h, why] of [[width - 1, height, /cut off exit_meadow_east/], [width, 13, /cut off/], [20, height, /from 21/], [251, 20, /to 250/], [200, 128, /16,384/], [30.5, 20, /whole/], [NaN, 20, /whole/]]) {
+  for (const [w, h, why] of [[width - 1, height, /cut off exit_zz_east/], [width, height - 1, /cut off Sign/], [20, height, /from 21/], [251, 20, /to 250/], [200, 128, /16,384/], [30.5, 20, /whole/], [NaN, 20, /whole/]]) {
     assert.throws(() => resize(w, h), why, `${w} by ${h}`)
   }
   assert.throws(() => resize(40, 40, '?'), /new space/)
-  assert.deepEqual(files.maps.sunlit_meadow, before, 'a refusal changes nothing')
+  assert.deepEqual(files.maps[field.id], expected, 'a refusal changes nothing')
 
   const quiet = roomWith(files)
   const { x, y } = exitSpots(files, 'sunlit_meadow')[0]
   files.maps.sunlit_meadow.entities.push({ id: 'exit_zz', x, y, solid: false, touch: [{ steps: [{ t: 'travel', to: { map: quiet, x: 23, y: 2 } }] }] })
   assert.throws(() => resizeRoom(files, quiet, { width: 22, height: 14, fill: ',' }), /where people arrive/)
+})
+
+test('resizing keeps auto arrows that would otherwise change, and leaves the rest alone', () => {
+  const files = open().live
+  const id = addRoom(files, { name: 'Zz Arrows', width: 10, height: 10, tileset: 'teahouse_interior', fill: '_' })
+  const room = files.maps[id]
+  const exit = (id, x, y, extra = {}) => ({ id, x, y, solid: false, touch: [{ steps: [{ t: 'travel', to: { map: 'teahouse_interior', x: 7, y: 9 } }] }], ...extra })
+  room.entities.push(
+    exit('exit_zz_right', 9, 4),
+    exit('exit_zz_bottom', 4, 9),
+    exit('exit_zz_mid', 4, 4),
+    exit('exit_zz_left', 0, 4),
+    exit('exit_zz_corner', 9, 9),
+    exit('exit_zz_fixed', 9, 2, { arrow: 'left' }),
+    { id: 'prop_zz', name: 'Crate', x: 9, y: 6, asset: 'prop.sign' },
+  )
+  const before = structuredClone(room.entities)
+  resizeRoom(files, id, { width: 12, height: 10, fill: '_' })
+  const afterWidth = Object.fromEntries(room.entities.map(e => [e.id, e]))
+  assert.equal(afterWidth.exit_zz_right.arrow, 'right')
+  assert.equal(afterWidth.exit_zz_corner.arrow, 'right')
+  assert.equal(afterWidth.exit_zz_bottom.arrow, undefined)
+  assert.equal(afterWidth.exit_zz_mid.arrow, undefined)
+  assert.equal(afterWidth.exit_zz_left.arrow, undefined)
+  assert.equal(afterWidth.exit_zz_fixed.arrow, 'left')
+  assert.deepEqual(afterWidth.prop_zz, before.find(e => e.id === 'prop_zz'))
+  resizeRoom(files, id, { width: 12, height: 12, fill: '_' })
+  const afterHeight = Object.fromEntries(room.entities.map(e => [e.id, e]))
+  assert.equal(afterHeight.exit_zz_bottom.arrow, 'down')
+  assert.equal(afterHeight.exit_zz_right.arrow, 'right')
+  assert.equal(afterHeight.exit_zz_mid.arrow, undefined)
+  assert.equal(afterHeight.exit_zz_fixed.arrow, 'left')
+  const inside = exit('exit_zz_inside', 10, 6)
+  room.entities.push(inside)
+  resizeRoom(files, id, { width: 11, height: 12, fill: '_' })
+  assert.equal(inside.arrow, 'up', 'shrinking onto an interior exit keeps its arrow too')
 })
 
 test('every tile that could cut a room in two is refused, and the rest are offered', () => {

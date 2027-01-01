@@ -57,14 +57,19 @@ function scan(text) {
   return read(all)
 }
 
+/** Match JSON.stringify: skip undefined fields, but keep every array position. */
+const entriesOf = value => Array.isArray(value)
+  ? Array.from(value, (item, key) => [key, item ?? null])
+  : Object.entries(value).filter(([, item]) => item !== undefined)
+
 function render(text, node, value, depth) {
   const json = JSON.stringify(value)
   if (node.json === json) return text.slice(node.start, node.end)
   if (!node.items?.length || !isContainer(value) || Array.isArray(value) !== node.array) return format(value, depth)
   const old = node.items
-  const entries = Object.entries(value)
+  const entries = entriesOf(value)
   const match = node.array
-    ? pair(old.map(item => item.node.json), value.map(item => JSON.stringify(item)))
+    ? pair(old.map(item => item.node.json), entries.map(([, item]) => JSON.stringify(item)))
     : entries.map(([key]) => old.findIndex(item => item.key === key))
   const parts = entries.map(([key, item], i) => {
     const source = old[match[i]]
@@ -115,10 +120,10 @@ function join(parts, array, multiline, depth, leads = []) {
 function format(value, depth) {
   if (!isContainer(value)) return JSON.stringify(value)
   const array = Array.isArray(value)
-  const draw = depth => array
-    ? value.map(item => format(item, depth))
-    : Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${format(item, depth)}`)
-  const parts = draw(depth + 1)
+  const parts = entriesOf(value).map(([key, item]) => {
+    const body = format(item, depth + 1)
+    return array ? body : `${JSON.stringify(key)}: ${body}`
+  })
   const words = array && value.every(item => typeof item === 'string')
   const open = parts.join(', ').length > (words ? 60 : 100) && (array || Object.values(value).some(isContainer))
   return join(parts, array, open, depth)

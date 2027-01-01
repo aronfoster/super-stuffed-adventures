@@ -197,6 +197,19 @@ describe('objects', { concurrency: 1 }, () => {
     assert.equal(await label('Arrive at row').inputValue(), '10')
   })
 
+  test('a rejected facing change shows the direction still in the file', async t => {
+    const { page, panel, choice, message, error } = await objects(t)
+    const imported = structuredClone(maps)
+    const to = imported.zz_yard.entities.find(e => e.id === 'exit_zz_yard').touch[0].steps[0].to
+    to.x = -1
+    await page.locator('#file-input').setInputFiles({ name: 'maps.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) })
+    await message('Opened.')
+    await panel.locator('[data-object=exit_zz_yard]').tap()
+    await choice('Baba faces').selectOption('left')
+    await error('Baba cannot stand there')
+    assert.equal(await choice('Baba faces').inputValue(), to.dir)
+  })
+
   test('the panel fits a tablet held upright', async t => {
     const { page, panel, button, title, tap } = await objects(t, { viewport: { width: 800, height: 1280 } })
     await tap(18, 4)

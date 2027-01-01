@@ -10,7 +10,7 @@ import { exitArrowDir } from '../../src/art/lotus/world.ts'
 import { checkData } from '../../src/engine/index.ts'
 import { covers, isSolid, tileAt } from '../../src/engine/rules.ts'
 import { describeCondition, formatTitle } from './dialogue.mjs'
-import { connectedRooms, gameData } from './document.mjs'
+import { connectedRooms, gameData, roomsWithWayBack } from './document.mjs'
 
 // ---------------------------------------------------------------- data helpers
 
@@ -82,8 +82,11 @@ export function objectsAt(map, x, y) {
 }
 
 const arrivals = ({ start, maps, scenes }, roomId) => [start.at, ...travels([maps, scenes, start.steps])].filter(to => to.map === roomId)
-/** Ground with nothing ever standing on it. */
-const free = (map, x, y) => !!tileAt(map, x, y) && !tileAt(map, x, y).solid && !map.entities.some(e => covers(e, x, y))
+/** A new arrival needs empty ground. An existing one can share a passable prop. */
+function free(map, x, y, keepLanding = false) {
+  const tile = tileAt(map, x, y)
+  return !!tile && !tile.solid && !map.entities.some(e => covers(e, x, y) && (!keepLanding || isSolid(e) || objectKind(e) === 'exit'))
+}
 
 /** Throws a plain reason if `e` cannot be at `spot`. `moving` holds objects that go with it. */
 function checkSpot(files, roomId, e, spot, moving = [e]) {
@@ -97,7 +100,8 @@ function checkSpot(files, roomId, e, spot, moving = [e]) {
   const other = map.entities.find(other => !moving.includes(other) && overlap(box(other), box(next)) && !exclusive(other, e))
   if (other) throw new Error(`${objectName(other, files.maps)} is already there.`)
   const exit = objectKind(e) === 'exit'
-  if (exit && tileAt(map, x, y).solid) throw new Error('An exit needs ground that Baba can walk on.')
+  const tile = tileAt(map, x, y)
+  if (exit && (!tile || tile.solid)) throw new Error('An exit needs ground that Baba can walk on.')
   const landing = arrivals(gameData(files), roomId).find(to => covers(next, to.x, to.y) && !(map.entities.includes(e) && covers(e, to.x, to.y)))
   if (landing && (exit || (isSolid(e) && !e.when))) throw new Error(`Baba arrives at ${at(landing.x, landing.y)}. Keep that tile clear.`)
 }
@@ -180,24 +184,30 @@ function openArea(map, landings) {
 }
 
 /**
- * A place for an exit near the bottom middle, like a door, and the tile beside it to arrive on.
- * Routes never cross an exit, so its open sides must already join around the corners.
+ * Arrive near the bottom middle. Only a two-way exit needs a door beside the landing.
+ * Routes never cross that door, so its open sides must already join around the corners.
  */
-function door(files, roomId) {
+function arrival(files, roomId, withDoor = false) {
   const map = files.maps[roomId]
   const landings = arrivals(gameData(files), roomId)
   const open = (x, y) => free(map, x, y)
   const far = spot => Math.hypot(spot.x - Math.floor(map.tiles[0].length / 2), (map.tiles.length - 1 - spot.y) * 2)
   const around = [[0, -1], [1, 0], [0, 1], [-1, 0]]
-  for (const { x, y } of openArea(map, landings).sort((a, b) => far(a) - far(b))) {
+  let area = openArea(map, landings)
+  if (!withDoor && !area.length && landings.length) area = openArea(map, [])
+  for (const { x, y } of area.sort((a, b) => far(a) - far(b))) {
+    if (!withDoor) {
+      const side = SIDES.find(({ dx, dy }) => open(x + dx, y + dy))
+      return { landing: { x, y, dir: side?.dir ?? 'down' } }
+    }
     if (landings.some(to => to.x === x && to.y === y)) continue
     if (around.some(([dx, dy]) => map.entities.some(e => covers(e, x + dx, y + dy)))) continue
-    const back = SIDES.map(({ dx, dy, dir }) => ({ x: x + dx, y: y + dy, dir })).find(to => open(to.x, to.y))
+    const landing = SIDES.map(({ dx, dy, dir }) => ({ x: x + dx, y: y + dy, dir })).find(to => open(to.x, to.y))
     const gaps = around.filter(([dx, dy], i) => {
       const [nx, ny] = around[(i + 1) % 4]
       return open(x + dx, y + dy) && !(open(x + nx, y + ny) && open(x + dx + nx, y + dy + ny))
     })
-    if (back && gaps.length <= 1) return { x, y, back }
+    if (landing && gaps.length <= 1) return { door: { x, y }, landing }
   }
   throw new Error(`${map.name} has no free ground to arrive on.`)
 }
@@ -210,13 +220,15 @@ export function addExit(files, roomId, { to, back, x, y }) {
     id: newId(files, `exit_${room}_to_${target}`), x: spot.x, y: spot.y, w: 1, h: 1, solid: false,
     touch: [{ steps: [{ t: 'travel', to: { map: target, x, y, dir } }] }],
   })
-  const far = door(files, to)
-  const way = exit(roomId, { x, y }, to, far.back)
+  const { door, landing } = arrival(files, to, back)
+  const way = exit(roomId, { x, y }, to, landing)
   checkSpot(files, roomId, way, {})
-  const near = SIDES.map(({ dx, dy, dir }) => ({ x: x + dx, y: y + dy, dir })).find(({ x, y }) => free(maps[roomId], x, y))
-  if (!near) throw new Error('An exit needs open ground beside it.')
+  if (back) {
+    const near = SIDES.map(({ dx, dy, dir }) => ({ x: x + dx, y: y + dy, dir })).find(({ x, y }) => free(maps[roomId], x, y))
+    if (!near) throw new Error('An exit needs open ground beside it.')
+    maps[to].entities.push(exit(to, door, roomId, near))
+  }
   maps[roomId].entities.push(way)
-  if (back) maps[to].entities.push(exit(to, far, roomId, near))
   return way.id
 }
 
@@ -226,10 +238,11 @@ export function setDestination(files, roomId, id, change) {
   const list = travels(e.touch)
   if (list.length !== 1) throw new Error('The story gives this exit more than one destination.')
   const next = { ...list[0], ...change }
-  if (change.map && change.map !== list[0].map) Object.assign(next, door(files, change.map).back)
+  if (!Object.hasOwn(files.maps, next.map)) throw new Error('Choose an existing room for the exit.')
+  if (change.map && change.map !== list[0].map && change.x === undefined && change.y === undefined) Object.assign(next, arrival(files, change.map).landing)
   const map = files.maps[next.map]
-  const tile = Number.isInteger(next.x) && Number.isInteger(next.y) && tileAt(map, next.x, next.y)
-  if (!tile || tile.solid || map.entities.some(e => !e.when && isSolid(e) && covers(e, next.x, next.y))) {
+  const same = next.map === list[0].map && next.x === list[0].x && next.y === list[0].y
+  if (!Number.isInteger(next.x) || !Number.isInteger(next.y) || !free(map, next.x, next.y, same)) {
     throw new Error(`Baba cannot stand there. Choose open ground in ${map.name}.`)
   }
   Object.assign(list[0], next)
@@ -292,17 +305,6 @@ function needs(data) {
     if (node.goal?.encounter) wanted.add(`battle ${node.goal.encounter}`)
   }
   return wanted
-}
-
-/** Rooms with a way on foot to the start that does not wait for the story. */
-function roomsWithWayBack({ maps, start }) {
-  const found = new Set([start.at.map])
-  const ways = Object.entries(maps).map(([id, map]) => [id, travels(map.entities.filter(e => !e.when).map(e => e.touch?.filter(branch => !branch.when))).map(to => to.map)])
-  for (let size = 0; size !== found.size;) {
-    size = found.size
-    for (const [id, next] of ways) if (next.some(to => found.has(to))) found.add(id)
-  }
-  return found
 }
 
 /** Why a change would break the story, in plain words. Problems that were already there do not count. */
@@ -646,6 +648,9 @@ export function mountObjects(panel, api, options = {}) {
       if (set({ map })) show('[data-destination]')
       else roomChoice.value = target().map
     }, { 'data-destination': '' })
+    const facing = choices(faces, to.dir ?? '', dir => {
+      if (!set({ dir }, 'Change facing')) facing.value = target().dir ?? ''
+    })
     return [...parts, h('fieldset', {}, h('legend', { textContent: 'Where it leads' }),
       field('Room', roomChoice),
       h('div', { className: 'so-pair' },
@@ -658,7 +663,7 @@ export function mountObjects(panel, api, options = {}) {
         if (room === roomId) show('.so-cancel')
         else api.selectRoom(room)
       }),
-      field('Baba faces', choices(faces, to.dir ?? '', dir => set({ dir }, 'Change facing'))))]
+      field('Baba faces', facing))]
   }
 
   function chestFields(e) {

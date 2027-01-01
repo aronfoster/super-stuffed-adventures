@@ -4,6 +4,8 @@ import test from 'node:test'
 import { createDocument } from '../tools/editor/document.mjs'
 import { backupDirName, inspectFolder, maxBackups, planDraftReconnect, readDraft } from '../tools/editor/files.mjs'
 import { patchJson } from '../tools/editor/json.mjs'
+import { withTileset } from '../tools/editor/tilesets.mjs'
+import { withTestField } from './helpers/editor.mjs'
 
 const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
 
@@ -15,6 +17,39 @@ function edited(text, change) {
 
 const mapNamed = name => edited(shipped.maps, maps => { maps.sunlit_meadow.name = name })
 const storyNamed = name => edited(shipped.story, story => { story.quests.lotus_island.name = name })
+
+test('an unused imported tile keeps its letter and rules when returning to the saved tileset', () => {
+  const { texts, id } = withTestField(shipped)
+  const original = JSON.parse(texts.maps)[id]
+  const imported = structuredClone(original)
+  imported.tiles = imported.tiles.map(row => row.replaceAll(';', 'c'))
+  imported.legend.c = imported.legend[';']
+  imported.legend[';'] = { asset: 'tile.grass', solid: true }
+  const hill = withTileset(imported, 'lotus_grove', original)
+  const back = withTileset(hill, 'sunlit_meadow', original)
+  assert.deepEqual(back.tiles, imported.tiles)
+  assert.deepEqual(back.legend, imported.legend)
+})
+
+test('patchJson omits undefined object properties and writes null for undefined array entries and holes', () => {
+  const source = '{\n  "keep": "same",\n  "drop": 2,\n  "list": [1, 2, 3],\n  "nested": { "a": 1, "b": 2 }\n}\n'
+  const rendered = JSON.parse(source)
+  rendered.drop = undefined
+  rendered.list[1] = undefined
+  delete rendered.list[2]
+  rendered.nested.b = undefined
+  rendered.fresh = { skip: undefined, hold: [undefined, , 'ok'] }
+  const renderedText = patchJson(source, rendered)
+  assert.deepEqual(JSON.parse(renderedText), JSON.parse(JSON.stringify(rendered)))
+  assert.match(renderedText, /"keep": "same"/)
+  assert.doesNotMatch(renderedText, /"drop"/)
+  assert.match(renderedText, /"list": \[1, null, null\]/)
+  assert.match(renderedText, /"nested": \{ "a": 1 \}/)
+  assert.match(renderedText, /"hold": \[null, null, "ok"\]/)
+
+  const formatted = patchJson('{}', { skip: undefined, list: [undefined, , 3], nested: { gone: undefined, stay: 1 } })
+  assert.deepEqual(JSON.parse(formatted), { list: [null, null, 3], nested: { stay: 1 } })
+})
 
 function domError(name, message = name) {
   const error = new Error(message)
@@ -379,6 +414,30 @@ test('archive keeps latest ten successful generations and never deletes arbitrar
   assert.ok(afterSkew.includes(skewed.backup), 'newly created snapshot survives backwards clock skew')
 })
 
+test('failed and partial writes keep at most ten verified backups, including the latest usable pair', async () => {
+  for (const fail of ['maps.json', 'story.json']) {
+    const root = createMemoryFs('archive', {
+      'maps.json': shipped.maps, 'story.json': shipped.story, [backupDirName]: { 'keep.txt': 'unrelated' },
+    }, {
+      onWrite(path) { if (path === fail) throw new Error('write failed') },
+    })
+    const { folder } = await inspectFolder(root)
+    const backups = await root.getDirectoryHandle(backupDirName)
+    const created = []
+    for (let i = 0; i < maxBackups + 2; i++) {
+      const before = await folder.read()
+      const result = await folder.saveExisting({ maps: mapNamed(`Meadow ${i}`), story: storyNamed('Mine') }, before)
+      assert.equal(result.failed, fail.slice(0, -5))
+      assert.deepEqual(result.written, fail === 'maps.json' ? [] : ['maps'])
+      assert.match(result.error.message, /write failed/)
+      created.push(result.backup)
+      const latest = await inspectFolder(await backups.getDirectoryHandle(result.backup))
+      assert.deepEqual(await latest.folder.read(), before)
+      assert.deepEqual(await listNames(backups), ['keep.txt', ...created.slice(-maxBackups)])
+    }
+  }
+})
+
 test('saveExisting checks clean counterpart, catches races during backup and reports partial writes honestly', async () => {
   // Stale clean counterpart (story.json) before backup blocks writing maps.json and creates no backup.
   const staleRoot = createMemoryFs('stale', { 'maps.json': shipped.maps, 'story.json': shipped.story })
@@ -443,6 +502,26 @@ test('saveExisting checks clean counterpart, catches races during backup and rep
   const { folder: missingFolder } = await inspectFolder(missingRoot)
   await missingRoot.removeEntry('maps.json')
   await assert.rejects(() => missingFolder.read(), /maps\.json is missing from missing.*Save As/)
+})
+
+test('unusable drafts leave the open project alone, while broken references can still be repaired', () => {
+  const { texts, id } = withTestField(shipped)
+  const malformed = edited(texts.maps, maps => {
+    const exit = maps[id].entities.find(e => e.touch)
+    exit.touch = exit.touch[0]
+  })
+  const project = createDocument(texts)
+  const live = { maps: JSON.parse(malformed), story: JSON.parse(texts.story) }
+  for (const destination of [null, 'side-copy']) {
+    assert.throws(() => readDraft(project, { base: texts, live, destination }), /could not be checked/)
+    assert.deepEqual(project.dirty(), [])
+    assert.equal(project.canUndo, undefined)
+  }
+  const fixable = JSON.parse(texts.maps)
+  const travel = fixable[id].entities.flatMap(e => e.touch ?? []).flatMap(b => b.steps).find(s => s.t === 'travel')
+  travel.to.map = 'missing_room'
+  const restored = readDraft(project, { base: texts, live: { ...live, maps: fixable } })
+  assert.deepEqual(restored.doc.live.maps, fixable)
 })
 
 test('readDraft restores side-copy base and full working pair without false conflicts, mixing, or silent project overwrite', async () => {

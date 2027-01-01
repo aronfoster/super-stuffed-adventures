@@ -100,15 +100,19 @@ function cloneLotus() {
 }
 
 test('engine preserves default views without new keys and projects outside, tileset, and arrow when set', () => {
-  const baseline = new Game(data, { state: newGame(data, 1) }).view()
+  const edited = cloneLotus()
+  const cove = edited.maps.harbor_cove
+  delete cove.outside
+  delete cove.tileset
+  for (const entity of cove.entities) delete entity.arrow
+  const baseline = new Game(edited, { state: newGame(edited, 1) }).view()
   assert.equal('outside' in baseline.map, false)
   assert.equal('tileset' in baseline.map, false)
   for (const entity of baseline.entities) assert.equal('arrow' in entity, false)
 
-  const edited = cloneLotus()
-  edited.maps.harbor_cove.outside = 'sand'
-  edited.maps.harbor_cove.tileset = 'lotus_grove'
-  edited.maps.harbor_cove.entities[0].arrow = 'left'
+  cove.outside = 'sand'
+  cove.tileset = 'lotus_grove'
+  cove.entities.find(e => e.id === 'exit_cove_north').arrow = 'left'
   assert.deepEqual(checkData(edited), [])
 
   const view = new Game(edited, { state: newGame(edited, 1) }).view()
@@ -123,7 +127,9 @@ test('entity.arrow is independent from travel destination/facing and outside/til
   edited.maps.harbor_cove.outside = 'grass'
   edited.maps.harbor_cove.tileset = 'lotus_grove'
   const exit = edited.maps.harbor_cove.entities.find(e => e.id === 'exit_cove_north')
-  exit.arrow = 'left' // Travel destination still faces 'up' into lotus_village (13, 18).
+  // Walk up, show a left arrow, and arrive facing right.
+  exit.arrow = 'left'
+  exit.touch = [{ steps: [{ t: 'travel', to: { map: 'lotus_village', x: 13, y: 18, dir: 'right' } }] }]
 
   const state = newGame(edited, 1)
   state.queue = []
@@ -139,7 +145,7 @@ test('entity.arrow is independent from travel destination/facing and outside/til
   assert.ok(events.some(e => e.t === 'travelled' && e.to.map === 'lotus_village'))
   const after = game.view()
   assert.equal(after.map.id, 'lotus_village')
-  assert.deepEqual([after.player.x, after.player.y, after.player.dir], [13, 18, 'up'])
+  assert.deepEqual([after.player.x, after.player.y, after.player.dir], [13, 18, 'right'])
 })
 
 test('checkData validates outside, tileset, and arrow while keeping engine generic for non-Lotus games', () => {
@@ -308,7 +314,7 @@ test('map.tileset controls Lotus dusk palette explicitly and preserves tile.peta
     assert.deepEqual(envAt(day.layerCalls, 1, 2), SWATCH.cliff, id)
   }
 
-  // Shipped maps continue to render identically without tileset/outside.
+  // Render every shipped map with its authored settings.
   for (const map of Object.values(maps)) {
     const viewMap = { ...map, indoor: !!map.indoor, width: map.tiles[0].length, height: map.tiles.length }
     const rendered = renderTerrain(t, viewMap)

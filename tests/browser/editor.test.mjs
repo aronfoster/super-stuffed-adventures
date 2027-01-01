@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import { storageKeys } from '../../src/data/index.ts'
 import { exitSpots } from '../../tools/editor/document.mjs'
 import { patchJson } from '../../tools/editor/json.mjs'
+import { withTestField } from '../helpers/editor.mjs'
 import { openPage } from './game.mjs'
 
 const names = ['maps', 'story']
@@ -44,6 +45,7 @@ const project = {
 }
 const ways = exitSpots({ ...shippedFiles, maps: JSON.parse(project.maps) }, 'sunlit_meadow')
 const [wayIn, otherWay] = [ways[Math.floor(ways.length / 3)], ways[Math.floor(ways.length * 2 / 3)]]
+const field = withTestField(project)
 
 let server
 before(async () => {
@@ -59,11 +61,11 @@ after(() => server?.close())
  * Open the editor on a pretend checkout. `disk` is what the dev server serves. The folder picker
  * returns real file handles in the browser's private storage, so no test can write to src/data.
  */
-async function editor(t, options) {
+async function editor(t, { initial = project, ...options } = {}) {
   // The tests share a server, so each closes only its own browser.
   const { page, origin } = await openPage(t, { httpServer: server.httpServer, close() {} }, options)
   page.setDefaultTimeout(8_000)
-  const disk = { ...project }
+  const disk = { ...initial }
   await page.route(/\/src\/data\/(maps|story)\.json$/, route =>
     route.fulfill({ contentType: 'application/json', body: disk[/(\w+)\.json$/.exec(route.request().url())[1]] }))
   await page.addInitScript(() => { window.showDirectoryPicker = () => navigator.storage.getDirectory() })
@@ -75,19 +77,21 @@ async function editor(t, options) {
     await page.goto(`${origin}/tools/editor.html`)
     await page.locator('[role=tab][aria-selected=true]').waitFor()
   }
-  const write = files => page.evaluate(async files => {
+  const write = (files, folder) => page.evaluate(async ({ files, folder }) => {
     const root = await navigator.storage.getDirectory()
+    const dir = folder ? await root.getDirectoryHandle(folder, { create: true }) : root
     for (const [name, text] of Object.entries(files)) {
-      const stream = await (await root.getFileHandle(`${name}.json`, { create: true })).createWritable()
+      const stream = await (await dir.getFileHandle(`${name}.json`, { create: true })).createWritable()
       await stream.write(text)
       await stream.close()
     }
-  }, files)
-  const read = () => page.evaluate(async names => {
+  }, { files, folder })
+  const read = folder => page.evaluate(async ({ names, folder }) => {
     const root = await navigator.storage.getDirectory()
+    const dir = folder ? await root.getDirectoryHandle(folder) : root
     return Object.fromEntries(await Promise.all(names.map(async name =>
-      [name, await (await (await root.getFileHandle(`${name}.json`)).getFile()).text()])))
-  }, names)
+      [name, await (await (await dir.getFileHandle(`${name}.json`)).getFile()).text()])))
+  }, { names, folder })
   const pickWayIn = async ({ x, y }) => {
     await page.getByLabel('Way in from').selectOption('sunlit_meadow')
     const map = page.locator('#spots canvas')
@@ -142,7 +146,7 @@ async function editor(t, options) {
     if (await page.locator('#settings').isVisible()) await page.keyboard.press('Escape')
   }
   await open()
-  await write(project)
+  await write(initial)
   return { page, button, message, open, write, read, addRoom, pickWayIn, disk, tab, middle, tapMap, colour, addCharacter, settings }
 }
 
@@ -151,7 +155,7 @@ describe('room editor', { concurrency: 1 }, () => {
     const { page, button, message, open, read, addRoom, pickWayIn, disk, tab, middle, tapMap, addCharacter } = await editor(t)
     assert.equal(await page.locator('#room').inputValue(), 'sunlit_meadow')
     await page.evaluate(key => localStorage.setItem(key, 'family save'), storageKeys.save)
-    await addRoom('Zz Test Hill')
+    await addRoom('Zz Test Hill', { tileset: 'Breezeclover Meadow' })
     assert.equal(await page.locator('#room').inputValue(), 'room_zz_test_hill')
 
     // A drag is one stroke and one undo step. A tap paints one tile.
@@ -240,7 +244,7 @@ describe('room editor', { concurrency: 1 }, () => {
 
   test('painting works again after every change of tab, in the same room', async t => {
     const { page, message, tab, tapMap, colour, addRoom, read } = await editor(t)
-    await addRoom('Zz Tabs', { tile: wayIn })
+    await addRoom('Zz Tabs', { tile: wayIn, tileset: 'Breezeclover Meadow' })
     let x = 2
     for (const away of ['Dialogue', 'Objects', 'Dialogue']) {
       await tab(away)
@@ -289,11 +293,11 @@ describe('room editor', { concurrency: 1 }, () => {
   })
 
   test('a room switches tileset and back with nothing left to save, and keeps tiles painted from both', async t => {
-    const { page, button, message, read, tab, tapMap, colour, settings } = await editor(t)
+    const { page, button, message, read, tab, tapMap, colour, settings } = await editor(t, { initial: field.texts })
+    await page.locator('#room').selectOption(field.id)
     const swatch = char => page.locator(`[data-tiles-swatch="${char}"]`)
     const use = label => settings(panel => panel.getByLabel('Tileset').selectOption({ label }))
-    const { tiles } = JSON.parse(project.maps).sunlit_meadow
-    const { x, y } = ways.find(({ x, y }) => tiles[y][x] === ',') // Grass with nothing on it.
+    const x = 4, y = 4 // Grass with nothing on it.
     await swatch(';').waitFor()
     assert.equal(await swatch('m').count(), 0)
     const day = await colour(x, y)
@@ -318,14 +322,14 @@ describe('room editor', { concurrency: 1 }, () => {
     await swatch('m').waitFor()
     await button('Save').tap()
     await message('Saved maps.json.')
-    const before = JSON.parse(project.maps).sunlit_meadow
-    const room = JSON.parse((await read()).maps).sunlit_meadow
+    const before = JSON.parse(field.texts.maps)[field.id]
+    const room = JSON.parse((await read()).maps)[field.id]
     before.tiles[y] = before.tiles[y].slice(0, x) + 'm' + before.tiles[y].slice(x + 1)
     assert.deepEqual(room, { ...before, outside: 'grass', legend: { ...before.legend, m: { asset: 'tile.marble', rate: 0.5 } } })
   })
 
   test('the largest rooms can be made, connected and painted, and a room grows without moving anything', async t => {
-    const { page, button, message, read, addRoom, tab, tapMap, settings } = await editor(t)
+    const { page, button, message, read, addRoom, tab, tapMap, settings } = await editor(t, { initial: field.texts })
     await button('New room').tap()
     await page.getByLabel('Name', { exact: true }).fill('Zz Too Big')
     assert.equal(await page.getByLabel('Someone to talk to').count(), 0)
@@ -335,7 +339,7 @@ describe('room editor', { concurrency: 1 }, () => {
     await page.getByText('A room can have up to 16,384').waitFor()
     await button('Cancel').tap()
 
-    await addRoom('Zz Plains', { width: 128, height: 128, tile: wayIn })
+    await addRoom('Zz Plains', { width: 128, height: 128, tile: wayIn, tileset: 'Breezeclover Meadow' })
     await page.locator('[data-tiles-swatch="T"]').tap()
     const started = Date.now()
     await tapMap(64, 64)
@@ -355,7 +359,7 @@ describe('room editor', { concurrency: 1 }, () => {
     await button('Create room').tap()
     await message('Created Zz Far Corner')
 
-    await page.locator('#room').selectOption('sunlit_meadow')
+    await page.locator('#room').selectOption(field.id)
     await settings(async panel => {
       await panel.getByLabel('Tiles wide').fill('5')
       await panel.getByLabel('Tiles high').fill('20')
@@ -371,11 +375,12 @@ describe('room editor', { concurrency: 1 }, () => {
     })
     await button('Save').tap()
     await message('Saved maps.json.')
-    const before = JSON.parse(project.maps).sunlit_meadow
-    const { sunlit_meadow: after, room_zz_plains: plains } = JSON.parse((await read()).maps)
+    const before = JSON.parse(field.texts.maps)[field.id]
+    const { [field.id]: after, room_zz_plains: plains } = JSON.parse((await read()).maps)
     assert.deepEqual([after.tiles.length, after.tiles[0].length], [40, 60])
-    assert.deepEqual(after.tiles.slice(0, 20).map(row => row.slice(0, 28)), before.tiles)
-    assert.deepEqual(after.entities.slice(0, before.entities.length), before.entities)
+    assert.deepEqual(after.tiles.slice(0, before.tiles.length).map(row => row.slice(0, before.tiles[0].length)), before.tiles)
+    before.entities.find(e => e.id === 'exit_zz_east').arrow = 'right'
+    assert.deepEqual(after.entities, before.entities)
     assert.equal(plains.tiles.join('').indexOf('T'), 64 * 128 + 64)
   })
 
@@ -506,30 +511,77 @@ describe('room editor', { concurrency: 1 }, () => {
     }
   })
 
+  test('Files and Room settings fit the screen without anchor positioning', async t => {
+    const { page, button } = await editor(t, { viewport: { width: 600, height: 480 } })
+    await page.evaluate(() => {
+      const sheet = [...document.styleSheets].find(sheet => sheet.href?.endsWith('/editor.css'))
+      const anchors = [...sheet.cssRules].findIndex(rule => rule.conditionText?.includes('position-area'))
+      sheet.deleteRule(anchors)
+    })
+    for (const [name, selector] of [['Files', '#file-menu'], ['Room settings', '#settings']]) {
+      await button(name).tap()
+      const box = await page.locator(selector).boundingBox()
+      assert.ok(box.x > 0 && box.x + box.width < 600 && box.y > 0 && box.y + box.height < 480, name)
+      assert.equal(await page.locator(selector).evaluate(node => getComputedStyle(node).overflowY), 'auto')
+      await page.keyboard.press('Escape')
+    }
+  })
+
+  test('Save warns when a new room has a way in but no way back', async t => {
+    const { page, button, addRoom, tapMap, tab, read } = await editor(t)
+    await addRoom('Zz Nook')
+    await page.locator('#room').selectOption('sunlit_meadow')
+    await tab('Objects')
+    await button('+ Exit').tap()
+    await page.getByLabel('Leads to').selectOption('room_zz_nook')
+    await page.getByLabel('Add an exit back too').uncheck()
+    await tapMap(wayIn.x, wayIn.y)
+    await button('Save').tap()
+    await page.getByRole('dialog').getByText('map room_zz_nook: no way back').waitFor()
+    await button('Keep editing').tap()
+    assert.deepEqual(await read(), project)
+  })
+
   test('changes made elsewhere are never overwritten without a choice', async t => {
     const { page, button, message, write, read, addRoom } = await editor(t)
     const theirStory = edited(project.story, story => { story.quests.lotus_island.name = 'Theirs' })
     await addRoom('First', { tile: wayIn })
     await write({ story: theirStory })
     await button('Save').tap()
+    await page.getByRole('heading', { name: 'The file changed on disk' }).waitFor()
+    await page.getByRole('dialog').getByText('story.json').waitFor()
+    await button('Keep editing').tap()
+    assert.deepEqual(await read(), { maps: project.maps, story: theirStory })
+    assert.ok(await page.locator('#destination').isHidden())
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: maps.json')
+    await button('Save').tap()
+    await button('Load newer file').tap()
+    await message('Your unsaved maps.json changes are still here.')
+    assert.deepEqual(await read(), { maps: project.maps, story: theirStory })
+    await button('Save').tap()
     await message('Saved maps.json.')
     assert.equal((await read()).story, theirStory, 'an untouched file keeps the newer contents')
 
     const theirMaps = renamed('Theirs')
-    await write({ maps: theirMaps })
+    await write({ maps: theirMaps, story: project.story })
     await addRoom('Second', { tile: otherWay })
     await button('Save').tap()
-    await button('Keep editing').tap()
-    assert.equal((await read()).maps, theirMaps)
+    await page.getByRole('dialog').getByText('maps.json and story.json').waitFor()
+    const [download] = await Promise.all([page.waitForEvent('download'), button('Download my version').tap()])
+    assert.equal(download.suggestedFilename(), 'maps.json')
+    assert.equal(JSON.parse(readFileSync(await download.path(), 'utf8')).room_second.name, 'Second')
+    assert.deepEqual(await read(), { maps: theirMaps, story: project.story })
     assert.equal(await page.locator('#saved').innerText(), 'Unsaved: maps.json')
 
     await button('Save').tap()
-    await button('Load newer file').tap()
+    await button('Load newer files').tap()
     await message('Undo brings your version back.')
+    assert.match(await page.locator('#message').innerText(), /Loaded maps.json and story.json/)
     assert.ok((await page.locator('#room option').allTextContents()).includes('Theirs'))
     assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
     await button('Undo').tap()
     assert.ok((await page.locator('#room option').allTextContents()).includes('Second'))
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: maps.json', 'Undo keeps the newer story')
 
     await write({ maps: '{ half a file' })
     await button('Save').tap()
@@ -601,7 +653,7 @@ describe('room editor', { concurrency: 1 }, () => {
   })
 
   test('Save and Save As support plain folders, show destination, refuse partial or foreign folders and keep Open separate', async t => {
-    const { page, button, message, addRoom } = await editor(t)
+    const { page, button, message, addRoom, read } = await editor(t)
 
     // Prepare isolated OPFS subdirectories and a controllable directory picker.
     await page.evaluate(async ({ maps, story, otherMaps }) => {
@@ -640,11 +692,6 @@ describe('room editor', { concurrency: 1 }, () => {
       for await (const [entry] of dir.entries()) out.push(entry)
       return out.sort()
     }, name)
-    const readSubdir = name => page.evaluate(async target => {
-      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(target)
-      const read = async file => (await (await dir.getFileHandle(file)).getFile()).text()
-      return { maps: await read('maps.json'), story: await read('story.json') }
-    }, name)
 
     // Open game folder stays separate: refuses plain, partial and foreign folders.
     assert.ok(await page.locator('#destination').isHidden())
@@ -679,7 +726,7 @@ describe('room editor', { concurrency: 1 }, () => {
     await message('Saved maps.json and story.json.')
     assert.equal(await page.locator('#destination').innerText(), 'Folder: plain-new')
     assert.deepEqual(await listSubdir('plain-new'), ['maps.json', 'notes.txt', 'story.json'])
-    assert.deepEqual(await readSubdir('plain-new'), project)
+    assert.deepEqual(await read('plain-new'), project)
 
     // Save As to the same up-to-date folder is a no-op with no backup created.
     await button('Files').tap()
@@ -705,7 +752,7 @@ describe('room editor', { concurrency: 1 }, () => {
     await button('Cancel').tap()
     await message('Cancelled.')
     assert.equal(await page.locator('#destination').innerText(), 'Folder: plain-new')
-    assert.equal(JSON.parse((await readSubdir('other-game')).maps).sunlit_meadow.name, 'Other Copy')
+    assert.equal(JSON.parse((await read('other-game')).maps).sunlit_meadow.name, 'Other Copy')
 
     await button('Files').tap()
     await button('Save As…').tap()
@@ -763,7 +810,7 @@ describe('room editor', { concurrency: 1 }, () => {
     })
 
     // Add a room, Save As to side-copy, then edit again in that room and reload (served project unchanged).
-    await addRoom('Side Room', { tile: wayIn })
+    await addRoom('Side Room', { tile: wayIn, tileset: 'Breezeclover Meadow' })
     await button('Files').tap()
     await button('Save As…').tap()
     await button('Create files').tap()
@@ -930,6 +977,78 @@ describe('room editor', { concurrency: 1 }, () => {
       return (await (await dir.getFileHandle('maps.json')).getFile()).text()
     })
     assert.equal(blockedMaps, project.maps)
+  })
+
+  for (const first of [false, true]) test(`${first ? 'first Save to another checkout' : 'Save'} asks before loading unedited maps and checks them before writing the story`, async t => {
+    const { page, button, message, open, write, read, tab } = await editor(t)
+    const folder = first ? 'other-checkout' : undefined
+    const brokenMaps = edited(project.maps, maps => {
+      const travel = maps.sunlit_meadow.entities.flatMap(entity => entity.touch ?? []).flatMap(branch => branch.steps ?? []).find(step => step.t === 'travel')
+      travel.to.map = 'missing_room'
+    })
+    if (first) {
+      await write(project, folder)
+      await page.evaluate(name => {
+        window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+      }, folder)
+    } else {
+      await button('Files').tap()
+      await button('Open game folder…').tap()
+      await message('Opened chosen folder.')
+    }
+
+    await tab('Dialogue')
+    await page.locator('input[data-dialogue-search]').fill('zz_test')
+    await page.locator('[data-dialogue-entry="scene:zz_test"]').tap()
+    const line = page.getByLabel('Dialogue text for line 1')
+    await line.fill('Local story edit.')
+    await page.locator('#saved').filter({ hasText: 'Unsaved: story.json' }).waitFor()
+    const undoTitle = await page.locator('#undo').getAttribute('title')
+    await write({ maps: brokenMaps }, folder)
+    const external = { maps: brokenMaps, story: project.story }
+
+    await button('Save').tap()
+    await page.getByRole('heading', { name: 'The file changed on disk' }).waitFor()
+    await page.getByRole('dialog').getByText('maps.json').waitFor()
+    await page.getByRole('dialog').getByText('clears earlier undo history').waitFor()
+    await button('Keep editing').tap()
+    assert.equal(await line.inputValue(), 'Local story edit.')
+    assert.equal(await page.locator('#undo').getAttribute('title'), undoTitle)
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: story.json')
+    assert.equal(await page.locator('#destination').isHidden(), first)
+    assert.deepEqual(await read(folder), external)
+
+    if (first) {
+      await button('Save').tap()
+      await button('Load newer file').waitFor()
+      await write({ maps: renamed('Changed again') }, folder)
+      await button('Load newer file').tap()
+      await message('Nothing was loaded or saved.')
+      assert.ok(await page.locator('#destination').isHidden())
+      assert.equal(await page.locator('#undo').getAttribute('title'), undoTitle)
+      await write({ maps: brokenMaps }, folder)
+    }
+
+    await button('Save').tap()
+    await button('Load newer file').tap()
+    await message('Your unsaved story.json changes are still here.')
+    assert.match(await page.locator('#message').innerText(), /Loaded maps.json .*Earlier undo history was cleared/)
+    assert.equal(await line.inputValue(), 'Local story edit.')
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: story.json')
+    assert.equal(await button('Undo').isDisabled(), true)
+    assert.deepEqual(await read(folder), external)
+
+    if (first) {
+      assert.equal(await page.locator('#destination').innerText(), 'Folder: other-checkout')
+      assert.deepEqual(await read(), project, 'project root stays untouched')
+      await open()
+      await message('Your unsaved work is back (last folder: other-checkout).')
+      assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from other-checkout)')
+    }
+    await button('Save').tap()
+    await page.getByRole('dialog').getByText('no maps entry "missing_room"').waitFor()
+    await button('Keep editing').tap()
+    assert.deepEqual(await read(folder), external, 'invalid pair is not written')
   })
 
   test('download fallback stays available when the browser has no directory picker', async t => {

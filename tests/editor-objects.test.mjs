@@ -98,6 +98,8 @@ test('versions move together with their conditions, size and scripts', () => {
   assert.throws(() => placeObjects(all, 'zz_yard', 'zz_swings', { x: 2, y: NaN }), /whole numbers/)
   assert.throws(() => placeObjects(all, 'zz_yard', 'exit_zz_yard_shed', { x: 0, y: 0 }), /ground that Baba can walk on/)
   assert.equal(JSON.stringify(all), json)
+  all.maps.zz_yard.tiles[5] = 'w,,,,?,,,,,w'
+  assert.throws(() => placeObjects(all, 'zz_yard', 'exit_zz_yard_shed', { x: 5, y: 5 }), /ground that Baba can walk on/)
 })
 
 test('a new exit works both ways, and only its travel step changes later', () => {
@@ -115,6 +117,44 @@ test('a new exit works both ways, and only its travel step changes later', () =>
   assert.deepEqual(find(all, 'zz_yard', 'exit_zz_yard_shed').touch[0].steps,
     [{ t: 'flag', flag: 'zz_left' }, { t: 'travel', to: { map: 'zz_shed', x: 3, y: 2 } }])
   assert.throws(() => setDestination(all, 'zz_yard', 'exit_zz_yard_shed', { x: 99 }), /cannot stand there/)
+})
+
+test('a one-way exit can arrive in a tight room, and two-way exits still need a return door', () => {
+  const all = files()
+  const legend = all.maps.zz_shed.legend
+  all.maps.zz_nook = {
+    name: 'Zz Nook', indoor: true, legend,
+    tiles: ['wwwwwwww', 'wwwwwwww', 'wwwwwwww', 'www,wwww', 'wwwwwwww', 'wwwwwwww', 'wwwwwwww', 'wwwwwwww'],
+    entities: [],
+  }
+  const paint = (x, y, char) => {
+    const row = all.maps.zz_yard.tiles[y]
+    all.maps.zz_yard.tiles[y] = row.slice(0, x) + char + row.slice(x + 1)
+  }
+  for (const [x, y] of [[8, 4], [10, 4], [9, 3], [9, 5]]) paint(x, y, 'w')
+
+  const json = JSON.stringify(all)
+  assert.throws(() => addExit(all, 'zz_yard', { to: 'zz_nook', back: true, x: 3, y: 7 }), /no free ground to arrive/)
+  assert.throws(() => addExit(all, 'zz_yard', { to: 'zz_shed', back: true, x: 9, y: 4 }), /open ground beside it/)
+  assert.equal(JSON.stringify(all), json)
+
+  const id = addExit(all, 'zz_yard', { to: 'zz_nook', back: false, x: 9, y: 4 })
+  const to = travels(find(all, 'zz_yard', id).touch)[0]
+  assert.deepEqual([to.map, to.x, to.y], ['zz_nook', 3, 3])
+  assert.ok(['up', 'down', 'left', 'right'].includes(to.dir))
+  assert.equal(all.maps.zz_nook.entities.length, 0)
+  assert.throws(() => addExit(all, 'zz_yard', { to: 'zz_nook', back: false, x: 0, y: 0 }), /ground that Baba can walk on/)
+
+  setDestination(all, 'zz_yard', 'exit_zz_yard_shed', { map: 'zz_nook' })
+  assert.deepEqual(travels(find(all, 'zz_yard', 'exit_zz_yard_shed').touch)[0], { map: 'zz_nook', x: 3, y: 3, dir: to.dir })
+  setDestination(all, 'zz_yard', 'exit_zz_yard_shed', { map: 'zz_shed', x: 4, y: 4, dir: 'left' })
+  assert.deepEqual(travels(find(all, 'zz_yard', 'exit_zz_yard_shed').touch)[0], { map: 'zz_shed', x: 4, y: 4, dir: 'left' })
+  all.maps.zz_nook.entities.push({ id: 'zz_trigger', x: 3, y: 3, solid: false })
+  assert.throws(() => addExit(all, 'zz_yard', { to: 'zz_nook', back: false, x: 3, y: 7 }), /no free ground to arrive/)
+  assert.throws(() => setDestination(all, 'zz_yard', 'exit_zz_yard_shed', { map: 'zz_nook', x: 3, y: 3 }), /cannot stand there/)
+  all.maps.zz_nook.entities.pop()
+  all.maps.zz_nook.tiles[3] = 'wwwwwwww'
+  assert.throws(() => setDestination(all, 'zz_yard', 'exit_zz_yard_shed', { map: 'zz_nook' }), /no free ground to arrive/)
 })
 
 test('an exit arrow is separate from its destination, and Auto removes it', () => {

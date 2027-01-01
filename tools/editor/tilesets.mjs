@@ -84,10 +84,13 @@ export function paletteOf(map) {
 // No digits: objects sort those keys first, which would reorder the file.
 const spares = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ~!$%&()+-/:<>?@[]_{|}']
 
-/** Letters for a new set. Used letters and hand-made tiles always stay. Unused tiles of the old set go. */
-function switchLegend({ legend, tiles }, id) {
+/** Only unused standard tiles can be removed or replaced, even when returning to a saved set. */
+function retainedTiles({ legend, tiles }) {
   const used = new Set(tiles.flatMap(row => [...row]))
-  const kept = Object.entries(legend).filter(([char, tile]) => used.has(char) || !isStandard(tile))
+  return Object.entries(legend).filter(([char, tile]) => used.has(char) || !isStandard(tile))
+}
+
+function switchLegend(legend, kept, id) {
   const taken = new Set(kept.map(([char]) => char))
   const next = []
   for (const name of tilesets[id].tiles) {
@@ -108,22 +111,22 @@ function switchLegend({ legend, tiles }, id) {
 export function withTileset(map, id, original) {
   if (!Object.hasOwn(tilesets, id)) throw new Error('Choose one of the tilesets.')
   const { name, indoor, tileset, outside, tiles, legend, ...rest } = map
+  const kept = retainedTiles(map)
   const next = {
     name,
     ...(tilesets[id].indoor && { indoor: true }),
     tileset: id,
     ...(outside !== undefined && { outside }),
     tiles,
-    legend: switchLegend(map, id),
+    legend: switchLegend(legend, kept, id),
     ...rest,
   }
   if (!original || tilesetOf(original) !== id || ![undefined, id].includes(original.tileset)) return next
 
   if (Object.hasOwn(original, 'indoor')) next.indoor = original.indoor
   else delete next.indoor
-  const used = new Set(tiles.flatMap(row => [...row]))
-  const extra = Object.entries(legend).filter(([char, tile]) => !Object.hasOwn(original.legend, char) && (used.has(char) || !isStandard(tile)))
-  const clash = Object.entries(original.legend).some(([char, tile]) => used.has(char) && legend[char] && JSON.stringify(legend[char]) !== JSON.stringify(tile))
+  const extra = kept.filter(([char]) => !Object.hasOwn(original.legend, char))
+  const clash = kept.some(([char, tile]) => Object.hasOwn(original.legend, char) && JSON.stringify(tile) !== JSON.stringify(original.legend[char]))
   if (!clash) next.legend = { ...structuredClone(original.legend), ...Object.fromEntries(extra) }
   // An older room goes without a stored set again, unless a tile painted meanwhile would make it look like another.
   if (!Object.hasOwn(original, 'tileset') && tilesetOf({ ...next, tileset: undefined }) === id) delete next.tileset

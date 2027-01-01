@@ -8,6 +8,7 @@ import { covers, distanceTo, hasDirectTravel, isSolid, walkable } from '../../sr
 import { patchJson } from './json.mjs'
 import { legendOf, tilesets } from './tilesets.mjs'
 import { isLotusOutside } from '../../src/art/lotus/lotusEnvironment.ts'
+import { exitArrowDir } from '../../src/art/lotus/world.ts'
 
 export const names = ['maps', 'story']
 /** Outdoor rooms must be large enough for the camera to travel. */
@@ -24,6 +25,67 @@ export const gameData = ({ maps, story }) => ({ ...world, ...cast, ...goods, ...
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+// Check the containers the editor reads before replacing a document or restoring a draft.
+// Leave broken references, unknown steps, missing tiles and other repairable problems to checkData.
+function malformed(where) {
+  throw new Error(`The data could not be checked: ${where} has the wrong format.`)
+}
+
+function records(value, where) {
+  if (!Array.isArray(value) || !value.every(isObject)) malformed(where)
+  return value
+}
+
+function checkWhen(when, where) {
+  if (when === undefined) return
+  if (!isObject(when)) malformed(`${where}.when`)
+  for (const key of ['flags', 'notFlags']) {
+    if (when[key] !== undefined && !Array.isArray(when[key])) malformed(`${where}.when.${key}`)
+  }
+}
+
+function checkSteps(steps, where) {
+  for (const [i, step] of records(steps, where).entries()) {
+    const here = `${where}[${i}]`
+    if (typeof step.t !== 'string') malformed(here)
+    if (step.t === 'choice') {
+      for (const [n, option] of records(step.options, `${here}.options`).entries()) checkSteps(option.steps, `${here}.options[${n}].steps`)
+    } else if (step.t === 'if') {
+      checkWhen(step.when, here)
+      checkSteps(step.then, `${here}.then`)
+      if (step.else !== undefined) checkSteps(step.else, `${here}.else`)
+    } else if (step.t === 'travel') {
+      if (!isObject(step.to) || !Number.isInteger(step.to.x) || !Number.isInteger(step.to.y)) malformed(`${here}.to`)
+      if (step.to.map !== undefined && typeof step.to.map !== 'string') malformed(`${here}.to.map`)
+    } else if (step.t === 'card') {
+      const card = step.card
+      if (!isObject(card) || (card.kind === 'found' && !isObject(card.items)) || (card.kind === 'level' && !Array.isArray(card.skills))) malformed(`${here}.card`)
+    }
+  }
+}
+
+function checkRoom(room, where) {
+  for (const [i, e] of records(room.entities, `${where}.entities`).entries()) {
+    const here = `${where}.entities[${i}]`
+    if (typeof e.id !== 'string' || ![e.x, e.y, e.w ?? 1, e.h ?? 1].every(Number.isInteger)) malformed(here)
+    if (e.asset !== undefined && typeof e.asset !== 'string') malformed(`${here}.asset`)
+    if (e.chest !== undefined && (!isObject(e.chest) || (e.chest.items !== undefined && !isObject(e.chest.items)))) malformed(`${here}.chest`)
+    checkWhen(e.when, here)
+    for (const trigger of ['use', 'touch']) {
+      if (e[trigger] === undefined) continue
+      for (const [n, branch] of records(e[trigger], `${here}.${trigger}`).entries()) {
+        const path = `${here}.${trigger}[${n}]`
+        checkWhen(branch.when, path)
+        checkSteps(branch.steps, `${path}.steps`)
+      }
+    }
+  }
+  if (room.wild !== undefined) for (const zone of records(room.wild, `${where}.wild`)) {
+    checkWhen(zone.when, `${where}.wild`)
+    if (!Array.isArray(zone.encounters)) malformed(`${where}.wild.encounters`)
+  }
+}
+
 /** Parse and recognise a data file by its contents. Throws a message fit to show. */
 export function readFile(text) {
   let value
@@ -36,10 +98,19 @@ export function readFile(text) {
   const isMaps = rooms.length > 0 && rooms.every(room => isObject(room) && typeof room.name === 'string'
     && Array.isArray(room.tiles) && room.tiles.length > 0 && room.tiles.every(row => typeof row === 'string' && row.length > 0)
     && isObject(room.legend) && Object.values(room.legend).every(tile => isObject(tile) && typeof tile.asset === 'string')
-    && Array.isArray(room.entities) && room.entities.every(isObject))
-  if (isMaps) return { name: 'maps', value }
-  const isStory = isObject(value) && isObject(value.quests) && isObject(value.scenes) && Object.values(value.scenes).every(Array.isArray)
-  if (isStory) return { name: 'story', value }
+    && Array.isArray(room.entities))
+  if (isMaps) {
+    for (const [id, room] of Object.entries(value)) checkRoom(room, `maps.json: ${id}`)
+    return { name: 'maps', value }
+  }
+  if (isObject(value) && isObject(value.quests) && isObject(value.scenes)) {
+    for (const [id, scene] of Object.entries(value.scenes)) checkSteps(scene, `story.json: scenes.${id}`)
+    for (const [id, quest] of Object.entries(value.quests)) {
+      const where = `story.json: quests.${id}.stages`
+      if (!records(quest?.stages, where).every(stage => isObject(stage.goal))) malformed(where)
+    }
+    return { name: 'story', value }
+  }
   throw new Error('This is not a maps.json or story.json from the game.')
 }
 
@@ -133,34 +204,58 @@ function* travels(value) {
 }
 const isContainer = value => typeof value === 'object' && value !== null
 
+/** Destinations reachable through exits that don't wait for the story. */
+function* destinations(e) {
+  if (!e.when && e.touch) yield* travels(e.touch.filter(branch => !branch.when))
+}
+
 /** Rooms the player can walk to from the start without a story event, which the project's tests require. */
 export function connectedRooms(maps) {
   const found = new Set([world.start.at.map])
   for (const id of found) {
     if (!Object.hasOwn(maps, id)) continue
-    for (const e of maps[id].entities) {
-      if (e.when || !e.touch) continue
-      for (const to of travels(e.touch.filter(branch => !branch.when))) found.add(to.map)
-    }
+    for (const e of maps[id].entities) for (const to of destinations(e)) found.add(to.map)
   }
   return found
 }
 
-const arrivals = (data, roomId) =>
-  [data.start.at, ...travels([data.maps, data.scenes, data.start.steps])].filter(to => to.map === roomId)
+/** Follow the exits in reverse, starting at home. */
+function waysBack(start, ways) {
+  const incoming = new Map()
+  for (const [from, destinations] of ways) for (const to of destinations) {
+    if (!incoming.has(to)) incoming.set(to, [])
+    incoming.get(to).push(from)
+  }
+  const found = new Set([start])
+  for (const to of found) for (const from of incoming.get(to) ?? []) found.add(from)
+  return found
+}
 
-/** Tiles joined on foot to (x, y). Tiles that `leave` the room are reached but not crossed. */
-function flood(open, x, y, seen = new Set(), leave = () => false) {
+/** Room links alone protect the last exit during edits. Checks also consider the walks between them. */
+export function roomsWithWayBack({ maps, start }) {
+  return waysBack(start.at.map, Object.entries(maps).map(([id, map]) =>
+    [id, map.entities.flatMap(e => [...destinations(e)].map(to => to.map))]))
+}
+
+const arrivalsByRoom = data => Map.groupBy([data.start.at, ...travels([data.maps, data.scenes, data.start.steps])], to => to.map)
+const arrivals = (data, roomId) => arrivalsByRoom(data).get(roomId) ?? []
+
+function neighbors(open, x, y) {
+  const next = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
+  // A diagonal step needs both sides clear. It only matters between two exits.
+  for (const dx of [1, -1]) for (const dy of [1, -1]) if (open(x + dx, y) && open(x, y + dy)) next.push([x + dx, y + dy])
+  return next
+}
+
+/** Tiles joined on foot to (x, y). Exits are reached but not crossed. */
+function flood(open, x, y, seen = new Set(), exits) {
   const queue = [[x, y]]
   while (queue.length) {
     const [x, y] = queue.pop()
     const key = `${x},${y}`
     if (seen.has(key) || !open(x, y)) continue
     seen.add(key)
-    if (leave(x, y)) continue
-    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
-    // A diagonal step needs both sides clear. It only matters between two exits.
-    for (const dx of [1, -1]) for (const dy of [1, -1]) if (open(x + dx, y) && open(x, y + dy)) queue.push([x + dx, y + dy])
+    if (!exits?.has(key)) queue.push(...neighbors(open, x, y))
   }
   return seen
 }
@@ -181,36 +276,102 @@ function areasOf(map, open) {
 /** Whether standing here always leaves the room. Exits that wait for the story may not. */
 const alwaysLeaves = e => !e.when && !!e.touch?.[0] && !e.touch[0].when && hasDirectTravel(e.touch[0].steps)
 
+/** Tiles covered by an object, optionally including the sides a player can interact from. */
+function* footprint(map, e, margin = 0) {
+  for (let y = Math.max(0, e.y - margin); y < Math.min(map.tiles.length, e.y + (e.h ?? 1) + margin); y++) {
+    for (let x = Math.max(0, e.x - margin); x < Math.min(map.tiles[y].length, e.x + (e.w ?? 1) + margin); x++) {
+      if (!margin || distanceTo(e, x, y) <= margin) yield `${x},${y}`
+    }
+  }
+}
+
 /**
- * What the player can get to from any way into the room. Routes never cross an exit, but people who
- * arrive on one can walk off it. `loosely` ignores that, as the project's tests do.
+ * Walk each area once, even if many exits lead there. Keep the union for object checks and
+ * the separate areas for return routes. `loosely` allows crossing exits, as the project's tests do.
  */
-function access(data, id) {
-  const map = data.maps[id]
-  const landings = arrivals(data, id)
+function access(map, landings) {
   // Scenery that comes and goes may open later, so only count what always blocks.
-  const fixed = map.entities.filter(e => !e.when && isSolid(e))
-  const exits = map.entities.filter(alwaysLeaves)
+  const fixed = new Set(), exits = new Set(), routes = new Map()
+  for (const e of map.entities) {
+    if (e.when) continue
+    if (isSolid(e)) {
+      for (const key of footprint(map, e)) fixed.add(key)
+    } else if (e.touch) {
+      const ways = [...destinations(e)]
+      const leaves = alwaysLeaves(e)
+      for (const key of footprint(map, e)) {
+        if (leaves) exits.add(key)
+        if (!routes.has(key)) routes.set(key, [])
+        routes.get(key).push(...ways)
+      }
+    }
+  }
   const open = (x, y) => {
-    const tile = map.legend[map.tiles[y]?.[x]]
-    return !!tile && !tile.solid && !fixed.some(e => covers(e, x, y))
+    const char = map.tiles[y]?.[x]
+    const tile = char !== undefined && map.legend[char]
+    return !!tile && !tile.solid && !fixed.has(`${x},${y}`)
   }
-  const leave = (x, y) => exits.some(e => covers(e, x, y)) && !landings.some(to => to.x === x && to.y === y)
-  const walk = leave => {
-    const seen = new Set()
-    for (const { x, y } of landings) flood(open, x, y, seen, leave)
-    return [...seen].map(key => key.split(',').map(Number))
+  const ground = new Map(), reached = new Set(), all = new Set()
+  const areaAt = (x, y) => {
+    const entry = `${x},${y}`
+    if (ground.has(entry)) return ground.get(entry)
+    if (!open(x, y)) return
+    const area = { trips: new Set(), next: new Set() }
+    const visit = key => {
+      reached.add(key)
+      for (const to of routes.get(key) ?? []) area.trips.add(to)
+    }
+    if (exits.has(entry)) {
+      // A script can land directly on an exit. Baba can step off it, but cannot walk across it.
+      ground.set(entry, area)
+      reached.add(entry)
+      for (const [u, v] of neighbors(open, x, y)) {
+        if (!open(u, v)) continue
+        if (exits.has(`${u},${v}`)) visit(`${u},${v}`)
+        else area.next.add(areaAt(u, v))
+      }
+    } else {
+      for (const key of flood(open, x, y, new Set(), exits)) {
+        if (!exits.has(key)) ground.set(key, area)
+        visit(key)
+      }
+    }
+    return area
   }
-  const tiles = walk(leave)
-  const ground = tiles.filter(([x, y]) => !leave(x, y))
-  const all = walk()
-  // The engine's rules: stand on an exit, or within one tile of anything else, where a corner is too far.
-  const meets = (e, tiles, ground) => e.touch ? tiles.some(([x, y]) => covers(e, x, y)) : ground.some(([x, y]) => distanceTo(e, x, y) <= 1)
+  const areas = new Map()
+  for (const to of landings) {
+    areas.set(to, areaAt(to.x, to.y))
+    flood(open, to.x, to.y, all)
+  }
+  const meets = (e, tiles) => {
+    for (const key of footprint(map, e, e.touch ? 0 : 1)) if (tiles.has(key)) return true
+    return false
+  }
   return {
-    reach: e => meets(e, tiles, ground),
-    loosely: e => meets(e, all, all),
-    loose: (x, y) => all.some(tile => tile[0] === x && tile[1] === y),
+    areas,
+    reach: e => meets(e, e.touch ? reached : ground),
+    loosely: e => meets(e, all),
+    loose: (x, y) => all.has(`${x},${y}`),
   }
+}
+
+/** Only warn for areas entered by a reachable exit. Keep one actual landing to point to in each. */
+function trappedArrivals(areas, start) {
+  const home = areas.get(start)
+  if (!home) return []
+  const found = new Set([home])
+  const arrivals = new Map()
+  for (const area of found) {
+    for (const to of area.trips) {
+      const next = areas.get(to)
+      if (!next) continue // A broken destination is already a problem.
+      area.next.add(next)
+      if (!arrivals.has(next)) arrivals.set(next, to)
+    }
+    for (const next of area.next) found.add(next)
+  }
+  const back = waysBack(home, [...found].map(area => [area, area.next]))
+  return [...arrivals].filter(([area]) => !back.has(area)).map(([, to]) => to)
 }
 
 /** Everything that would break the game or strand something, in plain words. */
@@ -219,11 +380,12 @@ export function findProblems(files) {
   const problems = []
   try {
     problems.push(...checkData(data))
+    const entries = arrivalsByRoom(data)
     for (const [id, map] of Object.entries(data.maps)) {
       if (map.tileset !== undefined && !Object.hasOwn(tilesets, map.tileset)) problems.push(`map ${id}: there is no tileset "${map.tileset}". Choose one in Room settings`)
       if (map.outside !== undefined && !isLotusOutside(map.outside)) problems.push(`map ${id}: there is no outside terrain "${map.outside}". Choose one in Room settings`)
-      if (!arrivals(data, id).length) continue // A new room with no way in yet.
-      const { reach, loosely } = access(data, id)
+      if (!entries.has(id)) continue // A new room with no way in yet.
+      const { reach, loosely } = access(map, entries.get(id))
       for (const e of map.entities) {
         if (!e.use && !e.touch && !e.chest || reach(e)) continue
         problems.push(`map ${id} entity ${e.id}: nobody can walk to ${e.name ? `"${e.name}"` : 'this exit'}${loosely(e) ? ' without leaving through an exit' : ''}`)
@@ -235,7 +397,7 @@ export function findProblems(files) {
   return problems
 }
 
-/** Rules the project's own tests enforce. The game still runs, but the change is not ready to share. */
+/** Things to check before sharing, including the project's build requirements. */
 export function findNotes(files) {
   const data = gameData(files)
   const notes = []
@@ -256,6 +418,8 @@ export function findNotes(files) {
     notes.push(`No room is indoors, and the game needs at least one. Choose ${tilesets.teahouse_interior.name} as a room's tileset`)
   }
   const connected = connectedRooms(data.maps)
+  const entries = arrivalsByRoom(data)
+  const areas = new Map()
   for (const [id, map] of Object.entries(data.maps)) {
     check(map.name, nameLimit, `map ${id} name`)
     const width = map.tiles[0].length, height = map.tiles.length
@@ -267,7 +431,8 @@ export function findNotes(files) {
       notes.push(`map ${id}: outdoor rooms need at least ${least.width} by ${least.height} tiles, and this is ${width} by ${height}. Make it larger in Room settings, or use an indoor tileset`)
     }
     if (!connected.has(id)) notes.push(`map ${id}: no exit leads here yet. Use Connect room`)
-    const { reach, loose } = access(data, id)
+    const { reach, loose, areas: local } = access(map, entries.get(id) ?? [])
+    for (const [to, area] of local) areas.set(to, area)
     for (const e of map.entities) {
       const where = `map ${id} entity ${e.id}`
       walk([e.use, e.touch], where)
@@ -275,6 +440,10 @@ export function findNotes(files) {
         notes.push(`${where}: this exit still works, but npm test needs its first tile open (column ${e.x}, row ${e.y})`)
       }
     }
+  }
+  for (const { map, x, y } of trappedArrivals(areas, data.start.at)) {
+    const from = entries.get(map).length > 1 ? ` from column ${x}, row ${y}` : ''
+    notes.push(`map ${map}: no way back to the starting room${from}. Add an exit in Objects`)
   }
   return notes
 }
@@ -467,5 +636,12 @@ export function resizeRoom(files, roomId, { width, height, fill }) {
   if (lost) throw new Error(`That would cut off ${lost.name || lost.id} at column ${lost.x}, row ${lost.y}. Move it first.`)
   const landing = arrivals(gameData(files), roomId).find(to => to.x >= width || to.y >= height)
   if (landing) throw new Error(`That would cut off column ${landing.x}, row ${landing.y}, where people arrive.`)
+  // Moving an edge can turn an automatic arrow. Pin only the ones that would turn.
+  const next = { width, height }
+  for (const e of map.entities) {
+    if (e.arrow !== undefined || travels(e.touch).next().done) continue
+    const was = exitArrowDir(e, now)
+    if (was !== exitArrowDir(e, next)) e.arrow = was
+  }
   map.tiles = Array.from({ length: height }, (_, y) => (map.tiles[y] ?? '').slice(0, width).padEnd(width, fill))
 }

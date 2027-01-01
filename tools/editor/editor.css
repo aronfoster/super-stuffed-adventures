@@ -44,15 +44,20 @@ button.primary { background: var(--accent); border-color: var(--ink); color: var
 .tabs [aria-selected=true] { background: var(--ink); color: var(--paper); }
 .actions { margin-left: auto; }
 
-#file-menu { inset: auto; margin: .4rem 0 0; padding: .4rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--panel);
-  color: inherit; position-area: bottom span-left; box-shadow: 0 6px 0 rgb(23 51 59 / .16); }
+#file-menu, #settings { inset: 0; margin: auto; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); overflow: auto; }
+@supports (position-area: bottom span-right) and (position-try-fallbacks: flip-inline) {
+  #file-menu, #settings { inset: auto; margin: .4rem 0 0; }
+  #file-menu { position-area: bottom span-left; }
+  #settings { position-area: bottom span-right; position-try-fallbacks: flip-inline; max-height: calc(100vh - 6rem); }
+}
+#file-menu { padding: .4rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--panel);
+  color: inherit; box-shadow: 0 6px 0 rgb(23 51 59 / .16); }
 #file-menu:popover-open { display: grid; }
 #file-menu button { border-color: transparent; background: none; text-align: left; }
 #file-menu button:hover { background: var(--paper); }
 
-#settings { inset: auto; width: min(24rem, calc(100vw - 2rem)); max-height: calc(100vh - 6rem); overflow: auto; margin: .4rem 0 0; padding: 1rem;
-  border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: inherit;
-  position-area: bottom span-right; position-try-fallbacks: flip-inline; box-shadow: 0 6px 0 rgb(23 51 59 / .16); }
+#settings { width: min(24rem, calc(100vw - 2rem)); padding: 1rem; border: 2px solid var(--ink); border-radius: 8px;
+  background: var(--paper); color: inherit; box-shadow: 0 6px 0 rgb(23 51 59 / .16); }
 #settings:popover-open { display: grid; gap: .8rem; }
 #settings h2 { font-size: 1.15rem; line-height: 1.2; overflow-wrap: anywhere; }
 #settings fieldset { display: grid; gap: .8rem; min-width: 0; margin: 0; padding: .8rem; border: 2px solid var(--line); border-radius: 6px; }
