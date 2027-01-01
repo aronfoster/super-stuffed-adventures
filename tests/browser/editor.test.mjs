@@ -90,43 +90,77 @@ async function editor(t, options) {
   }, names)
   const pickWayIn = async ({ x, y }) => {
     await page.getByLabel('Way in from').selectOption('sunlit_meadow')
-    await button(`Column ${x}, row ${y}`).tap()
+    const map = page.locator('#spots canvas')
+    const cell = Number(await map.getAttribute('data-cell'))
+    await map.tap({ position: { x: (x + .5) * cell, y: (y + .5) * cell } })
     await page.getByText(`The way in is at column ${x}, row ${y}.`).waitFor()
   }
-  const addRoom = async (name, { talker, tile } = {}) => {
+  const addRoom = async (name, { tile, tileset, width, height } = {}) => {
     await button('New room').tap()
     await page.getByLabel('Name', { exact: true }).fill(name)
-    if (talker) await page.getByLabel('Someone to talk to').selectOption({ label: talker })
+    const dialog = page.locator('#room-dialog')
+    if (tileset) await dialog.getByLabel('Tileset').selectOption({ label: tileset })
+    if (width) await dialog.getByLabel('Tiles wide').fill(String(width))
+    if (height) await dialog.getByLabel('Tiles high').fill(String(height))
     if (tile) await pickWayIn(tile)
     await button('Create room').tap()
     await message(`Created ${name}`)
   }
+  const tab = async name => {
+    await page.getByRole('tab', { name }).tap()
+    await page.locator(`[role=tab][aria-selected=true]:text-is("${name}")`).waitFor()
+  }
+  /** The middle of a map tile on screen, in either tab that shows the map. */
+  const middle = (x, y) => page.locator('[data-tiles-canvas]').evaluate(async (canvas, [x, y]) => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const { left, top } = canvas.getBoundingClientRect()
+    const { originX, originY, cell } = canvas.dataset
+    return [left + +originX + (x + 0.5) * cell, top + +originY + (y + 0.5) * cell]
+  }, [x, y])
+  const tapMap = async (x, y) => page.touchscreen.tap(...await middle(x, y))
+  /** Average colour of the middle of a tile, to tell whether the map was really drawn. */
+  const colour = async (x, y) => {
+    const [left, top] = await middle(x, y)
+    return page.locator('[data-tiles-canvas]').evaluate((canvas, [left, top]) => {
+      const box = canvas.getBoundingClientRect()
+      const ratio = canvas.width / box.width
+      const { data } = canvas.getContext('2d').getImageData(Math.round((left - box.left) * ratio) - 2, Math.round((top - box.top) * ratio) - 2, 4, 4)
+      return [0, 1, 2].map(i => data.filter((_, at) => at % 4 === i).reduce((sum, value) => sum + value, 0) >> 4)
+    }, [left, top])
+  }
+  const addCharacter = async (x, y, { name, says }) => {
+    await page.locator('[data-add=character]').tap()
+    const panel = page.locator('.ssa-objects')
+    await panel.getByLabel('Name', { exact: true }).fill(name)
+    await panel.getByLabel('Says').fill(says)
+    await tapMap(x, y)
+    await page.getByRole('heading', { name, exact: true }).waitFor()
+  }
+  const settings = async change => {
+    await button('Room settings').tap()
+    await change(page.locator('#settings'))
+    if (await page.locator('#settings').isVisible()) await page.keyboard.press('Escape')
+  }
   await open()
   await write(project)
-  return { page, button, message, open, write, read, addRoom, pickWayIn, disk }
+  return { page, button, message, open, write, read, addRoom, pickWayIn, disk, tab, middle, tapMap, colour, addCharacter, settings }
 }
 
 describe('room editor', { concurrency: true }, () => {
   test('a new room with tiles and dialogue plays unsaved, saves small changes and reopens', async t => {
-    const { page, button, message, open, read, addRoom, pickWayIn, disk } = await editor(t)
+    const { page, button, message, open, read, addRoom, pickWayIn, disk, tab, middle, tapMap, addCharacter } = await editor(t)
     assert.equal(await page.locator('#room').inputValue(), 'sunlit_meadow')
     await page.evaluate(key => localStorage.setItem(key, 'family save'), storageKeys.save)
-    await addRoom('Zz Test Hill', { talker: 'Pebble' })
+    await addRoom('Zz Test Hill')
     assert.equal(await page.locator('#room').inputValue(), 'room_zz_test_hill')
 
     // A drag is one stroke and one undo step. A tap paints one tile.
-    const canvas = page.locator('[data-tiles-canvas]')
-    const middle = (x, y) => canvas.evaluate((canvas, [x, y]) => {
-      const { left, top } = canvas.getBoundingClientRect()
-      const { originX, originY, cell } = canvas.dataset
-      return [left + +originX + (x + 0.5) * cell, top + +originY + (y + 0.5) * cell]
-    }, [x, y])
     await page.locator('[data-tiles-swatch="T"]').tap()
     await page.mouse.move(...await middle(2, 2))
     await page.mouse.down()
     await page.mouse.move(...await middle(6, 2), { steps: 3 })
     await page.mouse.up()
-    await page.touchscreen.tap(...await middle(8, 4))
+    await tapMap(8, 4)
     assert.doesNotMatch(await page.locator('#workspace').innerText(), /null|undefined/)
     assert.match(await page.locator('#undo').getAttribute('title'), /^Undo: /)
     await button('Undo').tap()
@@ -135,10 +169,15 @@ describe('room editor', { concurrency: true }, () => {
     await button('Redo').tap()
     await button('Redo').tap()
 
-    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    // Somebody to talk to goes in with Objects, and their words open in Dialogue.
+    await tab('Objects')
+    await addCharacter(12, 7, { name: 'Pebble', says: 'Hello!' })
+    await button('Edit dialogue').tap()
+    assert.equal(await page.locator('[role=tab][aria-selected=true]').innerText(), 'Dialogue')
+    assert.equal(await page.getByLabel('Dialogue text for line 1').inputValue(), 'Hello!')
     await page.getByLabel('Dialogue text for line 1').fill('Hold on to your kite!')
-    await page.getByRole('tab', { name: 'Tiles' }).tap()
-    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    await tab('Tiles')
+    await tab('Dialogue')
     assert.equal(await page.getByLabel('Dialogue text for line 1').inputValue(), 'Hold on to your kite!')
 
     await button('Playtest').tap()
@@ -197,6 +236,147 @@ describe('room editor', { concurrency: true }, () => {
     assert.equal(await page.getByLabel('Dialogue text for line 1').inputValue(), 'Hold on to your kite!')
     assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
     assert.deepEqual(readShipped(), shipped, 'the real files are untouched')
+  })
+
+  test('painting works again after every change of tab, in the same room', async t => {
+    const { page, message, tab, tapMap, colour, addRoom, read } = await editor(t)
+    await addRoom('Zz Tabs', { tile: wayIn })
+    let x = 2
+    for (const away of ['Dialogue', 'Objects', 'Dialogue']) {
+      await tab(away)
+      await tab('Tiles')
+      assert.equal(await page.locator('#room option:checked').innerText(), 'Zz Tabs')
+      assert.equal(await page.locator('[data-tiles-root]').count(), 1)
+      const grass = await colour(x, 3)
+      assert.ok(grass[1] > grass[0] && grass[1] > grass[2], `grass is drawn after ${away}: ${grass}`)
+      await page.locator('[data-tiles-swatch="w"]').tap()
+      await tapMap(x, 3)
+      await page.locator('#undo[title^="Undo: "]:not([title="Undo: New room"])').waitFor()
+      const water = await colour(x, 3)
+      assert.ok(water[2] > water[0] && water[2] > grass[2], `water is drawn after ${away}: ${water}`)
+      x += 2
+    }
+    await page.keyboard.press('Control+s')
+    await message('Saved maps.json.')
+    assert.equal(JSON.parse((await read()).maps).room_zz_tabs.tiles[3], ',,w,w,w'.padEnd(24, ','))
+  })
+
+  test('a connected room gains a character, and both survive a save and reopen', async t => {
+    const { page, button, message, open, read, disk, tab, addRoom, addCharacter } = await editor(t)
+    await addRoom('Zz Friends', { tile: wayIn, tileset: 'Driftwood Cove' })
+    await tab('Objects')
+    await addCharacter(9, 5, { name: 'Captain Zz', says: 'Ahoy there!' })
+    await button('Save').tap()
+    await message('Saved maps.json.')
+    Object.assign(disk, await read())
+    await open()
+    const maps = JSON.parse(disk.maps)
+    const room = maps.room_zz_friends
+    const person = room.entities.find(e => e.name === 'Captain Zz')
+    assert.equal(room.tileset, 'harbor_cove')
+    assert.deepEqual([person.x, person.y, person.use[0].steps[0].text], [9, 5, 'Ahoy there!'])
+    for (const [id, map] of Object.entries(JSON.parse(project.maps))) assert.deepEqual(maps[id].entities.slice(0, map.entities.length), map.entities)
+
+    // Each tab goes back to the object that was open.
+    await page.locator('#room').selectOption({ label: 'Zz Friends' })
+    await tab('Objects')
+    await page.locator(`[data-object="${person.id}"]`).tap()
+    await button('Edit dialogue').tap()
+    assert.equal(await page.getByLabel('Dialogue text for line 1').inputValue(), 'Ahoy there!')
+    await tab('Objects')
+    await page.getByRole('heading', { name: 'Captain Zz', exact: true }).waitFor()
+    assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
+  })
+
+  test('a room switches tileset and back with nothing left to save, and keeps tiles painted from both', async t => {
+    const { page, button, message, read, tab, tapMap, colour, settings } = await editor(t)
+    const swatch = char => page.locator(`[data-tiles-swatch="${char}"]`)
+    const use = label => settings(panel => panel.getByLabel('Tileset').selectOption({ label }))
+    const { tiles } = JSON.parse(project.maps).sunlit_meadow
+    const { x, y } = ways.find(({ x, y }) => tiles[y][x] === ',') // Grass with nothing on it.
+    await swatch(';').waitFor()
+    assert.equal(await swatch('m').count(), 0)
+    const day = await colour(x, y)
+    await use('Signal Hill')
+    await message('Use Signal Hill tiles.')
+    await swatch('m').waitFor()
+    await swatch(';').waitFor() // Clover is still in the room, so it can still be painted.
+    const night = await colour(x, y)
+    assert.ok(day[0] + day[1] > night[0] + night[1] + 40, `the mood changes: ${day} to ${night}`)
+    await use('Breezeclover Meadow')
+    await swatch('m').waitFor({ state: 'detached' })
+    assert.deepEqual(await colour(x, y), day)
+    assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
+
+    await use('Signal Hill')
+    await swatch('m').tap()
+    await tapMap(x, y)
+    await settings(panel => panel.getByLabel('Outside the room').selectOption({ label: 'Grass' }))
+    await use('Breezeclover Meadow')
+    await tab('Objects')
+    await tab('Tiles')
+    await swatch('m').waitFor()
+    await button('Save').tap()
+    await message('Saved maps.json.')
+    const before = JSON.parse(project.maps).sunlit_meadow
+    const room = JSON.parse((await read()).maps).sunlit_meadow
+    before.tiles[y] = before.tiles[y].slice(0, x) + 'm' + before.tiles[y].slice(x + 1)
+    assert.deepEqual(room, { ...before, outside: 'grass', legend: { ...before.legend, m: { asset: 'tile.marble', rate: 0.5 } } })
+  })
+
+  test('the largest rooms can be made, connected and painted, and a room grows without moving anything', async t => {
+    const { page, button, message, read, addRoom, tab, tapMap, settings } = await editor(t)
+    await button('New room').tap()
+    await page.getByLabel('Name', { exact: true }).fill('Zz Too Big')
+    assert.equal(await page.getByLabel('Someone to talk to').count(), 0)
+    await page.locator('#room-dialog').getByLabel('Tiles wide').fill('200')
+    await page.locator('#room-dialog').getByLabel('Tiles high').fill('200')
+    await button('Create room').tap()
+    await page.getByText('A room can have up to 16,384').waitFor()
+    await button('Cancel').tap()
+
+    await addRoom('Zz Plains', { width: 128, height: 128, tile: wayIn })
+    await page.locator('[data-tiles-swatch="T"]').tap()
+    const started = Date.now()
+    await tapMap(64, 64)
+    await page.locator('#undo[title^="Undo: "]:not([title="Undo: New room"])').waitFor()
+    await tab('Dialogue')
+    await tab('Tiles')
+    assert.ok(Date.now() - started < 4000, `painting and changing tabs took ${Date.now() - started} ms`)
+
+    // Its own way-in map scrolls, and the numbers reach any tile.
+    await button('New room').tap()
+    await page.getByLabel('Name', { exact: true }).fill('Zz Far Corner')
+    await page.getByLabel('Way in from').selectOption({ label: 'Zz Plains' })
+    await page.getByLabel('Way in column').fill('120')
+    await page.getByLabel('Way in row').fill('118')
+    await page.getByLabel('Way in row').blur()
+    await page.getByText('The way in is at column 120, row 118.').waitFor()
+    await button('Create room').tap()
+    await message('Created Zz Far Corner')
+
+    await page.locator('#room').selectOption('sunlit_meadow')
+    await settings(async panel => {
+      await panel.getByLabel('Tiles wide').fill('5')
+      await panel.getByLabel('Tiles high').fill('20')
+      await button('Change size').tap()
+      await panel.getByText('Width must be').waitFor()
+      await panel.getByLabel('Tiles wide').fill('60')
+      await panel.getByLabel('Tiles high').fill('40')
+      await button('Change size').tap()
+      await message('Resize to 60 by 40.')
+      await panel.getByLabel('Tiles wide').fill('50')
+      await button('Change size').tap()
+      await button('Keep the size').tap()
+    })
+    await button('Save').tap()
+    await message('Saved maps.json.')
+    const before = JSON.parse(project.maps).sunlit_meadow
+    const { sunlit_meadow: after, room_zz_plains: plains } = JSON.parse((await read()).maps)
+    assert.deepEqual([after.tiles.length, after.tiles[0].length], [40, 60])
+    assert.deepEqual(after.tiles.slice(0, 20).map(row => row.slice(0, 28)), before.tiles)
+    assert.deepEqual(after.entities.slice(0, before.entities.length), before.entities)
+    assert.equal(plains.tiles.join('').indexOf('T'), 64 * 128 + 64)
   })
 
   test('a nested answer is edited in place, undone in one step and saved as one changed line', async t => {
@@ -280,7 +460,7 @@ describe('room editor', { concurrency: true }, () => {
     assert.ok(await button('Undo').isEnabled())
   })
 
-  test('both tabs use the whole window, and nested dialogue stays readable, at every supported size', async t => {
+  test('every tab uses the whole window, and nested dialogue stays readable, at every supported size', async t => {
     const { page } = await editor(t)
     for (const [width, height, editorWidth] of [[1440, 900, 700], [1280, 800, 600], [800, 1280, 500], [600, 960, 560]]) {
       const size = `${width}x${height}`
@@ -313,14 +493,16 @@ describe('room editor', { concurrency: true }, () => {
       // The preview sits beside the editor, or directly above it.
       assert.ok(Math.abs(pane.right - preview.left) <= 1 || Math.abs(preview.bottom - pane.top) <= 1, `${size}: preview is detached`)
 
-      await page.getByRole('tab', { name: 'Tiles' }).tap()
-      const tiles = await page.evaluate(() => ({
-        canvas: document.querySelector('[data-tiles-canvas]').clientWidth,
-        clipped: [...document.querySelectorAll('#editor button, #editor select')].map(el => el.getBoundingClientRect())
-          .filter(r => r.width && (r.left < 0 || r.right > innerWidth)).length,
-      }))
-      assert.ok(tiles.canvas >= 560, `${size}: map is ${tiles.canvas}px wide`)
-      assert.equal(tiles.clipped, 0, `${size}: Tiles controls are clipped`)
+      for (const name of ['Tiles', 'Objects']) {
+        await page.getByRole('tab', { name }).tap()
+        const map = await page.evaluate(() => ({
+          canvas: document.querySelector('[data-tiles-canvas]').clientWidth,
+          clipped: [...document.querySelectorAll('#editor button, #editor select')].map(el => el.getBoundingClientRect())
+            .filter(r => r.width && (r.left < 0 || r.right > innerWidth)).length,
+        }))
+        assert.ok(map.canvas >= 560, `${size}: map is ${map.canvas}px wide in ${name}`)
+        assert.equal(map.clipped, 0, `${size}: ${name} controls are clipped`)
+      }
     }
   })
 

@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { after, before, describe, test } from 'node:test'
+import { createServer } from 'vite'
+import { patchJson } from '../../tools/editor/json.mjs'
+import { openPage } from './game.mjs'
+
+const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
+
+// A plain yard joined to the meadow, so the test outlives changes to the story's own rooms.
+const maps = JSON.parse(shipped.maps)
+const legend = { ',': { asset: 'tile.grass' }, w: { asset: 'tile.water', solid: true } }
+maps.zz_yard = {
+  name: 'Zz Yard', legend, tiles: ['w'.repeat(24), ...Array(14).fill(`w${','.repeat(22)}w`), 'w'.repeat(24)],
+  entities: [
+    { id: 'exit_zz_yard', x: 11, y: 14, w: 2, h: 1, solid: false, touch: [{ steps: [{ t: 'travel', to: { map: 'sunlit_meadow', x: 13, y: 9, dir: 'up' } }] }] },
+    { id: 'zz_swings', name: 'Old Swings', x: 4, y: 4, w: 3, h: 1, asset: 'prop.swings_broken', when: { notFlags: ['met_nori'] }, use: [{ steps: [{ t: 'say', text: 'They creak.' }] }] },
+    { id: 'zz_swings_ready', name: 'New Swings', x: 4, y: 4, w: 3, h: 1, asset: 'prop.swings_repaired', when: { flags: ['met_nori'] }, use: [{ steps: [{ t: 'say', text: 'They swing.' }] }] },
+    { id: 'zz_sign', name: 'Yard Sign', x: 18, y: 4, asset: 'prop.sign', use: [{ steps: [{ t: 'say', text: 'Yard.' }] }] },
+  ],
+}
+maps.sunlit_meadow.entities.push({ id: 'exit_zz_meadow', x: 13, y: 8, w: 1, h: 1, solid: false, touch: [{ steps: [{ t: 'travel', to: { map: 'zz_yard', x: 11, y: 11, dir: 'up' } }] }] })
+const disk = { ...shipped, maps: patchJson(shipped.maps, maps) }
+
+let server
+before(async () => {
+  server = await createServer({
+    configFile: 'tools/editor/vite.config.mjs', cacheDir: 'node_modules/.vite-editor-objects-test',
+    server: { port: 0, open: false, watch: null },
+  })
+  await server.listen()
+})
+after(() => server?.close())
+
+async function objects(t, options) {
+  const { page, origin } = await openPage(t, { httpServer: server.httpServer, close() {} }, options)
+  page.setDefaultTimeout(8_000)
+  await page.route(/\/src\/data\/(maps|story)\.json$/, route =>
+    route.fulfill({ contentType: 'application/json', body: disk[/(\w+)\.json$/.exec(route.request().url())[1]] }))
+  page.on('dialog', dialog => dialog.accept())
+  await page.goto(`${origin}/tools/editor.html`)
+  await page.locator('[role=tab][aria-selected=true]').waitFor()
+  await page.locator('#room').selectOption('zz_yard')
+  await page.getByRole('tab', { name: 'Objects' }).tap()
+
+  const panel = page.locator('.ssa-objects')
+  const button = name => panel.getByRole('button', { name, exact: true })
+  const label = name => panel.getByLabel(name, { exact: true })
+  const choice = name => panel.getByRole('combobox', { name, exact: true })
+  const message = text => page.locator('#message').filter({ hasText: text }).waitFor()
+  const title = text => panel.locator('header h2').filter({ hasText: text }).waitFor()
+  const error = text => panel.locator('.so-error').filter({ hasText: text }).waitFor()
+  const tap = async (x, y) => {
+    const point = await page.locator('[data-tiles-canvas]').evaluate(async (canvas, [x, y]) => {
+      // The map draws on the next frame after a room change, so let it settle before measuring.
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+      const { left, top } = canvas.getBoundingClientRect()
+      const { originX, originY, cell } = canvas.dataset
+      return [left + +originX + (x + 0.5) * cell, top + +originY + (y + 0.5) * cell]
+    }, [x, y])
+    await page.touchscreen.tap(...point)
+  }
+  /** The unsaved data, as the editor keeps it. */
+  const room = async (id = 'zz_yard') => {
+    await page.locator('#saved.dirty').waitFor()
+    await page.waitForTimeout(400)
+    return page.evaluate(id => JSON.parse(localStorage.getItem('ssa-room-editor.draft')).live.maps[id].entities, id)
+  }
+  const commitNumber = async (name, value) => {
+    await label(name).fill(String(value))
+    await label(name).press('Tab')
+  }
+  return { page, panel, button, label, choice, message, title, error, tap, room, commitNumber }
+}
+
+describe('objects', { concurrency: true }, () => {
+  test('add somebody, edit, move and hear them in the real game', async t => {
+    const { page, panel, button, label, message, title, error, tap, room, commitNumber } = await objects(t)
+    await button('+ Character').tap()
+    await panel.locator('[data-sprite=toby]').tap()
+    assert.equal(await label('Name').inputValue(), 'Toby')
+    await label('Name').fill('Zz Captain')
+    await label('Says').fill('Ahoy!')
+    await tap(18, 4)
+    await error('Yard Sign is already there.')
+    await tap(8, 8)
+    await message('Added Zz Captain at column 8, row 8.')
+    await title('Zz Captain')
+    const [added] = (await room()).filter(e => e.name === 'Zz Captain')
+    assert.deepEqual(added, { id: added.id, name: 'Zz Captain', x: 8, y: 8, asset: 'toby', use: [{ steps: [{ t: 'say', who: 'toby', text: 'Ahoy!' }] }] })
+
+    // Typing and then tapping a button must do both.
+    await label('Name').fill('Zz Skipper')
+    await button('Move on map').tap()
+    await tap(11, 10)
+    await message('Moved Zz Skipper to column 11, row 10.')
+    await commitNumber('Column', 99)
+    await error('That does not fit.')
+    assert.equal(await label('Column').inputValue(), '11')
+    await panel.getByText('Change picture').tap()
+    await panel.locator('[data-sprite=pebble]').tap()
+    const moved = (await room()).find(e => e.id === added.id)
+    assert.deepEqual([moved.name, moved.x, moved.y, moved.asset], ['Zz Skipper', 11, 10, 'pebble'])
+
+    await button('Edit dialogue').tap()
+    await page.getByLabel('Dialogue text for line 1').fill('Ahoy from the yard!')
+    await page.getByRole('tab', { name: 'Objects' }).tap()
+    await title('Zz Skipper')
+    await panel.getByText('Ahoy from the yard!').waitFor()
+
+    await page.getByRole('button', { name: 'Playtest', exact: true }).tap()
+    const game = page.frameLocator('iframe')
+    await game.getByRole('button', { name: 'Menu' }).waitFor()
+    await page.waitForTimeout(500)
+    await page.keyboard.press('ArrowUp') // Baba arrives just below, so face them.
+    await page.touchscreen.tap(...await page.locator('iframe').evaluate(frame => {
+      const { left, top, width, height } = frame.getBoundingClientRect()
+      return [left + width / 2, top + height / 2 - 60]
+    }))
+    await game.getByText('Ahoy from the yard!').waitFor()
+    await page.getByRole('button', { name: 'Back to editor' }).tap()
+    await title('Zz Skipper')
+  })
+
+  test('versions in one place are chosen in turn, move together and delete with care', async t => {
+    const { page, panel, button, title, message, tap, room } = await objects(t)
+    await tap(5, 4)
+    await title('Old Swings')
+    await tap(5, 4)
+    await title('New Swings')
+    await tap(2, 12)
+    await button('+ Prop').waitFor()
+    await panel.locator('[data-object=zz_swings]').tap()
+    await button('Move on map').tap()
+    await tap(6, 8)
+    await message('Moved Old Swings')
+    const at = async () => (await room()).filter(e => e.id.startsWith('zz_swings')).map(e => [e.x, e.y, e.w])
+    assert.deepEqual(await at(), [[6, 8, 3], [6, 8, 3]])
+    await button('Move on map').tap()
+    await page.keyboard.press('Escape')
+    await button('Move on map').waitFor()
+
+    await button('Delete…').tap()
+    await panel.getByText('The other version stays.').waitFor()
+    await button('Keep it').tap()
+    await button('Delete…').tap()
+    await button('Delete').tap()
+    await message('Deleted Old Swings. Undo brings it back.')
+    assert.equal((await at()).length, 1)
+    await page.getByRole('button', { name: 'Undo', exact: true }).tap()
+    await panel.locator('[data-object=zz_swings]').tap()
+    await title('Old Swings')
+
+    await button('← All objects').tap()
+    await panel.locator('[data-object=exit_zz_yard]').tap()
+    await button('Delete…').tap()
+    await panel.getByText('It is the only way out of Zz Yard.').waitFor()
+    assert.equal(await button('Delete').count(), 0)
+  })
+
+  test('exits lead both ways, and the arrow changes nothing else', async t => {
+    const { page, panel, button, label, choice, title, message, tap, room, commitNumber } = await objects(t)
+    await button('+ Exit').tap()
+    await choice('Leads to').selectOption('sunlit_meadow')
+    await tap(3, 11)
+    await message('Added Exit to')
+    const added = (await room()).at(-1)
+    assert.match(added.id, /^exit_/)
+    assert.ok((await room('sunlit_meadow')).at(-1).touch[0].steps[0].to.map === 'zz_yard')
+
+    for (const [name, arrow] of [['Left', 'left'], ['Down', 'down'], ['Up', 'up'], ['Right', 'right']]) {
+      await button(name).tap()
+      assert.deepEqual((await room()).at(-1), { ...added, arrow })
+    }
+    const row = panel.locator(`[data-object=${added.id}]`)
+    await button('← All objects').tap()
+    assert.match(await row.innerText(), /→/)
+    await row.tap()
+    await button('Auto').tap()
+    await button('← All objects').tap()
+    assert.match(await row.innerText(), /↑/)
+    await row.tap()
+    assert.deepEqual((await room()).at(-1), added)
+
+    await commitNumber('Arrive at column', 13)
+    await commitNumber('Arrive at row', 9)
+    await choice('Baba faces').selectOption('left')
+    assert.deepEqual((await room()).at(-1).touch[0].steps[0].to, { map: 'sunlit_meadow', x: 13, y: 9, dir: 'left' })
+
+    await button('Choose arrival on map').tap()
+    await page.getByText('Tap where Baba should arrive.').waitFor()
+    assert.equal(await page.locator('#room').inputValue(), 'sunlit_meadow')
+    await tap(13, 10)
+    await message('Baba now arrives in')
+    assert.equal(await page.locator('#room').inputValue(), 'zz_yard')
+    await title('Exit to')
+    assert.equal(await label('Arrive at row').inputValue(), '10')
+  })
+
+  test('the panel fits a tablet held upright', async t => {
+    const { page, panel, button, title, tap } = await objects(t, { viewport: { width: 800, height: 1280 } })
+    await tap(18, 4)
+    await title('Yard Sign')
+    const { width, height } = await panel.boundingBox()
+    assert.ok(width >= 280 && height >= 280, `${width}x${height}`)
+    assert.equal(await panel.evaluate(node => node.scrollWidth > node.clientWidth), false)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    for (const size of await panel.getByRole('button').evaluateAll(list => list.map(node => node.getBoundingClientRect().height))) assert.ok(size >= 44)
+    await button('← All objects').tap()
+    await button('+ Chest').waitFor()
+  })
+})

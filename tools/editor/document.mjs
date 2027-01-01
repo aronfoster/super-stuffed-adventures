@@ -6,10 +6,18 @@ import battles from '../../src/data/battles.json' with { type: 'json' }
 import { checkData, Game, newGame } from '../../src/engine/index.ts'
 import { covers, distanceTo, hasDirectTravel, isSolid, walkable } from '../../src/engine/rules.ts'
 import { patchJson } from './json.mjs'
+import { legendOf, tilesets } from './tilesets.mjs'
+import { isLotusOutside } from '../../src/art/lotus/lotusEnvironment.ts'
 
 export const names = ['maps', 'story']
 /** Outdoor rooms must be large enough for the camera to travel. */
-export const sizes = indoor => indoor ? { width: 8, height: 8, max: 48 } : { width: 21, height: 13, max: 48 }
+export const sizes = indoor => indoor ? { width: 8, height: 8 } : { width: 21, height: 13 }
+/**
+ * The game and the editor each draw a whole room into one picture at 16 px a tile, 4 bytes a pixel.
+ * 16,384 tiles (128 x 128) keeps that near 17 MB, and 250 a side keeps it under the 4,096 px that
+ * tablets can draw quickly.
+ */
+export const limits = { side: 250, tiles: 128 * 128 }
 export const nameLimit = 24
 
 export const gameData = ({ maps, story }) => ({ ...world, ...cast, ...goods, ...battles, ...story, maps })
@@ -212,6 +220,8 @@ export function findProblems(files) {
   try {
     problems.push(...checkData(data))
     for (const [id, map] of Object.entries(data.maps)) {
+      if (map.tileset !== undefined && !Object.hasOwn(tilesets, map.tileset)) problems.push(`map ${id}: there is no tileset "${map.tileset}". Choose one in Room settings`)
+      if (map.outside !== undefined && !isLotusOutside(map.outside)) problems.push(`map ${id}: there is no outside terrain "${map.outside}". Choose one in Room settings`)
       if (!arrivals(data, id).length) continue // A new room with no way in yet.
       const { reach, loosely } = access(data, id)
       for (const e of map.entities) {
@@ -245,6 +255,10 @@ export function findNotes(files) {
   const connected = connectedRooms(data.maps)
   for (const [id, map] of Object.entries(data.maps)) {
     check(map.name, nameLimit, `map ${id} name`)
+    const width = map.tiles[0].length, height = map.tiles.length
+    if (Math.max(width, height) > limits.side || width * height > limits.tiles) {
+      notes.push(`map ${id}: ${width} by ${height} tiles may be too large for a tablet`)
+    }
     if (!connected.has(id)) notes.push(`map ${id}: no exit leads here yet. Use Connect room`)
     const { reach, loose } = access(data, id)
     for (const e of map.entities) {
@@ -295,28 +309,75 @@ const sides = [
  * A room that nothing leads to yet offers its largest open area.
  */
 export function exitSpots({ maps, story }, roomId) {
-  const data = gameData({ maps, story })
   const map = maps[roomId]
-  const taken = (x, y) => map.entities.some(e => covers(e, x, y))
-  const open = (x, y) => {
-    const tile = map.legend[map.tiles[y]?.[x]]
-    return !!tile && !tile.solid && !taken(x, y)
-  }
-  const landings = arrivals(data, roomId)
-  const areas = areasOf(map, open)
-  const usable = landings.length
-    ? areas.filter(area => landings.some(({ x, y }) => area.has(`${x},${y}`)))
-    : areas.sort((a, b) => b.size - a.size).slice(0, 1)
-  const spots = []
-  for (const area of usable) {
-    for (const key of area) {
-      const [x, y] = key.split(',').map(Number)
-      if (landings.some(to => to.x === x && to.y === y) || sides.some(({ dx, dy }) => taken(x + dx, y + dy))) continue
-      const back = sides.map(({ dx, dy, dir }) => ({ x: x + dx, y: y + dy, dir })).find(to => area.has(`${to.x},${to.y}`))
-      if (!back) continue
-      const rest = flood((i, j) => (i !== x || j !== y) && open(i, j), back.x, back.y)
-      if (rest.size === area.size - 1) spots.push({ x, y, back })
+  const height = map.tiles.length, width = Math.max(...map.tiles.map(row => row.length))
+  // A blocked border saves checking for the edges. Cells are numbered along each row.
+  const across = width + 2
+  const at = (x, y) => (y + 1) * across + x + 1
+  const steps = sides.map(({ dx, dy }) => dy * across + dx)
+  const taken = new Uint8Array(across * (height + 2))
+  const open = new Uint8Array(taken.length)
+  for (const e of map.entities) {
+    for (let y = Math.max(0, e.y); y < Math.min(height, e.y + (e.h ?? 1)); y++) {
+      for (let x = Math.max(0, e.x); x < Math.min(width, e.x + (e.w ?? 1)); x++) taken[at(x, y)] = 1
     }
+  }
+  map.tiles.forEach((row, y) => [...row].forEach((char, x) => {
+    const tile = map.legend[char]
+    if (tile && !tile.solid && !taken[at(x, y)]) open[at(x, y)] = 1
+  }))
+  const landings = new Set(arrivals(gameData({ maps, story }), roomId).map(({ x, y }) => at(x, y)))
+
+  // One walk over each open area finds every tile that holds two parts of it together (Tarjan's cut points).
+  const order = new Uint32Array(open.length)
+  const low = new Uint32Array(open.length)
+  const parent = new Uint32Array(open.length)
+  const tried = new Uint8Array(open.length)
+  const cuts = new Uint8Array(open.length)
+  const areas = []
+  let count = 0
+  for (let root = 0; root < open.length; root++) {
+    if (!open[root] || order[root]) continue
+    const area = []
+    const stack = [root]
+    let branches = 0
+    order[root] = low[root] = ++count
+    while (stack.length) {
+      const cell = stack.at(-1)
+      if (tried[cell] < 4) {
+        const next = cell + steps[tried[cell]++]
+        if (!open[next] || next === parent[cell]) continue
+        if (order[next]) low[cell] = Math.min(low[cell], order[next])
+        else {
+          parent[next] = cell
+          order[next] = low[next] = ++count
+          stack.push(next)
+        }
+        continue
+      }
+      stack.pop()
+      area.push(cell)
+      const above = parent[cell]
+      if (!above) continue
+      low[above] = Math.min(low[above], low[cell])
+      if (above === root) branches++
+      else if (low[cell] >= order[above]) cuts[above] = 1
+    }
+    if (branches > 1) cuts[root] = 1
+    areas.push(area)
+  }
+
+  const usable = landings.size
+    ? areas.filter(area => area.some(cell => landings.has(cell)))
+    : areas.sort((a, b) => b.length - a.length).slice(0, 1)
+  const spots = []
+  for (const cell of usable.flat().sort((a, b) => a - b)) {
+    if (cuts[cell] || landings.has(cell) || steps.some(step => taken[cell + step])) continue
+    const side = steps.findIndex(step => open[cell + step])
+    if (side < 0) continue
+    const x = cell % across - 1, y = Math.floor(cell / across) - 1
+    const { dx, dy, dir } = sides[side]
+    spots.push({ x, y, back: { x: x + dx, y: y + dy, dir } })
   }
   return spots
 }
@@ -348,51 +409,56 @@ export function connectRooms(files, { from, x, y, to }) {
   exit(to, door, from, near.back)
 }
 
-/** Tiles of a room's palette that can be walked on. */
-export const openTiles = map => Object.entries(map.legend).filter(([, tile]) => !tile.solid)
+/** Letters that can be walked on. */
+export const openTiles = legend => Object.entries(legend).filter(([, tile]) => !tile.solid)
 
-/** Characters that already stand in a room somewhere, so their map art exists. */
-export function talkers(maps) {
-  const ids = new Set(Object.values(maps).flatMap(map => map.entities.map(e => e.asset)))
-  return Object.entries(cast.characters).filter(([id]) => ids.has(id)).map(([id, { name }]) => ({ id, name }))
+function checkSize({ width, height }, least) {
+  for (const [label, size, min] of [['Width', width, least.width], ['Height', height, least.height]]) {
+    if (!Number.isInteger(size) || size < min || size > limits.side) {
+      throw new Error(`${label} must be a whole number from ${min} to ${limits.side}.`)
+    }
+  }
+  if (width * height > limits.tiles) {
+    const count = n => n.toLocaleString('en-US')
+    throw new Error(`${width} by ${height} is ${count(width * height)} tiles. A room can have up to ${count(limits.tiles)}, such as 128 by 128.`)
+  }
 }
 
 /** Add an empty room, optionally joined to another, and return its permanent ID. */
-export function addRoom(files, { name, width, height, template, fill, talker, text, from, x, y }) {
+export function addRoom(files, { name, width, height, tileset, fill, from, x, y }) {
   const { maps } = files
   name = name.trim()
   if (!name || name.length > nameLimit) throw new Error(`Give the room a name of up to ${nameLimit} letters.`)
-  const source = Object.hasOwn(maps, template) ? maps[template] : undefined
-  const least = sizes(source?.indoor)
-  for (const [label, size, min] of [['Width', width, least.width], ['Height', height, least.height]]) {
-    if (!Number.isInteger(size) || size < min || size > least.max) {
-      throw new Error(`${label} must be a whole number from ${min} to ${least.max}.`)
-    }
-  }
-  if (!source || !Object.hasOwn(source.legend, fill) || source.legend[fill].solid) throw new Error('Choose a ground tile that can be walked on.')
+  if (!Object.hasOwn(tilesets, tileset)) throw new Error('Choose one of the tilesets.')
+  const { indoor } = tilesets[tileset]
+  checkSize({ width, height }, sizes(indoor))
+  const legend = legendOf(tileset)
+  if (!Object.hasOwn(legend, fill) || legend[fill].solid) throw new Error('Choose a ground tile that can be walked on.')
 
   const taken = new Set([...Object.keys(maps), ...Object.values(maps).flatMap(map => map.entities.map(e => e.id))])
   const slug = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'new'
   const stem = `room_${slug}`
   let id = stem
-  for (let n = 2; taken.has(id) || taken.has(`npc_${id}`); n++) id = `${stem}_${n}`
+  for (let n = 2; taken.has(id); n++) id = `${stem}_${n}`
 
-  const room = {
-    name,
-    ...(source.indoor && { indoor: true }),
-    tiles: Array(height).fill(fill.repeat(width)),
-    legend: structuredClone(source.legend),
-    entities: [],
-  }
-  if (talker) {
-    const who = talkers(maps).find(person => person.id === talker)
-    if (!who || !text?.trim()) throw new Error('Choose who talks and what they say.')
-    room.entities.push({
-      id: `npc_${id}`, name: who.name, x: Math.floor(width / 2), y: Math.floor(height / 2) - 1, asset: who.id,
-      use: [{ steps: [{ t: 'say', who: who.id, text: text.trim() }] }],
-    })
-  }
-  maps[id] = room
+  maps[id] = { name, ...(indoor && { indoor }), tileset, tiles: Array(height).fill(fill.repeat(width)), legend, entities: [] }
   if (from) connectRooms(files, { from, x, y, to: id })
   return id
+}
+
+/**
+ * Change a room's size at its right and bottom edges, so nothing already placed moves. New ground is `fill`.
+ * Refuses to cut off an object or a place where people arrive. Painted tiles can go, so ask first.
+ */
+export function resizeRoom(files, roomId, { width, height, fill }) {
+  const map = files.maps[roomId]
+  const now = { width: map.tiles[0].length, height: map.tiles.length }
+  const least = sizes(map.indoor)
+  checkSize({ width, height }, { width: Math.min(least.width, now.width), height: Math.min(least.height, now.height) })
+  if (!Object.hasOwn(map.legend, fill)) throw new Error('Choose a tile for the new space.')
+  const lost = map.entities.find(e => e.x + (e.w ?? 1) > width || e.y + (e.h ?? 1) > height)
+  if (lost) throw new Error(`That would cut off ${lost.name || lost.id} at column ${lost.x}, row ${lost.y}. Move it first.`)
+  const landing = arrivals(gameData(files), roomId).find(to => to.x >= width || to.y >= height)
+  if (landing) throw new Error(`That would cut off column ${landing.x}, row ${landing.y}, where people arrive.`)
+  map.tiles = Array.from({ length: height }, (_, y) => (map.tiles[y] ?? '').slice(0, width).padEnd(width, fill))
 }

@@ -1,0 +1,144 @@
+/**
+ * The named sets of tiles a room can be painted with. Fixed here, so editing one room never changes another's palette.
+ *
+ * Each kind of tile has one letter in every set. Switching sets leaves the painted letters alone: a tile the new set
+ * lacks keeps its letter, look and rules, so switching back returns the room exactly as it was. No DOM.
+ */
+
+const standard = {
+  water: { char: 'w', solid: true },
+  sand: { char: '.' },
+  grass: { char: ',' },
+  clover: { char: ';' },
+  path: { char: 'p', rate: 0.5 },
+  dock: { char: 'd', rate: 0.5 },
+  bridge: { char: '=', rate: 0.5 },
+  cliff: { char: '^', solid: true },
+  tree: { char: 'T', solid: true },
+  palm: { char: 'P', solid: true },
+  rock: { char: 'R', solid: true },
+  flowers: { char: 'f' },
+  roof: { char: 'A', solid: true },
+  wall: { char: '#', solid: true },
+  door: { char: 'D' },
+  counter: { char: 'C', solid: true },
+  floor: { char: '_' },
+  rug: { char: 'r' },
+  marble: { char: 'm', rate: 0.5 },
+  petals: { char: '*' },
+}
+
+/** `map.tileset` holds one of these keys. They are permanent. The names match the rooms the tiles came from. */
+export const tilesets = {
+  harbor_cove: { name: 'Driftwood Cove', ground: 'sand', tiles: ['water', 'sand', 'grass', 'path', 'dock', 'cliff', 'tree', 'palm', 'rock', 'flowers'] },
+  lotus_village: { name: 'Honeyblossom Village', ground: 'grass', tiles: ['grass', 'path', 'water', 'bridge', 'cliff', 'tree', 'palm', 'flowers', 'roof', 'wall', 'door', 'counter'] },
+  teahouse_interior: { name: 'The Boathouse', ground: 'floor', indoor: true, tiles: ['wall', 'floor', 'rug', 'counter', 'door'] },
+  sunlit_meadow: { name: 'Breezeclover Meadow', ground: 'grass', tiles: ['grass', 'clover', 'path', 'water', 'bridge', 'cliff', 'tree', 'rock', 'flowers'] },
+  lotus_grove: { name: 'Signal Hill', ground: 'grass', tiles: ['grass', 'marble', 'petals', 'water', 'bridge', 'cliff', 'tree', 'flowers'] },
+}
+
+const define = name => {
+  const { char, ...rules } = standard[name]
+  return { asset: `tile.${name}`, ...rules }
+}
+const sameTile = (a, b) => a.asset === b.asset && !!a.solid === !!b.solid && (a.rate ?? 1) === (b.rate ?? 1)
+  && [a, b].every(tile => Object.keys(tile).every(key => ['asset', 'solid', 'rate'].includes(key)))
+const isStandard = tile => {
+  const name = tile.asset.replace(/^tile\./, '')
+  return Object.hasOwn(standard, name) && sameTile(tile, define(name))
+}
+
+/** The letters of a set for a new room. */
+export const legendOf = id => Object.fromEntries(tilesets[id].tiles.map(name => [standard[name].char, define(name)]))
+/** The letter a new room is filled with unless someone picks another. */
+export const groundOf = id => standard[tilesets[id].ground].char
+
+/** Which set a room uses. Rooms made before sets were named are matched by the tiles they list. */
+export function tilesetOf(map) {
+  if (typeof map.tileset === 'string' && Object.hasOwn(tilesets, map.tileset)) return map.tileset
+  if (map.indoor) return 'teahouse_interior'
+  const assets = new Set(Object.values(map.legend).map(tile => tile.asset.replace(/^tile\./, '')))
+  // The game already draws any older room that lists petals at night.
+  if (assets.has('petals')) return 'lotus_grove'
+  let best
+  for (const id of ['sunlit_meadow', 'harbor_cove', 'lotus_village']) {
+    const { tiles } = tilesets[id]
+    const shared = tiles.filter(name => assets.has(name)).length
+    const score = shared / (tiles.length + assets.size - shared)
+    if (!best || score > best.score) best = { id, score }
+  }
+  return best.id
+}
+
+/** Every letter that can be painted: the room's set in order, then anything else the room still lists. */
+export function paletteOf(map) {
+  const chars = Object.keys(map.legend)
+  const rank = char => {
+    const at = tilesets[tilesetOf(map)].tiles.findIndex(name => sameTile(map.legend[char], define(name)))
+    return at < 0 ? Infinity : at
+  }
+  const ranks = new Map(chars.map(char => [char, rank(char)]))
+  return chars.sort((a, b) => ranks.get(a) === ranks.get(b) ? 0 : ranks.get(a) - ranks.get(b))
+}
+
+// No digits: objects sort those keys first, which would reorder the file.
+const spares = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ~!$%&()+-/:<>?@[]_{|}']
+
+/** Letters for a new set. Used letters and hand-made tiles always stay. Unused tiles of the old set go. */
+function switchLegend({ legend, tiles }, id) {
+  const used = new Set(tiles.flatMap(row => [...row]))
+  const kept = Object.entries(legend).filter(([char, tile]) => used.has(char) || !isStandard(tile))
+  const taken = new Set(kept.map(([char]) => char))
+  const next = []
+  for (const name of tilesets[id].tiles) {
+    const tile = define(name)
+    const match = kept.find(([, old]) => sameTile(old, tile)) ?? Object.entries(legend).find(([char, old]) => !taken.has(char) && sameTile(old, tile))
+    const char = match?.[0] ?? [standard[name].char, ...spares].find(char => !taken.has(char))
+    if (!char) throw new Error('This room has no letters left for more tiles.')
+    taken.add(char)
+    next.push([char, match?.[1] ?? tile])
+  }
+  return Object.fromEntries([...next, ...kept.filter(([char]) => !next.some(([other]) => other === char))])
+}
+
+/**
+ * The same room with another set. No painted tile, object or exit changes. `original` is the room as last saved:
+ * going back to its set also brings back its exact letters and order, so nothing is left to save.
+ */
+export function withTileset(map, id, original) {
+  if (!Object.hasOwn(tilesets, id)) throw new Error('Choose one of the tilesets.')
+  const { name, indoor, tileset, outside, tiles, legend, ...rest } = map
+  const next = {
+    name,
+    ...(tilesets[id].indoor && { indoor: true }),
+    tileset: id,
+    ...(outside !== undefined && { outside }),
+    tiles,
+    legend: switchLegend(map, id),
+    ...rest,
+  }
+  if (!original || tilesetOf(original) !== id || ![undefined, id].includes(original.tileset)) return next
+
+  if (Object.hasOwn(original, 'indoor')) next.indoor = original.indoor
+  else delete next.indoor
+  const used = new Set(tiles.flatMap(row => [...row]))
+  const extra = Object.entries(legend).filter(([char, tile]) => !Object.hasOwn(original.legend, char) && (used.has(char) || !isStandard(tile)))
+  const clash = Object.entries(original.legend).some(([char, tile]) => used.has(char) && legend[char] && JSON.stringify(legend[char]) !== JSON.stringify(tile))
+  if (!clash) next.legend = { ...structuredClone(original.legend), ...Object.fromEntries(extra) }
+  // An older room goes without a stored set again, unless a tile painted meanwhile would make it look like another.
+  if (!Object.hasOwn(original, 'tileset') && tilesetOf({ ...next, tileset: undefined }) === id) delete next.tileset
+  return Object.fromEntries([...new Set([...Object.keys(original), ...Object.keys(next)])]
+    .filter(key => Object.hasOwn(next, key)).map(key => [key, next[key]]))
+}
+
+/** The same room with other terrain beyond its edges. An empty choice goes back to the game's default. */
+export function withOutside(map, value) {
+  const { name, indoor, tileset, outside, ...rest } = map
+  if (!value) {
+    const next = { ...map }
+    delete next.outside
+    return next
+  }
+  if (Object.hasOwn(map, 'outside')) return { ...map, outside: value }
+  return { name, ...(indoor !== undefined && { indoor }), ...(tileset !== undefined && { tileset }), outside: value, ...rest }
+}

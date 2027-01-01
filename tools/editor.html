@@ -8,6 +8,7 @@
     <link rel="icon" href="/heart.svg">
     <link rel="stylesheet" href="./editor/editor.css">
     <link rel="stylesheet" href="./editor/tiles.css">
+    <link rel="stylesheet" href="./editor/objects.css">
     <link rel="stylesheet" href="./editor/dialogue.css">
   </head>
   <body>
@@ -16,11 +17,13 @@
         <h1><img src="/heart.svg" alt="" width="28" height="28">Room editor</h1>
         <div class="room">
           <label>Room <select id="room"></select></label>
+          <button type="button" id="room-settings" popovertarget="settings">Room settings</button>
           <button type="button" id="new-room">New room</button>
           <button type="button" id="connect-room" hidden>Connect room</button>
         </div>
         <div class="tabs" role="tablist" aria-label="Editor">
           <button type="button" role="tab" id="tab-tiles" aria-controls="workspace" data-tab="tiles">Tiles</button>
+          <button type="button" role="tab" id="tab-objects" aria-controls="workspace" data-tab="objects">Objects</button>
           <button type="button" role="tab" id="tab-dialogue" aria-controls="workspace" data-tab="dialogue">Dialogue</button>
         </div>
         <div class="actions">
@@ -38,6 +41,23 @@
         <button type="button" data-download="story">Download story.json</button>
         <input type="file" id="file-input" accept=".json,application/json" multiple hidden aria-label="JSON files">
       </div>
+      <form id="settings" popover aria-labelledby="settings-title">
+        <h2 id="settings-title"></h2>
+        <label>Tileset <select name="tileset"></select></label>
+        <p class="hint">Changes the tiles you can paint with and the mood. What you painted stays, so you can switch back.</p>
+        <label>Outside the room <select name="outside"></select></label>
+        <fieldset>
+          <legend>Size</legend>
+          <div class="pair">
+            <label>Tiles wide <input name="width" type="number" inputmode="numeric" required></label>
+            <label>Tiles high <input name="height" type="number" inputmode="numeric" required></label>
+          </div>
+          <label>Fill new space with <select name="fill"></select></label>
+          <p class="hint">Space is added or removed at the right and bottom edges.</p>
+          <p class="error" role="alert"></p>
+          <button>Change size</button>
+        </fieldset>
+      </form>
       <main id="workspace" role="tabpanel"><p class="blank">Loading rooms…</p></main>
       <footer>
         <p id="message" role="status"></p>
@@ -52,18 +72,20 @@
         <fieldset id="creation">
           <label>Name <input name="name" type="text" required autocomplete="off"></label>
           <div class="pair">
-            <label>Tiles and mood from <select name="template"></select></label>
+            <label>Tileset <select name="tileset"></select></label>
             <label>Fill with <select name="fill"></select></label>
             <label>Tiles wide <input name="width" type="number" inputmode="numeric" required></label>
             <label>Tiles high <input name="height" type="number" inputmode="numeric" required></label>
           </div>
-          <label>Someone to talk to <select name="talker"></select></label>
-          <label hidden>They say <input name="text" type="text" maxlength="140" autocomplete="off" value="Hello! Welcome to my new place."></label>
         </fieldset>
         <label>Way in from <select name="from"></select></label>
         <div id="way-in">
           <p id="way-in-text" role="status"></p>
-          <div id="spots" role="group" aria-label="Free tiles for the way in"></div>
+          <div id="spots"><canvas aria-hidden="true"></canvas></div>
+          <div class="pair">
+            <label>Way in column <input name="column" type="number" inputmode="numeric"></label>
+            <label>Way in row <input name="row" type="number" inputmode="numeric"></label>
+          </div>
         </div>
         <p class="error" role="alert"></p>
         <div class="choices">

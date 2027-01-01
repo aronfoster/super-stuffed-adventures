@@ -1,4 +1,4 @@
-import { DIRECTIONS, type Point } from './types.ts';
+import { ARROW_DIRECTIONS, DIRECTIONS, type ArrowDir, type Point } from './types.ts';
 import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, Step, WildZone } from './types.ts';
 
 const STAT_NAMES: StatName[] = ['hp', 'mp', 'attack', 'defense', 'speed'];
@@ -82,6 +82,10 @@ export function addItem(s: GameState, id: Id, count: number) {
 
 export const sellPrice = (item: ItemDef) =>
   item.price === undefined ? null : item.sell ?? Math.floor(item.price / 2);
+
+export function isArrowDir(value: unknown): value is ArrowDir {
+  return typeof value === 'string' && (ARROW_DIRECTIONS as readonly string[]).includes(value);
+}
 
 // ---------------------------------------------------------------- map
 

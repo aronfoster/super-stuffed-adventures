@@ -1,26 +1,34 @@
 /**
- * SSA-23 Tiles tab. Paints the tile letters of one room in src/data/maps.json with the game's own art.
+ * SSA-23 Tiles & Objects map tab. Paints the tile letters of one room in src/data/maps.json with
+ * the game's own art, or hosts the Objects panel on the same canvas when `{ objects: true }`.
  *
- * Only `tiles` rows change. Entities, links, scripts, legends and the rest of the data stay untouched.
- * One drag (or tap) is one `api.edit`, so one undo per stroke. The stroke previews locally while it
- * is drawn and commits on release.
+ * In Tiles mode only `tiles` rows change. One drag (or tap) is one `api.edit`, so one undo per
+ * stroke. The stroke previews locally while it is drawn and commits on release.
  *
- * mount(root, api) -> { refresh(), destroy() }
+ * mount(root, api, { objects = false, entityId } = {}) -> { refresh(), destroy() }
  *   api.get() -> { maps, story, roomId }   live objects, read only
  *   api.edit(label, fn)                   snapshots, then fn({ maps, story }) mutates
  *   api.selectRoom(id), api.message(text)
+ *   api.palette?() -> string[]            active legend chars for the current tileset
+ *   api.showObjects?(entityId)            switch to Objects tab focusing entityId
  */
+
+import { exitArrowDir, exitArrowTurn } from '../../src/art/lotus/world.ts'
+import { mountObjects } from './objects.mjs'
 
 export const TILE = 16
 /** Art pixels drawn around the room so tree crowns and the shoreline stay visible. */
 const PAD = 16
-export const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8]
-const MIN_ZOOM = 0.25
+export const ZOOM_STEPS = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8]
+const MIN_ZOOM = 0.125
 const MAX_ZOOM = 10
+export const BRUSH_SIZES = [1, 3, 5, 7]
 const RULER_TOP = 22
 const RULER_LEFT = 30
 const SHEETS = ['environment', 'edges', 'scenery', 'village', 'field', 'party', 'villagers', 'props', 'enemies', 'boss']
 const FONT = "'Avenir Next', 'Nunito Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
+const ARROW_GLYPHS = { up: '↑', right: '→', down: '↓', left: '←' }
+const cellKey = (x, y) => y * 65536 + x
 
 export const TOOLS = [
   { id: 'brush', label: 'Paint', key: 'B', hint: 'Tap or drag to paint. Each stroke is one undo. Alt+click picks a tile.' },
@@ -73,11 +81,44 @@ export function tileInfo(map, char) {
   }
 }
 
-/** Legend entries in authoring order with how often each letter is used. */
-export function legendEntries(map) {
+/** Legend entries in authoring order (or `activeChars` order when provided) with usage counts. */
+export function legendEntries(map, activeChars) {
   const counts = new Map()
   for (const row of map?.tiles ?? []) for (let i = 0; i < row.length; i++) counts.set(row[i], (counts.get(row[i]) ?? 0) + 1)
-  return Object.keys(map?.legend ?? {}).map(char => ({ ...tileInfo(map, char), count: counts.get(char) ?? 0 }))
+  const legend = map?.legend ?? {}
+  const chars = Array.isArray(activeChars)
+    ? [...new Set(activeChars)].filter(char => Object.hasOwn(legend, char))
+    : Object.keys(legend)
+  return chars.map(char => ({ ...tileInfo(map, char), count: counts.get(char) ?? 0 }))
+}
+
+/** Map view matching runtime `buildView`, forwarding optional tileset and outside settings. */
+export function terrainView(map, tiles = map?.tiles) {
+  const rows = Array.isArray(tiles) ? tiles : []
+  const { width, height } = mapSize({ tiles: rows })
+  return {
+    width,
+    height,
+    tiles: rows,
+    legend: map?.legend ?? {},
+    indoor: !!map?.indoor,
+    ...(map?.tileset !== undefined && { tileset: map.tileset }),
+    ...(map?.outside !== undefined && { outside: map.outside }),
+  }
+}
+
+/** 3×3 map view for drawing a single legend swatch with the room's tileset and outside. */
+export function swatchTerrainView(map, char) {
+  const row = String(char ?? '').repeat(3)
+  return {
+    width: 3,
+    height: 3,
+    tiles: [row, row, row],
+    legend: map?.legend ?? {},
+    indoor: !!map?.indoor,
+    ...(map?.tileset !== undefined && { tileset: map.tileset }),
+    ...(map?.outside !== undefined && { outside: map.outside }),
+  }
 }
 
 const FLAT = {
@@ -182,18 +223,46 @@ export function commitCells(api, roomId, cells, label) {
   return n
 }
 
-export function createStroke(char) {
-  return { char, cells: new Map(), last: null }
+/** Square brush footprint centered on (cx, cy), optionally clipped to `{ width, height }`. */
+export function brushCells(cx, cy, brushSize = 1, bounds = null) {
+  const size = Math.max(1, Math.floor(Number(brushSize) || 1))
+  const start = -Math.floor((size - 1) / 2)
+  const end = start + size - 1
+  const out = []
+  for (let dy = start; dy <= end; dy++) {
+    const y = cy + dy
+    if (bounds && (y < 0 || y >= bounds.height)) continue
+    for (let dx = start; dx <= end; dx++) {
+      const x = cx + dx
+      if (bounds && (x < 0 || x >= bounds.width)) continue
+      out.push([x, y])
+    }
+  }
+  return out
 }
 
-/** Add the line from the previous point to (x, y), clipped to the room. Returns new cells. */
+export function createStroke(char, brushSize = 1) {
+  return { char, size: Math.max(1, Math.floor(Number(brushSize) || 1)), cells: new Map(), last: null }
+}
+
+/** Add the brushed line from the previous point to (x, y), clipped to the room. Returns new cells. */
 export function extendStroke(stroke, size, x, y) {
   const from = stroke.last ?? [x, y]
+  const brushSize = stroke.size ?? 1
+  const start = -Math.floor((brushSize - 1) / 2)
+  const end = start + brushSize - 1
   let added = 0
-  for (const [i, j] of lineCells(from[0], from[1], x, y)) {
-    if (i < 0 || j < 0 || i >= size.width || j >= size.height) continue
-    const k = `${i},${j}`
-    if (!stroke.cells.has(k)) { stroke.cells.set(k, [i, j, stroke.char]); added++ }
+  for (const [cx, cy] of lineCells(from[0], from[1], x, y)) {
+    for (let dy = start; dy <= end; dy++) {
+      const j = cy + dy
+      if (j < 0 || j >= size.height) continue
+      for (let dx = start; dx <= end; dx++) {
+        const i = cx + dx
+        if (i < 0 || i >= size.width) continue
+        const k = cellKey(i, j)
+        if (!stroke.cells.has(k)) { stroke.cells.set(k, [i, j, stroke.char]); added++ }
+      }
+    }
   }
   stroke.last = [x, y]
   return added
@@ -297,6 +366,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 // ---------------------------------------------------------------- art
 
 let artPromise = null
+let loadedArt = null
 
 /** The game's own terrain and sprite drawing, with the cleared public sheets. */
 function loadArt() {
@@ -313,15 +383,16 @@ function loadArt() {
         await image.decode()
         return [name, image]
       }))
-      return {
+      loadedArt = {
         terrain: environment.terrain,
         fixture: environment.fixture,
         drawSprite: characters.drawSprite,
         sprite: characters.sprite,
         sheets: Object.fromEntries(images),
       }
+      return loadedArt
     })()
-    artPromise.catch(() => { artPromise = null })
+    artPromise.catch(() => { artPromise = null; loadedArt = null })
   }
   return artPromise
 }
@@ -375,10 +446,12 @@ function badges(info) {
 
 // ---------------------------------------------------------------- mount
 
-export function mount(root, api) {
+export function mount(root, api, { objects = false, entityId } = {}) {
+  const objectsMode = !!objects
   const state = {
-    tool: 'brush',
+    tool: objectsMode ? 'objects' : 'brush',
     paintTool: 'brush',
+    brushSize: 1,
     char: null,
     zoom: 2,
     layers: { grid: true, solid: false, road: false, objects: true },
@@ -386,6 +459,7 @@ export function mount(root, api) {
     selection: null,
     stroke: null,
     roomId: undefined,
+    roomSize: { width: 0, height: 0 },
     legendKey: '',
     needsFit: true,
     arrivals: [],
@@ -396,7 +470,7 @@ export function mount(root, api) {
     ink: '#17333b', muted: '#4f6b72', line: '#dccdb2', paper: '#f7f0df', panel: '#fffdf7',
     accent: '#d9821f', accentInk: '#fffdf7', sea: '#0f6f7c',
   }
-  let art = null
+  let art = loadedArt
   let artFailed = false
   let destroyed = false
   let frame = 0
@@ -405,8 +479,10 @@ export function mount(root, api) {
   let gesture = null
   let noteTimer = 0
   let shownTiles = []
+  let unknownCells = []
   let tilesVersion = 0
   let fillCache = null
+  let objectsPanel = null
   const pointers = new Map()
   const missingSprites = new Set()
   const swatchArt = new Map()
@@ -416,6 +492,7 @@ export function mount(root, api) {
 
   // ---------------------------------------------------------------- structure
   const toolButtons = new Map()
+  const brushSizeButtons = new Map()
   const layerButtons = new Map()
   const toolGroup = h('div', { class: 'st-group', role: 'group', 'aria-label': 'Tools' },
     TOOLS.map(t => {
@@ -424,6 +501,16 @@ export function mount(root, api) {
         title: `${t.label} (${t.key})`, onclick: () => setTool(t.id),
       }, icon(t.id), h('span', { class: 'st-btn-text', text: t.label }))
       toolButtons.set(t.id, b)
+      return b
+    }))
+  const brushGroup = h('div', { class: 'st-group st-brush-sizes', role: 'group', 'aria-label': 'Brush size', 'data-tiles-brush-sizes': '' },
+    BRUSH_SIZES.map(n => {
+      const b = h('button', {
+        type: 'button', class: 'st-btn st-size-btn', 'data-tiles-brush-size': String(n), 'aria-pressed': String(n === state.brushSize),
+        'aria-label': `${n}×${n} brush`, title: `${n}×${n} square brush ([ / ])`, onclick: () => setBrushSize(n, true),
+        text: `${n}×${n}`,
+      })
+      brushSizeButtons.set(n, b)
       return b
     }))
   const currentArt = h('canvas', { class: 'st-current-art', width: 48, height: 48, 'aria-hidden': 'true' })
@@ -444,17 +531,20 @@ export function mount(root, api) {
     zoomLabel,
     h('button', { type: 'button', class: 'st-btn st-icon-btn', 'data-tiles-zoom': 'in', title: 'Zoom in (+)', 'aria-label': 'Zoom in', onclick: () => zoomStep(1) }, icon('in')),
     h('button', { type: 'button', class: 'st-btn', 'data-tiles-zoom': 'fit', title: 'Fit the room (0)', onclick: () => fit() }, icon('fit'), h('span', { class: 'st-btn-text', text: 'Fit' })))
-  const toolbar = h('div', { class: 'st-toolbar', role: 'toolbar', 'aria-label': 'Tile painting' },
-    toolGroup, current, h('span', { class: 'st-spacer' }), layerGroup, zoomGroup)
+  const toolbar = h('div', { class: 'st-toolbar', role: 'toolbar', 'aria-label': objectsMode ? 'Map view' : 'Tile painting' },
+    ...(objectsMode ? [layerGroup, h('span', { class: 'st-spacer' }), zoomGroup]
+      : [toolGroup, brushGroup, current, h('span', { class: 'st-spacer' }), layerGroup, zoomGroup]))
 
   const canvas = h('canvas', {
     class: 'st-canvas', 'data-tiles-canvas': '', tabindex: '0', role: 'application',
-    'aria-label': 'Room tiles. Arrow keys move the cursor, Enter uses the current tool.',
+    'aria-label': objectsMode
+      ? 'Room objects map. Arrow keys move the cursor, Enter selects or places an object.'
+      : 'Room tiles. Arrow keys move the cursor, Enter uses the current tool.',
   })
   const content = h('div', { class: 'st-content' }, canvas)
   const scroller = h('div', { class: 'st-scroller', 'data-tiles-scroller': '' }, content)
   const empty = h('div', { class: 'st-empty', hidden: true },
-    h('strong', { text: 'No room selected' }), h('span', { text: 'Choose a room to start painting.' }))
+    h('strong', { text: 'No room selected' }), h('span', { text: objectsMode ? 'Choose a room to edit objects.' : 'Choose a room to start painting.' }))
   const statusMain = h('div', { class: 'st-status-main' })
   const note = h('span', { class: 'st-note', role: 'status' })
   const statusSide = h('div', { class: 'st-status-side' }, note)
@@ -471,10 +561,15 @@ export function mount(root, api) {
   const objectList = h('div', { class: 'st-objects' })
   const objectsSection = h('details', { class: 'st-section st-details', open: true },
     h('summary', { class: 'st-heading' }, 'Objects & entrances ', objectCount), objectList)
-  const side = h('aside', { class: 'st-side', 'aria-label': 'Tiles, details and objects' }, palette, inspectorSection, objectsSection)
+  const side = objectsMode
+    ? h('aside', { class: 'st-side st-objects-host', 'aria-label': 'Objects' })
+    : h('aside', { class: 'st-side', 'aria-label': 'Tiles, details and objects' }, palette, inspectorSection, objectsSection)
 
-  const el = h('div', { class: 'ssa-tiles', 'data-tiles-root': '' },
-    toolbar, h('div', { class: 'st-body' }, h('div', { class: 'st-main' }, stage, status), side))
+  const el = h('div', {
+    class: objectsMode ? 'ssa-tiles is-objects' : 'ssa-tiles',
+    'data-tiles-root': '',
+    'data-mode': objectsMode ? 'objects' : 'tiles',
+  }, toolbar, h('div', { class: 'st-body' }, h('div', { class: 'st-main' }, stage, status), side))
   root.append(el)
 
   // ---------------------------------------------------------------- data access
@@ -484,6 +579,12 @@ export function mount(root, api) {
     return d.roomId != null && d.maps ? d.maps[d.roomId] ?? null : null
   }
   const roomId = () => data().roomId
+  const activePalette = () => {
+    if (typeof api.palette !== 'function') return null
+    const chars = api.palette()
+    return Array.isArray(chars) ? chars : null
+  }
+  const selectedEntityId = () => (objectsMode ? objectsPanel?.selection?.() ?? null : state.selection?.entityId ?? null)
 
   function readTheme() {
     const css = getComputedStyle(el)
@@ -506,8 +607,10 @@ export function mount(root, api) {
   }
 
   // ---------------------------------------------------------------- base art (native resolution)
+  const FLAT_OUTSIDE = { darkness: '#3a2c25', water: '#9cc9d8', grass: '#7dba5a', sand: '#ead8a2', floor: '#d8bd8c' }
+
   function drawFlat(ctx, view) {
-    ctx.fillStyle = view.indoor ? '#3a2c25' : '#9cc9d8'
+    ctx.fillStyle = FLAT_OUTSIDE[view.outside] ?? (view.indoor ? '#3a2c25' : '#9cc9d8')
     ctx.fillRect(-PAD, -PAD, view.width * TILE + PAD * 2, view.height * TILE + PAD * 2)
     for (let y = 0; y < view.height; y++) {
       const row = view.tiles[y] ?? ''
@@ -529,30 +632,39 @@ export function mount(root, api) {
     tilesVersion++
     fillCache = null
     missingSprites.clear()
+    unknownCells = []
     const map = room()
     if (!map) { shownTiles = []; baseCanvas.width = baseCanvas.height = 1; return }
-    const { width, height } = mapSize(map)
-    shownTiles = state.stroke ? previewTiles(map.tiles, state.stroke.cells.values()) : map.tiles
-    baseCanvas.width = width * TILE + PAD * 2
-    baseCanvas.height = height * TILE + PAD * 2
+    const view = terrainView(map, map.tiles)
+    const { width, height } = view
+    shownTiles = view.tiles
+    for (let y = 0; y < height; y++) {
+      const row = shownTiles[y] ?? ''
+      for (let x = 0; x < width; x++) {
+        if (!Object.hasOwn(view.legend, row[x])) unknownCells.push([x, y])
+      }
+    }
+    baseCanvas.width = Math.max(1, width * TILE + PAD * 2)
+    baseCanvas.height = Math.max(1, height * TILE + PAD * 2)
     const ctx = baseCanvas.getContext('2d')
     const p = { canvas: baseCanvas, ctx }
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.imageSmoothingEnabled = false
     ctx.clearRect(0, 0, baseCanvas.width, baseCanvas.height)
     ctx.setTransform(1, 0, 0, 1, PAD, PAD)
-    const view = { width, height, tiles: shownTiles, legend: map.legend ?? {}, indoor: !!map.indoor }
     let drewArt = false
     if (art) {
       try {
         ctx.save()
         art.terrain(view, art.sheets)(p, -PAD, -PAD, 0)
-        ctx.restore()
         drewArt = true
       } catch (error) {
         console.warn('Tiles: falling back to flat colours.', error)
+      } finally {
+        ctx.restore()
       }
     }
+    ctx.globalAlpha = 1
     ctx.setTransform(1, 0, 0, 1, PAD, PAD)
     if (!drewArt) drawFlat(ctx, view)
     for (const group of state.groups) {
@@ -561,7 +673,7 @@ export function mount(root, api) {
       const x = (f.x + f.w / 2) * TILE, y = (f.y + f.h) * TILE
       if (!e.asset) {
         if (drewArt && entityKind(e) === 'exit') {
-          const turn = f.x === 0 ? -1 : f.x + f.w === width ? 1 : f.y + f.h === height ? 2 : 0
+          const turn = exitArrowTurn(e, { width, height })
           ctx.save()
           ctx.translate(x, y - f.h * TILE / 2)
           ctx.rotate(turn * Math.PI / 2)
@@ -592,13 +704,13 @@ export function mount(root, api) {
     const def = map?.legend?.[char]
     if (art && def) {
       try {
-        const row = char.repeat(3)
-        const mini = { width: 3, height: 3, tiles: [row, row, row], legend: map.legend, indoor: !!map.indoor }
+        const mini = swatchTerrainView(map, char)
         ctx.save()
         art.terrain(mini, art.sheets)({ canvas: target, ctx }, 0, 0, 0)
-        ctx.restore()
         return
-      } catch { /* flat below */ }
+      } catch { /* flat below */ } finally {
+        ctx.restore()
+      }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = def ? flatColor(def.asset) : '#e0479e'
@@ -611,6 +723,7 @@ export function mount(root, api) {
   }
 
   function drawSwatches() {
+    if (objectsMode) return
     const map = room()
     for (const [char, target] of swatchArt) drawSwatch(target, map, char)
     updateCurrent()
@@ -619,12 +732,18 @@ export function mount(root, api) {
   // ---------------------------------------------------------------- layout and view
   function layout() {
     const map = room()
-    const cw = scroller.clientWidth, ch = scroller.clientHeight
     const { width, height } = map ? mapSize(map) : { width: 0, height: 0 }
     const cell = TILE * state.zoom
     const mw = width * cell, mh = height * cell
     const padPx = Math.min(PAD * state.zoom, 48)
     const mx = RULER_LEFT + 24 + padPx, my = RULER_TOP + 24 + padPx
+    // Collapse canvas CSS box briefly so it never props scrollbars open when measuring scroller.
+    canvas.style.width = '0px'
+    canvas.style.height = '0px'
+    const cw0 = scroller.clientWidth, ch0 = scroller.clientHeight
+    content.style.width = `${Math.max(cw0, Math.ceil(mw + mx * 2))}px`
+    content.style.height = `${Math.max(ch0, Math.ceil(mh + my * 2))}px`
+    const cw = scroller.clientWidth, ch = scroller.clientHeight
     const contentW = Math.max(cw, Math.ceil(mw + mx * 2))
     const contentH = Math.max(ch, Math.ceil(mh + my * 2))
     content.style.width = `${contentW}px`
@@ -636,7 +755,7 @@ export function mount(root, api) {
     if (canvas.width !== bw) canvas.width = bw
     if (canvas.height !== bh) canvas.height = bh
     lay = {
-      cw, ch, width, height, cell, mw, mh, contentW, contentH,
+      cw, ch, dpr, width, height, cell, mw, mh, contentW, contentH,
       originX: Math.round(RULER_LEFT / 2 + (contentW - mw) / 2),
       originY: Math.round(RULER_TOP / 2 + (contentH - mh) / 2),
     }
@@ -670,7 +789,7 @@ export function mount(root, api) {
     setZoom(next)
   }
 
-  function fit() {
+  function fit(schedule = true) {
     if (!lay) layout()
     if (!lay.cw || !lay.ch || !lay.width) return
     const availW = lay.cw - RULER_LEFT - 48, availH = lay.ch - RULER_TOP - 48
@@ -680,7 +799,7 @@ export function mount(root, api) {
     scroller.scrollLeft = (lay.contentW - lay.cw) / 2
     scroller.scrollTop = (lay.contentH - lay.ch) / 2
     state.needsFit = false
-    requestRender()
+    if (schedule) requestRender()
   }
 
   /** Scroll only if the cells are out of view. */
@@ -692,6 +811,16 @@ export function mount(root, api) {
     if (left >= RULER_LEFT && top >= RULER_TOP && right <= lay.cw && bottom <= lay.ch) return
     scroller.scrollLeft = lay.originX + (x + w / 2) * lay.cell - (lay.cw + RULER_LEFT) / 2
     scroller.scrollTop = lay.originY + (y + h / 2) * lay.cell - (lay.ch + RULER_TOP) / 2
+    requestRender()
+  }
+
+  /** Center tile (x, y) in the visible viewport. */
+  function focusCell(x, y) {
+    if (destroyed) return
+    if (!lay || !lay.cw || !lay.ch) layout()
+    if (!lay || !lay.cw || !lay.ch) return
+    scroller.scrollLeft = clamp(lay.originX + (x + 0.5) * lay.cell - (lay.cw + RULER_LEFT) / 2, 0, Math.max(0, lay.contentW - lay.cw))
+    scroller.scrollTop = clamp(lay.originY + (y + 0.5) * lay.cell - (lay.ch + RULER_TOP) / 2, 0, Math.max(0, lay.contentH - lay.ch))
     requestRender()
   }
 
@@ -738,10 +867,17 @@ export function mount(root, api) {
 
   function render() {
     frame = 0
-    if (destroyed || !lay) return
-    if (baseDirty) buildBase()
+    if (destroyed) return
     const map = room()
+    const size = map ? mapSize(map) : { width: 0, height: 0 }
+    const cwNow = scroller.clientWidth, chNow = scroller.clientHeight
     const dpr = window.devicePixelRatio || 1
+    if (!lay || lay.cw !== cwNow || lay.ch !== chNow || lay.dpr !== dpr || lay.width !== size.width || lay.height !== size.height) {
+      layout()
+      if (state.needsFit && lay.cw > 0 && lay.ch > 0 && lay.width > 0) fit(false)
+    }
+    if (!lay || !lay.cw || !lay.ch) return
+    if (baseDirty) buildBase()
     const ctx = canvas.getContext('2d')
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.imageSmoothingEnabled = false
@@ -773,54 +909,90 @@ export function mount(root, api) {
 
     const x0 = Math.max(0, Math.floor((RULER_LEFT - ox) / cell)), x1 = Math.min(width, Math.ceil((cw - ox) / cell))
     const y0 = Math.max(0, Math.floor((RULER_TOP - oy) / cell)), y1 = Math.min(height, Math.ceil((ch - oy) / cell))
-    const infos = new Map()
-    const infoOf = char => {
-      if (!infos.has(char)) infos.set(char, tileInfo(map, char))
-      return infos.get(char)
-    }
 
     ctx.save()
     ctx.beginPath()
     ctx.rect(ox, oy, mw, mh)
     ctx.clip()
-    const pattern = state.layers.solid ? hatchPattern(ctx) : null
-    for (let y = y0; y < y1; y++) {
-      const row = shownTiles[y] ?? ''
-      for (let x = x0; x < x1; x++) {
-        const info = infoOf(row[x])
+
+    // Draw live stroke preview directly over baseCanvas so dragging never rebuilds full terrain.
+    const stroke = state.stroke
+    if (stroke && stroke.cells.size) {
+      const swatch = swatchArt.get(stroke.char)
+      const fallback = flatColor(map.legend?.[stroke.char]?.asset)
+      const visibleCount = Math.max(0, x1 - x0) * Math.max(0, y1 - y0)
+      const paintCell = (x, y) => {
         const sx = ox + x * cell, sy = oy + y * cell
-        if (!info.known) {
-          ctx.strokeStyle = '#c0267a'
-          ctx.lineWidth = 2
-          ctx.strokeRect(sx + 2, sy + 2, cell - 4, cell - 4)
+        if (swatch) ctx.drawImage(swatch, 16, 16, 16, 16, sx, sy, cell, cell)
+        else { ctx.fillStyle = fallback; ctx.fillRect(sx, sy, cell, cell) }
+      }
+      if (stroke.cells.size <= visibleCount) {
+        for (const [x, y] of stroke.cells.values()) {
+          if (x >= x0 && x < x1 && y >= y0 && y < y1) paintCell(x, y)
         }
-        if (pattern && info.solid) {
-          ctx.fillStyle = pattern
-          ctx.fillRect(sx, sy, cell, cell)
-        }
-        if (state.layers.road && info.road) {
-          ctx.fillStyle = 'rgba(240, 166, 40, .36)'
-          ctx.fillRect(sx, sy, cell, cell)
-          if (cell >= 14) {
-            const r = Math.max(2, cell * 0.1)
-            ctx.fillStyle = 'rgba(150, 84, 8, .85)'
-            ctx.beginPath()
-            ctx.moveTo(sx + cell / 2, sy + cell / 2 - r)
-            ctx.lineTo(sx + cell / 2 + r, sy + cell / 2)
-            ctx.lineTo(sx + cell / 2, sy + cell / 2 + r)
-            ctx.lineTo(sx + cell / 2 - r, sy + cell / 2)
-            ctx.fill()
+      } else {
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            if (stroke.cells.has(cellKey(x, y))) paintCell(x, y)
           }
         }
       }
     }
+
+    if (unknownCells.length) {
+      ctx.strokeStyle = '#c0267a'
+      ctx.lineWidth = 2
+      for (const [x, y] of unknownCells) {
+        if (x < x0 || x >= x1 || y < y0 || y >= y1) continue
+        if (stroke?.cells.has(cellKey(x, y))) continue
+        ctx.strokeRect(ox + x * cell + 2, oy + y * cell + 2, cell - 4, cell - 4)
+      }
+    }
+
+    if (state.layers.solid || state.layers.road) {
+      const infos = new Map()
+      const infoOf = char => {
+        if (!infos.has(char)) infos.set(char, tileInfo(map, char))
+        return infos.get(char)
+      }
+      const pattern = state.layers.solid ? hatchPattern(ctx) : null
+      for (let y = y0; y < y1; y++) {
+        const row = shownTiles[y] ?? ''
+        for (let x = x0; x < x1; x++) {
+          const char = stroke?.cells.get(cellKey(x, y))?.[2] ?? row[x]
+          const info = infoOf(char)
+          const sx = ox + x * cell, sy = oy + y * cell
+          if (pattern && info.solid) {
+            ctx.fillStyle = pattern
+            ctx.fillRect(sx, sy, cell, cell)
+          }
+          if (state.layers.road && info.road) {
+            ctx.fillStyle = 'rgba(240, 166, 40, .36)'
+            ctx.fillRect(sx, sy, cell, cell)
+            if (cell >= 14) {
+              const r = Math.max(2, cell * 0.1)
+              ctx.fillStyle = 'rgba(150, 84, 8, .85)'
+              ctx.beginPath()
+              ctx.moveTo(sx + cell / 2, sy + cell / 2 - r)
+              ctx.lineTo(sx + cell / 2 + r, sy + cell / 2)
+              ctx.lineTo(sx + cell / 2, sy + cell / 2 + r)
+              ctx.lineTo(sx + cell / 2 - r, sy + cell / 2)
+              ctx.fill()
+            }
+          }
+        }
+      }
+    }
+
     const hover = state.hover
     const inside = hover && hover.x >= 0 && hover.y >= 0 && hover.x < width && hover.y < height
-    if (state.tool === 'fill' && inside && !gesture) {
+    if (!objectsMode && state.tool === 'fill' && inside && !gesture) {
       const key = `${hover.x},${hover.y},${tilesVersion}`
       if (fillCache?.key !== key) fillCache = { key, cells: floodCells(shownTiles, hover.x, hover.y) }
       ctx.fillStyle = 'rgba(217, 130, 31, .3)'
-      for (const [x, y] of fillCache.cells) ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell)
+      for (const [x, y] of fillCache.cells) {
+        if (x >= x0 && x < x1 && y >= y0 && y < y1) ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell)
+      }
     }
     if (state.layers.grid && cell >= 6) {
       const minor = new Path2D(), major = new Path2D()
@@ -849,17 +1021,19 @@ export function mount(root, api) {
     ctx.strokeRect(ox - 0.75, oy - 0.75, mw + 1.5, mh + 1.5)
 
     const hoverIds = new Set(inside ? entitiesAt(map, hover.x, hover.y).map(e => e.id) : [])
-    if (state.layers.objects) {
+    const activeEntityId = selectedEntityId()
+    if (state.layers.objects || (objectsMode && activeEntityId)) {
       const labels = []
       for (const group of state.groups) {
-        const e = group.find(g => g.asset) ?? group[0]
+        const selected = !!activeEntityId && group.some(g => g.id === activeEntityId)
+        if (!state.layers.objects && !selected) continue
+        const e = (selected ? group.find(g => g.id === activeEntityId) : null) ?? group.find(g => g.asset) ?? group[0]
         const f = footprint(e)
         const kind = entityKind(e)
         const color = KINDS[kind].color
         const rx = ox + f.x * cell, ry = oy + f.y * cell, rw = f.w * cell, rh = f.h * cell
-        const selected = group.some(g => g.id === state.selection?.entityId)
         const hovered = group.some(g => hoverIds.has(g.id))
-        if (missingSprites.has(e.id)) {
+        if (state.layers.objects && missingSprites.has(e.id)) {
           ctx.fillStyle = color
           ctx.globalAlpha = 0.55
           ctx.beginPath()
@@ -871,8 +1045,17 @@ export function mount(root, api) {
             ctx.font = `700 ${Math.round(clamp(cell * 0.45, 9, 18))}px ${FONT}`
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
-            ctx.fillText(kind === 'exit' ? '➜' : KINDS[kind].label[0], rx + rw / 2, ry + rh / 2 + 1)
+            const glyph = kind === 'exit' ? ARROW_GLYPHS[exitArrowDir(e, { width, height })] : KINDS[kind].label[0]
+            ctx.fillText(glyph, rx + rw / 2, ry + rh / 2 + 1)
           }
+        }
+        if (selected) {
+          ctx.setLineDash([])
+          ctx.lineWidth = 5
+          ctx.strokeStyle = 'rgba(255, 253, 247, .95)'
+          ctx.beginPath()
+          ctx.roundRect(rx + 1, ry + 1, rw - 2, rh - 2, Math.min(6, cell / 5))
+          ctx.stroke()
         }
         ctx.setLineDash(kind === 'exit' || kind === 'trigger' ? [6, 4] : [])
         ctx.lineWidth = selected ? 3 : hovered ? 2.5 : 1.5
@@ -886,39 +1069,41 @@ export function mount(root, api) {
           labels[hovered ? 'unshift' : 'push']([rx, ry - 3, text, color, selected])
         }
       }
-      for (const a of state.arrivals) {
-        if (typeof a.x !== 'number' || typeof a.y !== 'number') continue
-        const cx = ox + (a.x + 0.5) * cell, cy = oy + (a.y + 0.5) * cell
-        const r = Math.max(5, cell * 0.26)
-        const selected = state.selection?.arrivalKey === a.key
-        ctx.beginPath()
-        ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy)
-        ctx.closePath()
-        ctx.fillStyle = 'rgba(255, 242, 214, .92)'
-        ctx.fill()
-        ctx.lineWidth = selected ? 3 : 2
-        ctx.strokeStyle = theme.accent
-        ctx.stroke()
-        const turn = { up: 0, right: 1, down: 2, left: 3 }[a.dir]
-        if (turn !== undefined && r >= 7) {
-          ctx.save()
-          ctx.translate(cx, cy)
-          ctx.rotate(turn * Math.PI / 2)
-          ctx.fillStyle = KINDS.exit.color
+      if (state.layers.objects) {
+        for (const a of state.arrivals) {
+          if (typeof a.x !== 'number' || typeof a.y !== 'number') continue
+          const cx = ox + (a.x + 0.5) * cell, cy = oy + (a.y + 0.5) * cell
+          const r = Math.max(5, cell * 0.26)
+          const selected = !objectsMode && state.selection?.arrivalKey === a.key
           ctx.beginPath()
-          ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.4, r * 0.2); ctx.lineTo(-r * 0.4, r * 0.2)
+          ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy)
+          ctx.closePath()
+          ctx.fillStyle = 'rgba(255, 242, 214, .92)'
           ctx.fill()
-          ctx.restore()
-        }
-        if (selected || (inside && hover.x === a.x && hover.y === a.y)) {
-          labels.push([cx + r + 2, cy + 9, `from ${a.fromId}`, KINDS.exit.color, selected])
+          ctx.lineWidth = selected ? 3 : 2
+          ctx.strokeStyle = theme.accent
+          ctx.stroke()
+          const turn = { up: 0, right: 1, down: 2, left: 3 }[a.dir]
+          if (turn !== undefined && r >= 7) {
+            ctx.save()
+            ctx.translate(cx, cy)
+            ctx.rotate(turn * Math.PI / 2)
+            ctx.fillStyle = KINDS.exit.color
+            ctx.beginPath()
+            ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.4, r * 0.2); ctx.lineTo(-r * 0.4, r * 0.2)
+            ctx.fill()
+            ctx.restore()
+          }
+          if (selected || (inside && hover.x === a.x && hover.y === a.y)) {
+            labels.push([cx + r + 2, cy + 9, `from ${a.fromId}`, KINDS.exit.color, selected])
+          }
         }
       }
       // One ID at a time, the one under the pointer first, so names never overlap.
       if (labels.length) chip(ctx, ...labels[0])
     }
 
-    const sel = state.selection
+    const sel = !objectsMode ? state.selection : null
     if (sel && !sel.entityId && !sel.arrivalKey) {
       ctx.setLineDash([5, 3])
       ctx.lineWidth = 2.5
@@ -927,20 +1112,70 @@ export function mount(root, api) {
       ctx.setLineDash([])
     }
 
-    if (inside && gesture?.type !== 'pan' && gesture?.type !== 'pinch' && state.tool !== 'pan' && !spaceHeld) {
-      const sx = ox + hover.x * cell, sy = oy + hover.y * cell
-      const ghost = swatchArt.get(state.char)
-      if (state.tool === 'brush' && ghost && !gesture && !(state.layers.objects && hoverIds.size)) {
-        ctx.globalAlpha = 0.75
-        ctx.drawImage(ghost, 16, 16, 16, 16, sx, sy, cell, cell)
-        ctx.globalAlpha = 1
+    if (hover && gesture?.type !== 'pan' && gesture?.type !== 'pinch' && state.tool !== 'pan' && !spaceHeld) {
+      if (objectsMode) {
+        if (inside) {
+          const target = objectsPanel?.target?.()
+          const tw = Math.max(1, target?.w ?? 1), th = Math.max(1, target?.h ?? 1)
+          const sx = ox + hover.x * cell, sy = oy + hover.y * cell
+          const sw = tw * cell, sh = th * cell
+          if (target?.asset && art) {
+            try {
+              art.sprite(target.asset)
+              ctx.save()
+              try {
+                ctx.globalAlpha = 0.65
+                ctx.translate(ox, oy)
+                ctx.scale(z, z)
+                art.drawSprite({ canvas, ctx }, art.sheets, target.asset, (hover.x + tw / 2) * TILE, (hover.y + th) * TILE)
+              } finally {
+                ctx.restore()
+              }
+            } catch { /* fallback to box */ }
+          }
+          ctx.lineWidth = 3
+          ctx.strokeStyle = 'rgba(255, 253, 247, .95)'
+          ctx.strokeRect(sx - 1, sy - 1, sw + 2, sh + 2)
+          ctx.lineWidth = 2
+          ctx.strokeStyle = theme.accent
+          ctx.strokeRect(sx - 1, sy - 1, sw + 2, sh + 2)
+        }
+      } else if (state.tool === 'brush') {
+        const cells = brushCells(hover.x, hover.y, state.brushSize, { width, height })
+        if (cells.length) {
+          let minX = width, minY = height, maxX = -1, maxY = -1
+          for (const [bx, by] of cells) {
+            if (bx < minX) minX = bx
+            if (by < minY) minY = by
+            if (bx > maxX) maxX = bx
+            if (by > maxY) maxY = by
+          }
+          const ghost = swatchArt.get(state.char)
+          if (ghost && !gesture && !(state.brushSize === 1 && state.layers.objects && hoverIds.size)) {
+            ctx.globalAlpha = 0.72
+            for (const [bx, by] of cells) {
+              ctx.drawImage(ghost, 16, 16, 16, 16, ox + bx * cell, oy + by * cell, cell, cell)
+            }
+            ctx.globalAlpha = 1
+          }
+          const rx = ox + minX * cell, ry = oy + minY * cell
+          const rw = (maxX - minX + 1) * cell, rh = (maxY - minY + 1) * cell
+          ctx.lineWidth = 3
+          ctx.strokeStyle = 'rgba(255, 253, 247, .95)'
+          ctx.strokeRect(rx - 1, ry - 1, rw + 2, rh + 2)
+          ctx.lineWidth = 2
+          ctx.strokeStyle = theme.accent
+          ctx.strokeRect(rx - 1, ry - 1, rw + 2, rh + 2)
+        }
+      } else if (inside) {
+        const sx = ox + hover.x * cell, sy = oy + hover.y * cell
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(255, 253, 247, .95)'
+        ctx.strokeRect(sx - 1, sy - 1, cell + 2, cell + 2)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = theme.accent
+        ctx.strokeRect(sx - 1, sy - 1, cell + 2, cell + 2)
       }
-      ctx.lineWidth = 3
-      ctx.strokeStyle = 'rgba(255, 253, 247, .95)'
-      ctx.strokeRect(sx - 1, sy - 1, cell + 2, cell + 2)
-      ctx.lineWidth = 2
-      ctx.strokeStyle = theme.accent
-      ctx.strokeRect(sx - 1, sy - 1, cell + 2, cell + 2)
     }
 
     drawRulers(ctx, ox, oy, inside ? hover : null)
@@ -954,7 +1189,7 @@ export function mount(root, api) {
     ctx.fillStyle = theme.line
     ctx.fillRect(0, RULER_TOP - 1, cw, 1)
     ctx.fillRect(RULER_LEFT - 1, 0, 1, ch)
-    const step = cell >= 24 ? 1 : cell >= 12 ? 2 : cell >= 6 ? 5 : 10
+    const step = cell >= 24 ? 1 : cell >= 12 ? 2 : cell >= 6 ? 5 : cell >= 3 ? 10 : 20
     ctx.font = `650 10px ${FONT}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -990,12 +1225,14 @@ export function mount(root, api) {
 
   // ---------------------------------------------------------------- panels
   function updateCurrent() {
+    if (objectsMode) return
     const map = room()
     const info = tileInfo(map, state.char)
     const ctx = currentArt.getContext('2d')
     ctx.clearRect(0, 0, 48, 48)
     const source = swatchArt.get(state.char)
     if (source) { ctx.imageSmoothingEnabled = false; ctx.drawImage(source, 0, 0) }
+    else if (state.char != null && map?.legend && Object.hasOwn(map.legend, state.char)) drawSwatch(currentArt, map, state.char)
     currentLabel.replaceChildren(
       h('span', { class: 'st-current-name', text: state.char == null ? 'No tile' : info.label }),
       ...state.char == null ? [] : [h('kbd', { class: 'st-key', text: state.char })])
@@ -1008,9 +1245,10 @@ export function mount(root, api) {
   }
 
   function renderPalette() {
+    if (objectsMode) return
     const map = room()
     swatchArt.clear()
-    const entries = map ? legendEntries(map) : []
+    const entries = map ? legendEntries(map, activePalette()) : []
     if (!entries.some(e => e.char === state.char)) {
       state.char = [...entries].sort((a, b) => b.count - a.count)[0]?.char ?? null
     }
@@ -1034,9 +1272,10 @@ export function mount(root, api) {
   }
 
   function updateCounts() {
+    if (objectsMode) return
     const map = room()
     if (!map) return
-    const counts = new Map(legendEntries(map).map(e => [e.char, e.count]))
+    const counts = new Map(legendEntries(map, activePalette()).map(e => [e.char, e.count]))
     for (const b of swatchList.querySelectorAll('[data-tiles-swatch]')) {
       const span = b.querySelector('[data-count]')
       if (span) span.textContent = `×${counts.get(b.dataset.tilesSwatch) ?? 0}`
@@ -1093,6 +1332,10 @@ export function mount(root, api) {
         h('span', { class: `st-kind st-kind-${kind}`, text: KINDS[kind].label }),
         h('code', { class: 'st-id', text: e.id })),
       h('dl', { class: 'st-facts' }, rows.map(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
+      typeof api.showObjects === 'function'
+        ? h('button', { type: 'button', class: 'st-btn st-edit-object', 'data-tiles-edit-object': e.id, onclick: () => api.showObjects(e.id) },
+            h('span', { text: 'Edit object' }), icon('go'))
+        : null,
       findTravel(e).map(to => goButton(`To ${maps[to.map]?.name ?? to.map} · ${to.x}, ${to.y}`, to.map, { x: to.x, y: to.y })))
   }
 
@@ -1109,6 +1352,7 @@ export function mount(root, api) {
   }
 
   function renderInspector() {
+    if (objectsMode) return
     const map = room()
     inspector.replaceChildren()
     if (!map) return
@@ -1119,6 +1363,7 @@ export function mount(root, api) {
     const mini = h('canvas', { class: 'st-swatch-art st-mini', width: 48, height: 48, 'aria-hidden': 'true' })
     const source = swatchArt.get(char)
     if (source) { const c = mini.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(source, 0, 0) }
+    else if (info.known) drawSwatch(mini, map, char)
     inspector.append(h('div', { class: 'st-card st-cell-card', 'data-tiles-cell-card': `${sel.x},${sel.y}` },
       h('div', { class: 'st-card-head' }, mini,
         h('span', { class: 'st-cell-title' },
@@ -1148,6 +1393,7 @@ export function mount(root, api) {
   }
 
   function renderObjects() {
+    if (objectsMode) return
     const map = room()
     objectList.replaceChildren()
     if (!map) { objectCount.textContent = ''; return }
@@ -1209,17 +1455,25 @@ export function mount(root, api) {
     if (map && lay) {
       const c = state.hover
       const inside = c && c.x >= 0 && c.y >= 0 && c.x < lay.width && c.y < lay.height
-      if (gesture?.type === 'stroke' && state.stroke) {
+      if (!objectsMode && gesture?.type === 'stroke' && state.stroke) {
         parts.push(h('span', { class: 'st-status-strong', text: `Painting ${plural(state.stroke.cells.size, 'tile')} with ${tileInfo(map, state.stroke.char).label}…` }))
       } else if (inside) {
         const char = map.tiles[c.y]?.[c.x]
         const info = tileInfo(map, char)
         parts.push(h('span', { class: 'st-coord', 'data-tiles-coords': `${c.x},${c.y}`, text: `${c.x}, ${c.y}` }))
+        if (objectsMode) {
+          const target = objectsPanel?.target?.()
+          if (target) parts.push(h('span', { class: 'st-status-strong', text: `Tap to place ${target.label}` }))
+        }
         parts.push(h('span', { class: 'st-status-tile' }, h('kbd', { class: 'st-key', text: char ?? '?' }), ` ${info.label}`))
         parts.push(...badges(info))
         const ids = entitiesAt(map, c.x, c.y).map(e => e.id)
         const arr = state.arrivals.filter(a => a.x === c.x && a.y === c.y).map(a => `from ${a.fromId}`)
         if (ids.length || arr.length) parts.push(h('span', { class: 'st-status-ids', text: [...ids, ...arr].join(' · ') }))
+      } else if (objectsMode) {
+        const target = objectsPanel?.target?.()
+        const hint = target ? `Tap the map to place ${target.label}.` : 'Tap an object on the map to select it. Drag to pan.'
+        parts.push(h('span', { class: 'st-muted', text: `${hint} ${PAN_HINT}` }))
       } else {
         const tool = TOOLS.find(t => t.id === state.tool)
         parts.push(h('span', { class: 'st-muted', text: `${tool.hint} ${PAN_HINT}` }))
@@ -1235,7 +1489,7 @@ export function mount(root, api) {
 
   // ---------------------------------------------------------------- actions
   function setTool(id) {
-    if (!TOOLS.some(t => t.id === id)) return
+    if (objectsMode || !TOOLS.some(t => t.id === id)) return
     if (state.stroke) cancelStroke(false)
     state.tool = id
     if (id === 'brush' || id === 'fill') state.paintTool = id
@@ -1245,6 +1499,15 @@ export function mount(root, api) {
     requestRender()
   }
 
+  function setBrushSize(size, activateBrush = false) {
+    if (objectsMode || !BRUSH_SIZES.includes(size)) return
+    state.brushSize = size
+    for (const [n, b] of brushSizeButtons) b.setAttribute('aria-pressed', String(n === size))
+    el.dataset.brushSize = String(size)
+    if (activateBrush && state.tool !== 'brush') setTool('brush')
+    else { updateStatus(); requestRender() }
+  }
+
   function toggleLayer(id) {
     state.layers[id] = !state.layers[id]
     for (const [lid, b] of layerButtons) b.setAttribute('aria-pressed', String(!!state.layers[lid]))
@@ -1252,7 +1515,7 @@ export function mount(root, api) {
   }
 
   function selectChar(char, fromPalette) {
-    if (!room()?.legend || !Object.hasOwn(room().legend, char)) return
+    if (objectsMode || !room()?.legend || !Object.hasOwn(room().legend, char)) return
     state.char = char
     if (fromPalette && state.tool !== 'brush' && state.tool !== 'fill') setTool(state.paintTool)
     updateCurrent()
@@ -1296,7 +1559,6 @@ export function mount(root, api) {
     if (!state.stroke) return
     state.stroke = null
     if (gesture?.type === 'stroke') gesture = null
-    baseDirty = true
     if (notify) say('Stroke cancelled. Nothing changed.')
     updateStatus()
     requestRender()
@@ -1339,14 +1601,18 @@ export function mount(root, api) {
 
   function useTool(tool, c) {
     if (!lay || !c || c.x < 0 || c.y < 0 || c.x >= lay.width || c.y >= lay.height) {
-      if (tool === 'inspect') select(null)
+      if (!objectsMode && tool === 'inspect') select(null)
+      return
+    }
+    if (objectsMode) {
+      objectsPanel?.pick?.(c.x, c.y)
       return
     }
     if (tool === 'brush') {
       if (state.char == null) return
-      const cells = [[c.x, c.y, state.char]]
+      const cells = brushCells(c.x, c.y, state.brushSize, lay).map(([x, y]) => [x, y, state.char])
       const label = tileInfo(room(), state.char).label
-      afterEdit(cells, edit(cells, `Paint 1 tile with ${label}`), 'Painted')
+      afterEdit(cells, edit(cells, k => `Paint ${plural(k, 'tile')} with ${label}`), 'Painted')
     } else if (tool === 'fill') fillAt(c)
     else if (tool === 'pick') pickAt(c)
     else if (tool === 'inspect') inspectAt(c)
@@ -1373,7 +1639,7 @@ export function mount(root, api) {
   }
 
   function onDown(e) {
-    if (!room() || !lay) return
+    if (destroyed || !room() || !lay) return
     canvas.focus({ preventScroll: true })
     const p = local(e)
     pointers.set(e.pointerId, p)
@@ -1386,7 +1652,7 @@ export function mount(root, api) {
     }
     if (pointers.size > 2 || gesture) return
     const panButton = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2)
-    if (panButton || spaceHeld || state.tool === 'pan') {
+    if (panButton || spaceHeld || (!objectsMode && state.tool === 'pan')) {
       gesture = { type: 'pan', id: e.pointerId, last: p }
       el.classList.add('is-panning')
       requestRender()
@@ -1395,14 +1661,19 @@ export function mount(root, api) {
     if (e.button !== 0) return
     const c = cellAt(p)
     state.hover = c
+    if (objectsMode) {
+      gesture = { type: 'tap', id: e.pointerId, tool: 'objects', cell: c, start: p }
+      updateStatus()
+      requestRender()
+      return
+    }
     const tool = e.altKey && (state.tool === 'brush' || state.tool === 'fill') ? 'pick' : state.tool
     if (tool === 'brush') {
       // A stroke may start just outside the room; cells are clipped to the room.
       if (state.char == null) return
-      state.stroke = createStroke(state.char)
+      state.stroke = createStroke(state.char, state.brushSize)
       extendStroke(state.stroke, lay, c.x, c.y)
       gesture = { type: 'stroke', id: e.pointerId }
-      baseDirty = true
     } else {
       gesture = { type: 'tap', id: e.pointerId, tool, cell: c, start: p }
     }
@@ -1411,7 +1682,7 @@ export function mount(root, api) {
   }
 
   function onMove(e) {
-    if (!lay) return
+    if (destroyed || !lay) return
     const p = local(e)
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p)
     if (gesture?.type === 'pinch') {
@@ -1437,14 +1708,15 @@ export function mount(root, api) {
     }
     const c = cellAt(p)
     let dirty = false
-    if (gesture?.type === 'stroke' && gesture.id === e.pointerId && state.stroke) {
-      if (extendStroke(state.stroke, lay, c.x, c.y)) { baseDirty = true; dirty = true }
+    if (!objectsMode && gesture?.type === 'stroke' && gesture.id === e.pointerId && state.stroke) {
+      if (extendStroke(state.stroke, lay, c.x, c.y)) dirty = true
     }
     if (!sameCell(c, state.hover)) { state.hover = c; dirty = true }
     if (dirty) { updateStatus(); requestRender() }
   }
 
   function onUp(e) {
+    if (destroyed) return
     pointers.delete(e.pointerId)
     const g = gesture
     if (!g) return
@@ -1463,6 +1735,7 @@ export function mount(root, api) {
   }
 
   function onCancel(e) {
+    if (destroyed) return
     pointers.delete(e.pointerId)
     const g = gesture
     if (!g) return
@@ -1474,21 +1747,21 @@ export function mount(root, api) {
   }
 
   function onLeave(e) {
-    if (e.pointerType !== 'mouse' || gesture) return
+    if (destroyed || e.pointerType !== 'mouse' || gesture) return
     state.hover = null
     updateStatus()
     requestRender()
   }
 
   function onWheel(e) {
-    if (!(e.ctrlKey || e.metaKey) || !lay) return
+    if (destroyed || !(e.ctrlKey || e.metaKey) || !lay) return
     e.preventDefault()
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1
     setZoom(state.zoom * Math.exp(-e.deltaY * scale * 0.0022), local(e))
   }
 
   function onKey(e) {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey) return
+    if (destroyed || e.defaultPrevented || e.ctrlKey || e.metaKey) return
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return
     const onMap = e.target === canvas
     const key = e.key
@@ -1510,30 +1783,40 @@ export function mount(root, api) {
     }
     if (onMap && key === 'Enter' && state.hover) {
       e.preventDefault()
-      useTool(state.tool === 'pan' ? 'inspect' : state.tool, state.hover)
+      useTool(objectsMode ? 'objects' : state.tool === 'pan' ? 'inspect' : state.tool, state.hover)
       return
     }
     if (key === 'Escape') {
-      if (state.stroke) cancelStroke(true)
-      else if (state.selection) select(null)
+      if (!objectsMode) {
+        if (state.stroke) cancelStroke(true)
+        else if (state.selection) select(null)
+      }
       return
     }
     if (e.altKey) return
     const lower = key.toLowerCase()
-    const tool = TOOLS.find(t => t.key.toLowerCase() === lower)
-    if (tool) { e.preventDefault(); setTool(tool.id); return }
     const layer = LAYERS.find(l => l.key.toLowerCase() === lower)
     if (layer) { e.preventDefault(); toggleLayer(layer.id); return }
     if (key === '+' || key === '=') { e.preventDefault(); zoomStep(1); return }
     if (key === '-' || key === '_') { e.preventDefault(); zoomStep(-1); return }
     if (key === '0') { e.preventDefault(); fit(); return }
+    if (objectsMode) return
+    const tool = TOOLS.find(t => t.key.toLowerCase() === lower)
+    if (tool) { e.preventDefault(); setTool(tool.id); return }
+    if (key === '[' || key === ']') {
+      const i = BRUSH_SIZES.indexOf(state.brushSize)
+      const next = BRUSH_SIZES[clamp(i + (key === ']' ? 1 : -1), 0, BRUSH_SIZES.length - 1)]
+      if (next != null) { e.preventDefault(); setBrushSize(next, true) }
+      return
+    }
     if (/^[1-9]$/.test(key)) {
-      const entry = legendEntries(room())[Number(key) - 1]
+      const entry = legendEntries(room(), activePalette())[Number(key) - 1]
       if (entry) { e.preventDefault(); selectChar(entry.char, true) }
     }
   }
 
   function onKeyUp(e) {
+    if (destroyed) return
     if (e.key === ' ' && spaceHeld) {
       spaceHeld = false
       el.classList.remove('is-pan-ready')
@@ -1542,7 +1825,15 @@ export function mount(root, api) {
   }
 
   function onBlur() {
+    if (destroyed) return
     if (spaceHeld) { spaceHeld = false; el.classList.remove('is-pan-ready') }
+  }
+
+  function onWindowResize() {
+    if (destroyed) return
+    layout()
+    if (state.needsFit) fit()
+    requestRender()
   }
 
   canvas.addEventListener('pointerdown', onDown)
@@ -1553,10 +1844,11 @@ export function mount(root, api) {
   canvas.addEventListener('wheel', onWheel, { passive: false })
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   scroller.addEventListener('scroll', requestRender, { passive: true })
-  swatchList.addEventListener('keydown', swatchKeys)
+  if (!objectsMode) swatchList.addEventListener('keydown', swatchKeys)
   el.addEventListener('keydown', onKey)
   el.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
+  window.addEventListener('resize', onWindowResize)
   const observer = new ResizeObserver(() => {
     if (destroyed) return
     layout()
@@ -1565,27 +1857,49 @@ export function mount(root, api) {
   })
   observer.observe(scroller)
 
+  function onObjectsRedraw() {
+    if (destroyed) return
+    const d = data()
+    const map = room()
+    state.arrivals = map ? arrivals(d.maps, d.story, d.roomId) : []
+    state.groups = map ? groupByFootprint(map.entities) : []
+    baseDirty = true
+    updateStatus()
+    requestRender()
+  }
+
   // ---------------------------------------------------------------- lifecycle
-  function refresh() {
+  function refresh(syncObjects = true) {
     if (destroyed) return
     if (state.stroke) { state.stroke = null; gesture = null }
     readTheme()
     const d = data()
     const map = room()
     const changed = d.roomId !== state.roomId
+    const nextSize = map ? mapSize(map) : { width: 0, height: 0 }
+    const resized = nextSize.width !== state.roomSize.width || nextSize.height !== state.roomSize.height
     state.roomId = d.roomId
+    state.roomSize = nextSize
+    if (changed || resized) state.needsFit = true
     if (changed) {
       state.selection = null
       state.hover = null
-      state.needsFit = true
+    } else if (resized) {
+      if (state.hover && (state.hover.x >= nextSize.width || state.hover.y >= nextSize.height)) state.hover = null
+      if (state.selection && (state.selection.x >= nextSize.width || state.selection.y >= nextSize.height)) state.selection = null
     }
     state.arrivals = map ? arrivals(d.maps, d.story, d.roomId) : []
     state.groups = map ? groupByFootprint(map.entities) : []
-    const legendKey = map ? `${d.roomId}|${map.indoor ? 1 : 0}|${JSON.stringify(map.legend ?? {})}` : ''
-    if (changed || legendKey !== state.legendKey) { state.legendKey = legendKey; renderPalette() } else { updateCounts(); updateCurrent() }
-    const sel = state.selection
-    if (sel && (!map || (sel.entityId && !(map.entities ?? []).some(e => e.id === sel.entityId)) ||
-      (sel.arrivalKey && !state.arrivals.some(a => a.key === sel.arrivalKey)))) state.selection = null
+    if (!objectsMode) {
+      const paletteChars = activePalette()
+      const legendKey = map
+        ? `${d.roomId}|${map.indoor ? 1 : 0}|${map.tileset ?? ''}|${map.outside ?? ''}|${JSON.stringify(paletteChars)}|${JSON.stringify(map.legend ?? {})}`
+        : ''
+      if (changed || legendKey !== state.legendKey) { state.legendKey = legendKey; renderPalette() } else { updateCounts(); updateCurrent() }
+      const sel = state.selection
+      if (sel && (!map || (sel.entityId && !(map.entities ?? []).some(e => e.id === sel.entityId)) ||
+        (sel.arrivalKey && !state.arrivals.some(a => a.key === sel.arrivalKey)))) state.selection = null
+    }
     const focus = state.focus
     state.focus = null
     renderObjects()
@@ -1594,45 +1908,61 @@ export function mount(root, api) {
     baseDirty = true
     layout()
     if (state.needsFit) fit()
-    if (changed && focus && map) {
+    if (!objectsMode && changed && focus && map) {
       state.selection = { x: focus.x, y: focus.y, entityId: focus.entityId }
       reveal(focus.x, focus.y, focus.w ?? 1, focus.h ?? 1)
       markObjects()
     }
     renderInspector()
+    if (objectsMode && syncObjects) objectsPanel?.refresh?.()
     updateStatus()
     requestRender()
   }
 
-  setTool('brush')
   for (const [lid, b] of layerButtons) b.setAttribute('aria-pressed', String(!!state.layers[lid]))
-  refresh()
+  if (objectsMode) {
+    el.dataset.tool = 'objects'
+    objectsPanel = mountObjects(side, api, { entityId, redraw: onObjectsRedraw, focusCell })
+    refresh(false)
+  } else {
+    setBrushSize(state.brushSize)
+    setTool('brush')
+    refresh()
+  }
 
-  loadArt().then(loaded => {
-    if (destroyed) return
-    art = loaded
-    baseDirty = true
-    drawSwatches()
-    renderInspector()
-    updateStatus()
-    requestRender()
-  }, error => {
-    if (destroyed) return
-    artFailed = true
-    console.warn('Tiles: game art failed to load.', error)
-    updateStatus()
-  })
+  if (!art) {
+    loadArt().then(loaded => {
+      if (destroyed) return
+      art = loaded
+      baseDirty = true
+      drawSwatches()
+      renderInspector()
+      updateStatus()
+      requestRender()
+    }, error => {
+      if (destroyed) return
+      artFailed = true
+      console.warn('Tiles: game art failed to load.', error)
+      updateStatus()
+    })
+  }
 
   return {
-    refresh,
+    refresh: () => refresh(true),
     destroy() {
       if (destroyed) return
       destroyed = true
       if (frame) cancelAnimationFrame(frame)
       frame = 0
       clearTimeout(noteTimer)
+      pointers.clear()
+      gesture = null
+      state.stroke = null
+      spaceHeld = false
       observer.disconnect()
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('resize', onWindowResize)
+      try { objectsPanel?.destroy?.() } finally { objectsPanel = null }
       el.remove()
     },
   }

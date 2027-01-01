@@ -297,9 +297,10 @@ function h(tag, props = {}, ...children) {
   return el
 }
 
-export function mount(root, api) {
+/** `options.entityId` opens that object in the current room, if it has anything to say. */
+export function mount(root, api, { entityId } = {}) {
   let index = null
-  let selectedRef = null
+  let selectedRef = entityId ? { kind: 'entity', roomId: api.get().roomId, entityId } : null
   let activePreviewKey = null
   let searchQuery = ''
   let lastRoomId = null
@@ -726,7 +727,8 @@ export function mount(root, api) {
     previewPane.append(h('p', { class: 'dlg-meta' }, 'V1 preview: on-screen text only.'))
   }
 
-  syncAll(false)
+  syncAll()
+  if (entityId) navList.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
 
   return {
     refresh() { syncAll(true) },

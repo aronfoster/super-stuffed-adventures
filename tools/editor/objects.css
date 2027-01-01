@@ -1,0 +1,57 @@
+/* SSA-23 Objects panel. Scoped to .ssa-objects. Colours come from editor.css. */
+.ssa-objects { display: flex; flex-direction: column; gap: .8rem; height: 100%; min-height: 0; overflow: auto; padding: .9rem; background: var(--paper); color: var(--ink);
+  font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; overscroll-behavior: contain; container: ssa-objects / inline-size; }
+.ssa-objects > * { flex: none; }
+.ssa-objects :is(h2, h3, p, ul) { margin: 0; }
+.ssa-objects h2 { font-size: 1.1rem; line-height: 1.25; }
+.ssa-objects h3 { margin-bottom: .35rem; color: var(--muted); font-size: .95rem; }
+.ssa-objects canvas { image-rendering: pixelated; object-fit: contain; }
+.ssa-objects small, .ssa-objects .so-hint { color: var(--muted); font-size: .9rem; }
+.ssa-objects :is(button, summary) { touch-action: manipulation; }
+.ssa-objects :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; }
+
+.ssa-objects .so-add, .ssa-objects .so-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.ssa-objects .so-add button { min-height: 52px; border-color: var(--ink); }
+.ssa-objects ul { display: grid; gap: .4rem; padding: 0; list-style: none; }
+.ssa-objects .so-row { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 56px; padding: .35rem .6rem; text-align: left; }
+.ssa-objects .so-row > :first-child { flex: none; width: 40px; height: 40px; font: 700 1.5rem/40px system-ui, sans-serif; text-align: center; }
+.ssa-objects .so-row span { min-width: 0; }
+.ssa-objects .so-row :is(strong, small) { display: block; line-height: 1.25; }
+.ssa-objects .so-row small { font-weight: 500; }
+
+.ssa-objects header { display: flex; align-items: center; gap: .8rem; }
+.ssa-objects header canvas { flex: none; width: 64px; height: 64px; }
+.ssa-objects .so-back { align-self: start; }
+.ssa-objects .so-field { display: grid; align-content: end; gap: .25rem; min-width: 0; font-weight: 700; }
+.ssa-objects .so-check { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 700; cursor: pointer; }
+.ssa-objects .so-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
+.ssa-objects fieldset { display: grid; gap: .6rem; min-width: 0; margin: 0; padding: .8rem 0 0; border: 0; border-top: 2px solid var(--line); }
+.ssa-objects legend { float: left; width: 100%; padding: 0; font-weight: 700; }
+.ssa-objects summary { display: flex; align-items: center; min-height: 44px; font-weight: 700; cursor: pointer; }
+.ssa-objects summary::before { content: '▸'; margin-right: .5rem; }
+.ssa-objects details[open] summary::before { content: '▾'; }
+
+.ssa-objects .so-sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: .4rem; }
+.ssa-objects .so-sprites button { display: grid; place-items: center; min-height: 60px; padding: 4px; }
+.ssa-objects .so-sprites canvas { width: 48px; height: 48px; }
+.ssa-objects .so-arrows { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: .35rem; }
+.ssa-objects .so-arrows button { padding-inline: 0; font-size: 1.2rem; }
+.ssa-objects .so-arrows [data-arrow=auto] { font-size: 1rem; }
+.ssa-objects [aria-pressed=true] { border-color: var(--ink); background: var(--accent); color: var(--accent-ink); }
+
+.ssa-objects .so-banner { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem .8rem;
+  border: 2px solid var(--ink); border-radius: 6px; background: var(--accent); color: var(--accent-ink); }
+.ssa-objects .so-error { color: var(--danger); font-weight: 700; }
+.ssa-objects .so-error:empty { display: none; }
+.ssa-objects .so-versions, .ssa-objects .so-dialogue { display: grid; gap: .5rem; }
+.ssa-objects .so-versions { padding: .7rem .8rem; border: 2px solid var(--line); border-radius: 6px; background: var(--panel); }
+.ssa-objects .so-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ssa-objects .so-primary { background: var(--accent); border-color: var(--ink); color: var(--accent-ink); }
+.ssa-objects .so-danger { border-color: var(--danger); color: var(--danger); }
+.ssa-objects .so-delete { display: grid; gap: .6rem; padding: .8rem; border: 2px solid var(--danger); border-radius: 6px; background: var(--panel); }
+.ssa-objects .so-delete ul { padding-left: 1.1rem; list-style: disc; }
+
+@container ssa-objects (min-width: 560px) {
+  .ssa-objects .so-add, .ssa-objects .so-pair { grid-template-columns: repeat(4, 1fr); }
+  .ssa-objects ul:has(.so-row) { grid-template-columns: 1fr 1fr; }
+}

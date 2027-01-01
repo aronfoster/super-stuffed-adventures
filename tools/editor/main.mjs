@@ -1,7 +1,8 @@
 import {
-  addRoom, connectedRooms, connectRooms, createDocument, exitSpots, findNotes, findProblems, gameData, nameLimit, names, openTiles, playtestState, readFile, sizes, talkers,
+  addRoom, connectedRooms, connectRooms, createDocument, exitSpots, findNotes, findProblems, gameData, nameLimit, names, limits, openTiles, playtestState, readFile, resizeRoom, sizes,
 } from './document.mjs'
-import { covers } from '../../src/engine/rules.ts'
+import { groundOf, legendOf, paletteOf, tilesetOf, tilesets, withOutside, withTileset } from './tilesets.mjs'
+import { LOTUS_OUTSIDES } from '../../src/art/lotus/lotusEnvironment.ts'
 import { canWriteFolders, chooseFolder, download } from './files.mjs'
 
 const $ = selector => document.querySelector(selector)
@@ -13,6 +14,7 @@ const fileList = list => list.map(name => `${name}.json`).join(' and ')
 let doc
 let roomId = 'sunlit_meadow'
 let tab = 'tiles'
+let lastEntity // Going between Objects and Dialogue stays on the same object.
 let mounted
 let modules
 let folder
@@ -105,9 +107,20 @@ const api = {
     roomId = id
     refresh()
   },
+  palette: () => paletteOf(doc.live.maps[roomId]),
+  showObjects: entityId => showTab('objects', entityId),
+  showDialogue(entityId) {
+    showTab('dialogue', entityId)
+    const entity = findEntity(entityId)
+    if (!entity?.use && !entity?.touch) message(`${entity?.name || entityId} has nothing to say yet.`)
+  },
 }
 
-function showTab(name) {
+const findEntity = id => doc.live.maps[roomId].entities.find(e => e.id === id)
+
+function showTab(name, entityId) {
+  if (entityId) lastEntity = entityId
+  else if (name !== 'tiles' && lastEntity && findEntity(lastEntity)) entityId = lastEntity
   flush()
   try {
     mounted?.destroy()
@@ -123,7 +136,7 @@ function showTab(name) {
   workspace.replaceChildren(root)
   try {
     if (modules[name] instanceof Error) throw modules[name]
-    mounted = modules[name].mount(root, api)
+    mounted = name === 'tiles' ? modules.tiles.mount(root, api) : modules[name].mount(root, api, { objects: name === 'objects', entityId })
   } catch (error) {
     broken(error)
   }
@@ -146,6 +159,7 @@ function update() {
     $(`#${id}`).disabled = !label || busy
     $(`#${id}`).title = label ? `${verb}: ${label}` : ''
   }
+  if (settings.matches(':popover-open')) showSettings()
   $('#connect-room').hidden = connectedRooms(maps).has(roomId)
   const dirty = doc.dirty()
   $('#saved').textContent = dirty.length ? `Unsaved: ${fileList(dirty)}` : 'No unsaved changes'
@@ -352,59 +366,168 @@ const openFiles = list => withFiles(async () => {
   message(changed ? 'Opened. Save keeps it, Undo goes back.' : 'That file matches what is already here.')
 })
 
+// ---------------------------------------------------------------- room settings
+
+const options = entries => entries.map(([value, textContent]) => el('option', { value, textContent }))
+const tilesetOptions = () => options(Object.entries(tilesets).map(([id, { name }]) => [id, name]))
+const tileOptions = entries => options(entries.map(([char, tile]) => [char, tile.asset.replace(/^tile\./, '').replaceAll(/[._]/g, ' ')]))
+
+const outsideNames = { water: 'Water', grass: 'Grass', sand: 'Sand', darkness: 'Darkness', floor: 'Wooden floor' }
+
+const settings = $('#settings')
+const setting = settings.elements
+setting.tileset.replaceChildren(...tilesetOptions())
+
+function showSettings() {
+  const map = doc.live.maps[roomId]
+  $('#settings-title').textContent = map.name
+  setting.tileset.value = tilesetOf(map)
+  setting.outside.replaceChildren(...options([['', map.indoor ? 'Usual (darkness)' : 'Usual (water)'], ...LOTUS_OUTSIDES.map(id => [id, outsideNames[id] ?? id])]))
+  // A choice from a newer file stays until someone picks another.
+  if (map.outside && !LOTUS_OUTSIDES.includes(map.outside)) setting.outside.append(...options([[map.outside, map.outside]]))
+  setting.outside.value = map.outside ?? ''
+  setting.width.value = map.tiles[0].length
+  setting.height.value = map.tiles.length
+  setting.width.max = setting.height.max = limits.side
+  const fill = setting.fill.value
+  const ground = paletteOf(map).map(char => [char, map.legend[char]])
+  setting.fill.replaceChildren(...tileOptions(ground))
+  setting.fill.value = ground.some(([char]) => char === fill) ? fill : ground.find(([, tile]) => !tile.solid)?.[0] ?? ground[0]?.[0]
+  settings.querySelector('.error').textContent = ''
+}
+
+/** Change the room behind the open settings. Each choice is one undo step. */
+function changeRoom(label, fn) {
+  if (!doc.edit(label, fn, { roomId })) return
+  refresh()
+  message(`${label}. Undo goes back.`)
+}
+
+settings.addEventListener('beforetoggle', event => {
+  if (event.newState !== 'open') return
+  flush()
+  showSettings()
+})
+setting.tileset.onchange = () => {
+  const id = setting.tileset.value
+  const original = JSON.parse(doc.base.maps)[roomId]
+  changeRoom(`Use ${tilesets[id].name} tiles`, ({ maps }) => { maps[roomId] = withTileset(maps[roomId], id, original) })
+}
+setting.outside.onchange = () => {
+  const { value } = setting.outside
+  changeRoom('Change outside the room', ({ maps }) => { maps[roomId] = withOutside(maps[roomId], value) })
+}
+settings.onsubmit = async event => {
+  event.preventDefault()
+  const size = { width: setting.width.valueAsNumber, height: setting.height.valueAsNumber, fill: setting.fill.value }
+  const { tiles } = doc.live.maps[roomId]
+  const resize = files => resizeRoom(files, roomId, size)
+  try {
+    resize(structuredClone(doc.live))
+    if (size.width < tiles[0].length || size.height < tiles.length) {
+      const choice = await ask('Make this room smaller?', paragraphs(
+        `The room goes from ${tiles[0].length} by ${tiles.length} tiles to ${size.width} by ${size.height}. Tiles painted past the new edges are removed.`,
+        'Undo brings them back.',
+      ), { cancel: 'Keep the size', resize: 'Make it smaller' })
+      if (choice !== 'resize') return
+    }
+    changeRoom(`Resize to ${size.width} by ${size.height}`, resize)
+  } catch (error) {
+    settings.querySelector('.error').textContent = error.message
+  }
+}
+
 // ---------------------------------------------------------------- new room
 
 const roomDialog = $('#room-dialog')
 const roomForm = $('#room-dialog form')
 const fields = roomForm.elements
+fields.tileset.replaceChildren(...tilesetOptions())
 
-function showTemplate() {
-  const map = doc.live.maps[fields.template.value]
-  fields.fill.replaceChildren(...openTiles(map).map(([value, tile]) => el('option', {
-    value, textContent: tile.asset.replace(/^tile\./, '').replaceAll(/[._]/g, ' '),
-  })))
-  const least = sizes(map.indoor)
+function showTileset() {
+  const id = fields.tileset.value
+  const { indoor } = tilesets[id]
+  fields.fill.replaceChildren(...tileOptions(openTiles(legendOf(id))))
+  fields.fill.value = groundOf(id)
+  const least = sizes(indoor)
   for (const name of ['width', 'height']) {
     fields[name].min = least[name]
-    fields[name].max = least.max
+    fields[name].max = limits.side
   }
-  fields.width.value = map.indoor ? 14 : 24
-  fields.height.value = map.indoor ? 11 : 16
+  fields.width.value = indoor ? 14 : 24
+  fields.height.value = indoor ? 11 : 16
 }
 
-/** A small map of the other room. Only tiles that can safely take an exit are buttons. */
+/** A small map of the other room, drawn as one picture so that large rooms stay quick. */
 let spot
+let spots
+const spotMap = $('#spots canvas')
+
 function showSpots() {
   const from = fields.from.value
-  const map = doc.live.maps[from]
-  const grid = $('#spots')
   spot = null
+  spots = null
+  fields.column.value = fields.row.value = ''
   $('#way-in').hidden = !from
-  grid.replaceChildren()
   if (!from) return
-  const free = new Map(exitSpots(doc.live, from).map(spot => [`${spot.x},${spot.y}`, spot]))
-  const say = text => { $('#way-in-text').textContent = text }
-  say(free.size ? `Pick a tile in ${map.name} that leads to the new place. Pale tiles are free.` : `${map.name} has no free tile for a way in.`)
-  grid.style.gridTemplateColumns = `repeat(${map.tiles[0].length}, 1fr)`
-  const cells = new Map()
-  map.tiles.forEach((row, y) => [...row].forEach((char, x) => {
-    const place = free.get(`${x},${y}`)
-    const cell = place ? el('button', {
-      type: 'button', ariaLabel: `Column ${x}, row ${y}`, ariaPressed: 'false',
-      onclick() {
-        for (const other of cells.values()) {
-          other.classList.remove('back')
-          if (other.ariaPressed) other.ariaPressed = 'false'
-        }
-        cell.ariaPressed = 'true'
-        cells.get(`${place.back.x},${place.back.y}`).classList.add('back')
-        spot = place
-        say(`The way in is at column ${x}, row ${y}. Baba comes back to the teal tile beside it.`)
-      },
-    }) : el('i', { className: map.legend[char]?.solid ? 'solid' : map.entities.some(e => covers(e, x, y)) ? 'taken' : '' })
-    cells.set(`${x},${y}`, cell)
-    grid.append(cell)
-  }))
+  const map = doc.live.maps[from]
+  const width = map.tiles[0].length, height = map.tiles.length
+  spots = { map, width, height, free: new Map(exitSpots(doc.live, from).map(spot => [`${spot.x},${spot.y}`, spot])) }
+  // Show the whole room if it fits. Large rooms scroll, so a tile is never too small to tap.
+  spots.cell = Math.max(14, Math.min(32, Math.floor($('#spots').clientWidth / width), Math.floor(innerHeight / 2 / height)))
+  fields.column.max = width - 1
+  fields.row.max = height - 1
+  fields.column.min = fields.row.min = 0
+  $('#way-in-text').textContent = spots.free.size
+    ? `Pick a tile in ${map.name} that leads to the new place. Pale tiles are free.` : `${map.name} has no free tile for a way in.`
+  drawSpots()
+  $('#spots').scrollTo((width * spots.cell - $('#spots').clientWidth) / 2, (height * spots.cell - $('#spots').clientHeight) / 2)
+}
+
+function drawSpots() {
+  const { map, width, height, cell, free } = spots
+  const ratio = width * height * cell * cell > 4_000_000 ? 1 : window.devicePixelRatio || 1
+  spotMap.width = Math.round(width * cell * ratio)
+  spotMap.height = Math.round(height * cell * ratio)
+  spotMap.style.width = `${width * cell}px`
+  spotMap.style.height = `${height * cell}px`
+  spotMap.dataset.cell = cell
+  const ctx = spotMap.getContext('2d')
+  ctx.scale(ratio, ratio)
+  const paint = (x, y, color, w = 1, h = 1) => {
+    ctx.fillStyle = color
+    ctx.fillRect(x * cell, y * cell, w * cell - 1, h * cell - 1)
+  }
+  ctx.fillStyle = '#c9d8b2'
+  ctx.fillRect(0, 0, width * cell, height * cell)
+  map.tiles.forEach((row, y) => [...row].forEach((char, x) =>
+    paint(x, y, map.legend[char]?.solid ? '#55787c' : free.has(`${x},${y}`) ? '#f7efd2' : '#d9e6c4')))
+  for (const e of map.entities) paint(e.x, e.y, '#b98a5a', e.w, e.h)
+  if (!spot) return
+  paint(spot.back.x, spot.back.y, '#1b7f8c')
+  paint(spot.x, spot.y, '#f2b63c')
+  ctx.strokeStyle = '#17333b'
+  ctx.lineWidth = 3
+  ctx.strokeRect(spot.x * cell + 1, spot.y * cell + 1, cell - 3, cell - 3)
+}
+
+function pickSpot(x, y) {
+  spot = spots.free.get(`${x},${y}`) ?? null
+  fields.column.value = x
+  fields.row.value = y
+  $('#way-in-text').textContent = spot
+    ? `The way in is at column ${x}, row ${y}. Baba comes back to the teal tile beside it.`
+    : `Column ${x}, row ${y} cannot take a way in. Pale tiles are free.`
+  drawSpots()
+}
+
+spotMap.onclick = ({ offsetX, offsetY }) => pickSpot(...[offsetX, offsetY].map(at => Math.floor(at / spots.cell)))
+fields.column.onchange = fields.row.onchange = () => {
+  const x = fields.column.valueAsNumber, y = fields.row.valueAsNumber
+  if (Number.isNaN(x) || Number.isNaN(y)) return
+  pickSpot(x, y)
+  const view = $('#spots')
+  view.scrollTo((x + .5) * spots.cell - view.clientWidth / 2, (y + .5) * spots.cell - view.clientHeight / 2)
 }
 
 /** Make a new room, or join the current one if nothing leads to it. */
@@ -421,21 +544,16 @@ function openRoomDialog(creating) {
   fields.from.replaceChildren(...creating ? [el('option', { value: '', textContent: 'Nowhere yet (playtest only)' })] : [], ...rooms)
   if (creating) {
     fields.name.maxLength = nameLimit
-    fields.template.replaceChildren(...Object.entries(maps).map(([value, map]) => el('option', { value, textContent: map.name })))
-    fields.template.value = roomId
-    fields.talker.replaceChildren(el('option', { value: '', textContent: 'Nobody yet' }),
-      ...talkers(maps).map(({ id, name }) => el('option', { value: id, textContent: name })))
-    fields.text.closest('label').hidden = true
-    showTemplate()
+    fields.tileset.value = tilesetOf(maps[roomId])
+    showTileset()
   }
-  showSpots()
   roomDialog.showModal()
+  showSpots()
   fields[creating ? 'name' : 'from'].focus()
 }
 
-fields.template.onchange = showTemplate
+fields.tileset.onchange = showTileset
 fields.from.onchange = showSpots
-fields.talker.onchange = () => { fields.text.closest('label').hidden = !fields.talker.value }
 roomForm.querySelector('[value=cancel]').onclick = () => roomDialog.close()
 roomForm.onsubmit = event => {
   event.preventDefault()
@@ -447,7 +565,7 @@ roomForm.onsubmit = event => {
     doc.edit(creating ? 'New room' : 'Connect room', files => {
       if (!creating) return connectRooms(files, { from, x: spot.x, y: spot.y, to: id })
       id = addRoom(files, {
-        name: fields.name.value, template: fields.template.value, fill: fields.fill.value, talker: fields.talker.value, text: fields.text.value,
+        name: fields.name.value, tileset: fields.tileset.value, fill: fields.fill.value,
         width: fields.width.valueAsNumber, height: fields.height.valueAsNumber, from, x: spot?.x, y: spot?.y,
       })
     }, { roomId })
@@ -565,7 +683,8 @@ try {
   }
   doc = createDocument(Object.fromEntries(await Promise.all(names.map(load))))
   const loaded = await Promise.allSettled([import('./tiles.mjs'), import('./dialogue.mjs')])
-  modules = Object.fromEntries(['tiles', 'dialogue'].map((name, i) => [name, loaded[i].value ?? new Error(loaded[i].reason.message)]))
+  const [tiles, dialogue] = loaded.map(({ value, reason }) => value ?? new Error(reason.message))
+  modules = { tiles, objects: tiles, dialogue }
   const claimed = await claimDrafts()
   if (claimed) await restoreDraft()
   keepDrafts = claimed
@@ -573,7 +692,7 @@ try {
   refresh()
   showTab(tab)
   if (!claimed) message('The editor is open in another tab. Use one tab, or changes here could be lost if it closes.', true)
-  else if (!$('#message').textContent) message(`${doc.live.maps[roomId].name} is open. Paint its tiles, or choose Dialogue to edit what people say.`)
+  else if (!$('#message').textContent) message(`${doc.live.maps[roomId].name} is open. Paint its tiles, add people and things in Objects, or edit what they say in Dialogue.`)
 } catch (error) {
   console.error(error)
   message(`The editor could not start. ${error.message}`, true)

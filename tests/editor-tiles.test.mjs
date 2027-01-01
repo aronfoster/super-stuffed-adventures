@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  applyCells, arrivals, blocksWalking, commitCells, createStroke, entitiesAt, entityKind, extendStroke,
+  BRUSH_SIZES, applyCells, arrivals, blocksWalking, brushCells, commitCells, createStroke, entitiesAt, entityKind, extendStroke,
   findTravel, floodCells, groupByFootprint, legendEntries, lineCells, mapSize, mount,
-  previewTiles, tileInfo, tileLabel,
+  previewTiles, swatchTerrainView, terrainView, tileInfo, tileLabel,
 } from '../tools/editor/tiles.mjs'
 
 // Synthetic rooms only: fictional IDs, no game content.
@@ -144,4 +144,85 @@ test('entities, entrances and arrivals are found for inspection', () => {
   assert.deepEqual(findTravel(data.maps.beta.entities[0]), [{ map: 'alpha', x: 4, y: 1, dir: 'left' }])
   const list = arrivals(data.maps, data.story, 'alpha')
   assert.deepEqual(list.map(a => [a.fromMap, a.fromId, a.x, a.y]), [['beta', 'exit_beta_west', 4, 1], [null, 'scene_test', 1, 1]])
+})
+
+test('square brush footprints include 1x1, 3x3, 5x5 and wider and clip cleanly at room edges', () => {
+  assert.ok(BRUSH_SIZES.includes(1) && BRUSH_SIZES.includes(3) && BRUSH_SIZES.includes(5))
+  assert.ok(BRUSH_SIZES.some(n => n > 5))
+  assert.deepEqual(brushCells(2, 2, 1), [[2, 2]])
+  assert.equal(brushCells(5, 5, 3).length, 9)
+  assert.equal(brushCells(5, 5, 5).length, 25)
+  assert.equal(brushCells(5, 5, 7).length, 49)
+
+  // Corner clipping on a 6x4 room.
+  const corner3 = brushCells(0, 0, 3, { width: 6, height: 4 })
+  assert.deepEqual(corner3, [[0, 0], [1, 0], [0, 1], [1, 1]])
+  const outsideEdge = brushCells(-1, 1, 3, { width: 6, height: 4 })
+  assert.deepEqual(outsideEdge, [[0, 0], [0, 1], [0, 2]])
+  const corner5 = brushCells(5, 3, 5, { width: 6, height: 4 })
+  assert.equal(corner5.length, 9)
+  assert.ok(corner5.every(([x, y]) => x >= 3 && x < 6 && y >= 1 && y < 4))
+})
+
+test('wide brush drag clips edges and commits as one undoable edit', () => {
+  const data = world()
+  const api = fakeApi(data)
+  const map = data.maps.alpha
+  const stroke = createStroke('p', 3)
+  extendStroke(stroke, mapSize(map), 0, 0)
+  extendStroke(stroke, mapSize(map), 3, 0)
+  assert.equal(stroke.cells.size, 10)
+  const n = commitCells(api, 'alpha', stroke.cells.values(), k => `Paint ${k}`)
+  assert.equal(n, 10)
+  assert.equal(api.edits.length, 1)
+  assert.deepEqual(map.tiles, ['ppppp~', 'ppppp~', '~.pp,~', '~~~~~~'])
+})
+
+test('128x128 synthetic room paints and fills cleanly in one stroke', () => {
+  const width = 128, height = 128
+  const map = {
+    name: 'Large Synthetic Room',
+    tiles: Array.from({ length: height }, () => ','.repeat(width)),
+    legend: { ',': { asset: 'tile.grass' }, p: { asset: 'tile.path', rate: 0.5 } },
+    entities: [],
+  }
+  const data = { roomId: 'big', maps: { big: map }, story: { scenes: {} } }
+  const api = fakeApi(data)
+  assert.deepEqual(mapSize(map), { width: 128, height: 128 })
+
+  const stroke = createStroke('p', 5)
+  extendStroke(stroke, { width, height }, 0, 0)
+  extendStroke(stroke, { width, height }, 60, 40)
+  const n = commitCells(api, 'big', stroke.cells.values(), k => `Paint ${k}`)
+  assert.ok(n > 400)
+  assert.equal(api.edits.length, 1)
+  assert.equal(map.tiles[0][0], 'p')
+  assert.equal(map.tiles[40][60], 'p')
+  assert.equal(map.tiles[127][127], ',')
+  assert.equal(floodCells(map.tiles, 0, 0).length, n)
+})
+
+test('legendEntries respects active api.palette order and terrain views forward tileset and outside', () => {
+  const map = {
+    ...world().maps.alpha,
+    tileset: 'lotus_grove',
+    outside: 'grass',
+  }
+  const active = legendEntries(map, ['p', ',', 'p', 'missing'])
+  assert.deepEqual(active.map(e => e.char), ['p', ','])
+  assert.deepEqual(active.map(e => e.count), [2, 3])
+
+  const view = terrainView(map)
+  assert.equal(view.tileset, 'lotus_grove')
+  assert.equal(view.outside, 'grass')
+  assert.equal(view.indoor, false)
+
+  const mini = swatchTerrainView(map, ',')
+  assert.equal(mini.tileset, 'lotus_grove')
+  assert.equal(mini.outside, 'grass')
+  assert.deepEqual(mini.tiles, [',,,', ',,,', ',,,'])
+
+  const plain = terrainView(world().maps.alpha)
+  assert.equal('tileset' in plain, false)
+  assert.equal('outside' in plain, false)
 })

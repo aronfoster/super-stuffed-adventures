@@ -49,21 +49,32 @@ To diagnose a play session, append `#debug` to the game URL, enable **Verbose** 
 
 ### Edit rooms and dialogue
 
-Run `npm run dev:editor` to paint tiles and edit dialogue without touching JSON. It opens `/tools/editor.html` in your browser. Chrome or Edge on a computer can save straight into the game.
+Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without touching JSON. It opens `/tools/editor.html` in your browser. Chrome or Edge on a computer can save straight into the game.
 
-1. Choose a **Room**, then **Tiles** or **Dialogue**. **New room** makes one with another room's tiles. It can add someone to talk to and a way in from a room you choose, with an exit back.
+1. Choose a **Room**, then **Tiles**, **Objects** or **Dialogue**. **New room** makes one from a tileset and size you pick. It can add a way in from a room you choose, with an exit back. Add people and things to it in **Objects**.
 2. Choose **Playtest** to try unsaved changes in the real game. Baba starts in the current room, just after the opening story. Playtest saves are thrown away. **Back to editor** returns to your work.
 3. Choose **Save**. The first time, pick this checkout or its `src/data` folder and allow changes. Only `maps.json` and `story.json` are written, and unchanged lines stay as they were.
 4. Look at the checks in the bottom corner, then run `npm test` before sharing.
 
+- **Brush sizes** from 1×1 to 7×7 are beside the paint tools. One drag is one undo step.
+- **Room settings** changes the tileset, the terrain outside the room and the size. Each change shows at once and is one undo step.
 - **Undo** covers every edit, including New room and opened files. Ctrl+Z, Ctrl+Shift+Z and Ctrl+S work too.
 - **If a file changed outside the editor,** Save stops and asks. You can load the newer file, download your version or keep editing. Loading it leaves your version one Undo away.
 - **Unsaved work** is kept in this browser and comes back when you reopen the editor. Use one editor tab at a time.
 - **In other browsers,** Save becomes **Download**. Put the downloaded files in `src/data`. **Files › Open JSON files** brings them back into any editor as one undoable change.
 - **Every room needs a way in.** You can paint and playtest a room without one, but `npm test` and `npm run build` fail until something leads there. Save warns you first. Choose the room, then **Connect room**, to add a pair of exits.
-- **Not in the editor yet:** moving or adding other people, objects and exits, resizing rooms, deleting rooms, conditions, battles and the opening scene.
+- **Not in the editor yet:** deleting rooms, conditions, battles and the opening scene.
 
-The editor is excluded from the production build. Its code is in [`tools/editor/`](tools/editor/): `main.mjs` is the shell, `document.mjs` holds the data, undo and checks, and `tiles.mjs` and `dialogue.mjs` are the two tabs.
+**Tilesets** are named after the rooms they came from: Driftwood Cove, Honeyblossom Village, The Boathouse, Breezeclover Meadow and Signal Hill. A tileset sets the tiles you can paint with, the mood (night on Signal Hill) and whether the room is indoors.
+
+- `maps.json` stores the choice as `tileset`: `harbor_cove`, `lotus_village`, `teahouse_interior`, `sunlit_meadow` or `lotus_grove`. Rooms without one are matched by the tiles in their `legend`. The sets are fixed in `tools/editor/tilesets.mjs`, so editing one room never changes what another offers.
+- Each kind of tile has one letter in every set, such as `w` for water and `p` for path. A room that already uses another letter keeps it, as Driftwood Cove does with `~` for water. If an imported tile has taken a letter, the new tile gets a free one.
+- Switching never repaints anything. Tiles the new set lacks keep their letter, look and walking rules, and stay in the palette while the room uses them. Hand-made tiles always stay. If you paint nothing in between, switching back leaves nothing to save.
+- `outside` is `water`, `grass`, `sand`, `darkness` or `floor`. Leave it out for the usual: darkness indoors, water elsewhere.
+
+**Room size** can be up to 250 tiles on a side and 16,384 tiles in total, such as 128 by 128. The game draws a whole room as one picture, and this keeps it near 17 MB and under 4,096 pixels a side for tablets. Resizing adds or removes space at the right and bottom, so nothing moves. It asks before removing painted tiles and refuses to cut off an object or a place where people arrive.
+
+The editor is excluded from the production build. Its code is in [`tools/editor/`](tools/editor/): `main.mjs` is the shell, `document.mjs` holds the data, undo and checks, and `tilesets.mjs` lists the tilesets. `tiles.mjs` draws the map for the Tiles and Objects tabs, `objects.mjs` is the Objects panel, and `dialogue.mjs` is the Dialogue tab.
 
 ### Manual battle testing
 
