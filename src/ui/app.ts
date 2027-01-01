@@ -40,6 +40,8 @@ export class App {
   /** Includes a menu requested while the current tile is still animating. */
   private menuOpen = false
   private walking = false
+  private endWarningPause?: () => void
+  private hudResize?: ResizeObserver
   private heldArrows = new Set<string>()
   private pendingArrow?: number
   /** Newest tap made during a walk. */
@@ -105,6 +107,8 @@ export class App {
   }
 
   private mount(...content: (Node | null)[]) {
+    this.hudResize?.disconnect()
+    this.hudResize = undefined
     this.parts.ui.replaceChildren(...content.filter(node => node !== null))
     this.shownAt = performance.now()
   }
@@ -256,6 +260,7 @@ export class App {
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     if (this.walking) {
       this.redirect = to
+      this.endWarningPause?.()
       return
     }
     this.walking = true
@@ -266,12 +271,9 @@ export class App {
         if (!route) break
         // A blocked diagonal key press must not start a detour. Taps can still redirect us.
         if (singleStep && goal === to && route.steps.length && (route.steps[0].x !== to.x || route.steps[0].y !== to.y)) break
-        // A long walk can change terrain and warning level before the next full render.
-        await follow(session, this.parts.renderer, route, () => this.redirect !== null || this.menuOpen, ({ danger }) => {
-          const panel = this.parts.ui.querySelector<HTMLElement>('.danger')
-          if (panel && danger && (panel.dataset.level !== danger.level || Number(panel.dataset.rate) !== danger.rate))
-            panel.replaceWith(dangerPanel(danger))
-        })
+        await follow(session, this.parts.renderer, route,
+          () => this.redirect !== null || this.menuOpen,
+          ({ danger }, more) => this.updateDanger(danger, more))
         if (this.session !== session || session.view().mode !== 'explore') break
         // Put the picture back in step with the engine before the next leg.
         this.parts.renderer.showMap(session.view())
@@ -285,6 +287,23 @@ export class App {
     if (this.menuOpen && session.view().mode === 'explore') return this.showMenu(session)
     this.menuOpen = false
     this.render()
+  }
+
+  /** A long walk can change terrain and warning level before the next full render. */
+  private updateDanger(danger: GameView['danger'], more: boolean) {
+    const panel = this.parts.ui.querySelector<HTMLElement>('.hud .danger')
+    if (!panel || !danger || (panel.dataset.level === danger.level && Number(panel.dataset.rate) === danger.rate)) return
+    panel.replaceWith(dangerPanel(danger))
+    // At one tile per frame the whole warning could disappear before the player can react.
+    if (!more || danger.level !== 'near' || panel.dataset.level === 'near' || !wantsLessMotion(this.settings)) return
+    return new Promise<void>(resolve => {
+      this.endWarningPause = () => {
+        clearTimeout(timer)
+        this.endWarningPause = undefined
+        resolve()
+      }
+      const timer = window.setTimeout(this.endWarningPause, 1200)
+    })
   }
 
   private clearArrows() {
@@ -357,11 +376,28 @@ export class App {
     renderer.setInputEnabled(view.mode === 'explore' && !this.menuOpen)
     // Talking covers more of the screen, so whoever is speaking moves up into view.
     const talking = view.mode === 'say' || view.mode === 'choice'
-    renderer.setInsets({ top: talking ? 0 : 88, right: 0, bottom: talking ? Math.min(300, innerHeight * 0.36) : 84, left: 0 })
+    if (view.mode !== 'explore') {
+      renderer.setInsets({ top: talking ? 0 : 88, right: 0, bottom: talking ? Math.min(300, innerHeight * 0.36) : 84, left: 0 })
+    }
     const next = () => this.advance({ t: 'next' })
     const backdrop = view.backdrop ? picture(art.getBattleBackdrop(view.backdrop), 'cutscene') : null
     switch (view.mode) {
-      case 'explore': this.mount(hud(view, art, () => this.menu()), this.arrival(view)); break
+      case 'explore': {
+        const overlay = hud(view, art, () => this.menu())
+        this.mount(overlay, this.arrival(view))
+        // Large text can push the warning onto a second row or wrap the goal.
+        const header = overlay.querySelector('.hud-top')!
+        const goal = overlay.querySelector('.goal')!
+        const fit = () => renderer.setInsets({
+          top: Math.ceil(header.getBoundingClientRect().bottom), right: 0,
+          bottom: Math.ceil(innerHeight - goal.getBoundingClientRect().top), left: 0,
+        })
+        fit()
+        this.hudResize = new ResizeObserver(fit)
+        this.hudResize.observe(header)
+        this.hudResize.observe(goal)
+        break
+      }
       case 'card': this.mount(backdrop, card(view.card!, next)); this.focus('.next'); break
       case 'shop':
         this.mount(createShop({ view: () => session.view(), send: action => session.send(action), notify: text => this.notify(text) },
@@ -386,6 +422,7 @@ export class App {
     const session = this.session
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     this.menuOpen = true
+    this.endWarningPause?.()
     if (!this.walking) this.showMenu(session)
   }
 

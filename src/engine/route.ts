@@ -1,5 +1,5 @@
 import { DIRECTIONS, type GameData, type GameState, type Point, type Route, type RoutePreference } from './types.ts';
-import { canStep, covers, distanceTo, holds, present, stepCost, tappable, terrainRate } from './rules.ts';
+import { canStep, covers, distanceTo, hasDirectTravel, present, stepCost, tappable, terrainRate, touchSteps } from './rules.ts';
 
 interface Node {
   point: Point;
@@ -18,7 +18,7 @@ export function findRoute(data: GameData, s: GameState, x: number, y: number, pr
   const cheapest = preference === 'roads' ? Math.min(...Object.values(map.legend).map(tile => tile.rate ?? 1)) : 1;
   const estimate = (p: Point) => cheapest * Math.max(0, distanceTo(goal, p.x, p.y) - (target ? 1 : 0));
   // Never leave the map by accident on the way somewhere else.
-  const exits = entities.filter((e) => e.touch?.find((b) => holds(b.when, s))?.steps.some((step) => step.t === 'travel'));
+  const exits = entities.filter((e) => hasDirectTravel(touchSteps(e, s)));
 
   const start: Point = { x: s.at.x, y: s.at.y };
   const key = (p: Point) => `${p.x},${p.y}`;

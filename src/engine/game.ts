@@ -1,5 +1,5 @@
 import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, RoutePreference, SaveFile, Step } from './types.ts';
-import { addItem, addXp, canStep, clampHero, covers, distanceTo, encounterDue, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepCost, stepDirection, tappable, terrainRate, wildZone, wornItem } from './rules.ts';
+import { addItem, addXp, canStep, clampHero, covers, distanceTo, encounterDue, hasDirectTravel, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepCost, stepDirection, tappable, terrainRate, touchSteps, wildZone, wornItem } from './rules.ts';
 import { heroCommand, lessonXp, must, Rejected, runTurns, startBattle } from './battle.ts';
 import type { Context } from './battle.ts';
 import { findRoute } from './route.ts';
@@ -186,13 +186,19 @@ function step(c: Context, x: number, y: number) {
   Object.assign(s.at, { x, y, dir });
   c.events.push({ t: 'moved', to: { x, y }, dir });
 
+  let scriptedTouch = false;
   for (const e of present(map, s)) {
-    const branch = covers(e, x, y) && e.touch?.find((b) => holds(b.when, s));
-    if (branch) s.queue.push(...structuredClone(branch.steps));
+    if (!covers(e, x, y)) continue;
+    const steps = touchSteps(e, s);
+    if (!steps?.length) continue;
+    s.queue.push(...structuredClone(steps));
+    // Leave non-exit touches and scripts that can queue their own battle in charge.
+    scriptedTouch ||= !hasDirectTravel(steps)
+      || steps.some(({ t }) => t === 'battle' || t === 'if' || t === 'run' || t === 'choice');
   }
   // Charge the exit tile on the departing map. If a battle starts, the checkpoint
   // keeps the crossing queued behind it. Give other scripted touches priority.
-  if (s.queue.length && s.queue[0].t !== 'travel') return;
+  if (scriptedTouch) return;
   const zone = wildZone(map, s);
   if (!zone) return;
   const before = s.danger;

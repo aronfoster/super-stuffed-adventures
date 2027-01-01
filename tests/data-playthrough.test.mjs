@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Game, checkData, loadSave } from '../src/engine/index.ts'
 import { data } from '../src/data/index.ts'
 import { resumeStory } from '../src/data/resume.ts'
+import { lotusState } from './helpers/lotus.mjs'
 
 function drainStory(game, choices = []) {
   let guard = 0
@@ -98,26 +99,57 @@ test('engine checkData reports zero problems', () => {
   assert.deepEqual(checkData(data), [])
 })
 
-test('crossings count as road steps and Continue completes an interrupted crossing exactly once', () => {
-  const game = new Game(data, { random: () => 0.999 })
-  drainStory(game)
-  const state = structuredClone(game.state)
+test('flags before travel still count the road exit and Continue finishes the crossing exactly once', () => {
+  const variant = structuredClone(data)
+  const villageExit = variant.maps.lotus_village.entities.find(e => e.id === 'exit_village_west').touch[0].steps
+  const meadow = variant.maps.sunlit_meadow
+  const meadowExit = meadow.entities.find(e => e.id === 'exit_meadow_east').touch[0].steps
+  // Make the landing tile grass so its rate differs from the road exit.
+  meadow.tiles[10] = meadow.tiles[10].slice(0, 26) + ',' + meadow.tiles[10].slice(27)
+  villageExit.unshift({ t: 'flag', flag: 'left_village' })
+  meadowExit.unshift({ t: 'flag', flag: 'left_meadow' })
+  meadowExit.push({ t: 'safe' })
+  assert.deepEqual(checkData(variant), [])
+
+  const state = lotusState()
   state.at = { map: 'lotus_village', x: 1, y: 10, dir: 'left' }
   state.flags.push('met_nori')
   state.danger = 47
-  const walking = new Game(data, { state, random: () => 0.999 })
+  const walking = new Game(variant, { state, random: () => 0.999 })
   walking.dispatch({ t: 'step', to: { x: 0, y: 10 } })
   assert.equal(walking.state.at.map, 'sunlit_meadow')
+  assert.ok(walking.state.flags.includes('left_village'))
   assert.equal(walking.state.danger, 47.5)
   walking.dispatch({ t: 'step', to: { x: 27, y: 10 } })
   assert.equal(walking.state.at.map, 'sunlit_meadow')
-  assert.ok(data.maps.sunlit_meadow.wild[0].encounters.includes(walking.state.battle.encounter))
-  const continued = new Game(data, { state: loadSave(walking.save(), data), random: () => 0.5 })
+  assert.ok(!walking.state.flags.includes('left_meadow'))
+  assert.ok(meadow.wild[0].encounters.includes(walking.state.battle.encounter))
+  const saved = loadSave(walking.save(), variant)
+  assert.deepEqual(saved.queue.slice(1), meadowExit)
+  const continued = new Game(variant, { state: saved, random: () => 0.5 })
   assert.equal(continued.state.battle.encounter, walking.state.battle.encounter)
   fightToWin(continued)
   assert.deepEqual(continued.state.at, { map: 'lotus_village', x: 1, y: 10, dir: 'right' })
+  assert.deepEqual(continued.state.safe, continued.state.at)
+  assert.ok(continued.state.flags.includes('left_meadow'))
   assert.equal(continued.state.danger, 0)
   assert.equal(continued.view().mode, 'explore')
+})
+
+test('a scripted fight on an exit takes priority over a wild encounter', () => {
+  const variant = structuredClone(data)
+  const meadowExit = variant.maps.sunlit_meadow.entities.find(e => e.id === 'exit_meadow_east').touch[0].steps
+  const encounter = 'practice_sparring'
+  meadowExit.unshift({ t: 'flag', flag: 'left_meadow' }, { t: 'battle', encounter })
+  const scripted = new Game(variant, {
+    state: { ...lotusState(), flags: ['met_nori'], at: { map: 'sunlit_meadow', x: 26, y: 10, dir: 'right' }, danger: 47.5 },
+    random: () => 0.999,
+  })
+  const events = scripted.dispatch({ t: 'step', to: { x: 27, y: 10 } })
+  assert.deepEqual(events.filter(e => e.t === 'battle'), [{ t: 'battle', encounter }])
+  assert.ok(scripted.state.flags.includes('left_meadow'))
+  assert.deepEqual(scripted.state.queue, meadowExit.slice(1))
+  assert.equal(scripted.state.danger, 47.5)
 })
 
 test('even the early-repair route with the latest possible rolls meets an enemy before the Gate', () => {

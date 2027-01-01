@@ -1,5 +1,5 @@
 import { DIRECTIONS, type Point } from './types.ts';
-import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, WildZone } from './types.ts';
+import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, Step, WildZone } from './types.ts';
 
 const STAT_NAMES: StatName[] = ['hp', 'mp', 'attack', 'defense', 'speed'];
 
@@ -91,6 +91,10 @@ export const covers = (e: EntityDef, x: number, y: number) =>
   x >= e.x && y >= e.y && x < e.x + (e.w ?? 1) && y < e.y + (e.h ?? 1);
 
 export const present = (map: MapDef, s: GameState) => map.entities.filter((e) => holds(e.when, s));
+
+export const touchSteps = (e: EntityDef, s: GameState) => e.touch?.find((b) => holds(b.when, s))?.steps;
+
+export const hasDirectTravel = (steps: Step[] | undefined) => steps?.some((step) => step.t === 'travel') ?? false;
 
 export const tileAt = (map: MapDef, x: number, y: number) => map.legend[map.tiles[y]?.[x]];
 

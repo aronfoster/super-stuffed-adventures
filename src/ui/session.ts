@@ -53,14 +53,17 @@ export class Session {
 /** Walks a route, letting the engine approve each tile, then interacts if the route asks for it. */
 export async function follow(
   session: Session, renderer: Pick<MapRenderer, 'walk'>, route: Route, interrupted: () => boolean = () => false,
-  onStep?: (view: GameView) => void,
+  onStep?: (view: GameView, more: boolean) => void | Promise<void>,
 ): Promise<GameEvent[]> {
   const events: GameEvent[] = []
   const savingStoppedAtStart = session.savingStopped
   let stopped = false
-  if (route.steps.length) {
-    await renderer.walk(route.steps, to => {
+  let next = 0
+  while (next < route.steps.length) {
+    let pause: Promise<void> | undefined
+    await renderer.walk(route.steps.slice(next), to => {
       if (stopped) return false
+      next++
       const latest = session.send({ t: 'step', to: { x: to.x, y: to.y } })
       events.push(...latest)
       const view = session.view()
@@ -68,9 +71,13 @@ export async function follow(
         || session.savingStopped !== savingStoppedAtStart
         || latest.some(event => event.t === 'travelled' || event.t === 'rejected')
         || interrupted()
-      if (!stopped) onStep?.(view)
-      return !stopped
+      if (!stopped) pause = onStep?.(view, next < route.steps.length || route.interact !== undefined) ?? undefined
+      return !stopped && !pause
     })
+    if (!pause) break
+    // Finish the current tile, then resume the same route unless the player redirected it.
+    await pause
+    if (interrupted()) return events
   }
   if (!stopped && !interrupted() && route.interact !== undefined) {
     events.push(...session.send({ t: 'interact', id: route.interact }))

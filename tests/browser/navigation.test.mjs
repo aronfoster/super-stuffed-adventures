@@ -56,7 +56,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280
           if (el.querySelector('.danger[data-rate="0.5"]')) el.dataset.sawRoad = 'yes'
         }).observe(el, { childList: true, subtree: true })
       })
-      await page.touchscreen.tap(screenX, viewport.height / 2)
+      // Baba is centered between the header and the goal, even with a second HUD row.
+      const screenY = await hud.evaluate(el => (el.querySelector('.hud-top').getBoundingClientRect().bottom
+        + el.querySelector('.goal').getBoundingClientRect().top) / 2)
+      await page.touchscreen.tap(screenX, screenY)
       await page.waitForFunction(el => !el.isConnected, hud)
       return await hud.getAttribute('data-saw-road') === 'yes'
     }
@@ -90,6 +93,99 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280
     assert.ok(Math.abs(await savedDanger() - detour - 4) < 1e-10)
   })
 }
+
+test('the village north arrow stays clear of Largest text after rotation and leads to Signal Hill', async t => {
+  const save = lotusGame().save()
+  save.state.at = { map: 'lotus_village', x: 16, y: 4, dir: 'up' }
+  save.state.flags = ['met_nori', 'grove_opened']
+  const page = await openGame(t, { save })
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Settings').tap()
+  await page.getByRole('radio', { name: 'Largest' }).tap()
+  await button('Back').tap()
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.context().setOffline(true)
+  assert.ok((await page.reload()).fromServiceWorker())
+  await button(/^Continue/).tap()
+  await page.locator('.hud .danger').waitFor()
+  // Find the arrow by its opaque middle row in the actual canvas, independent of camera padding.
+  const row = await page.evaluate(async () => {
+    const sheet = new Image()
+    sheet.src = '/lotus-village.png'
+    await sheet.decode()
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(sheet, 0, 0)
+    return [...new Uint32Array(ctx.getImageData(112, 49 + 7, 16, 1).data.buffer)]
+  })
+  let arrow
+  for (const [width, height] of [[1280, 800], [800, 1280], [720, 1280], [600, 1024]]) {
+    await page.setViewportSize({ width, height })
+    // Let Phaser resize and redraw before checking the new orientation.
+    const marker = await page.waitForFunction(async row => {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      const canvas = document.querySelector('#world canvas')
+      const { width, height } = canvas
+      const pixels = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, width, height / 2).data.buffer)
+      const i = pixels.findIndex((pixel, i) => pixel === row[0] && row.every((color, x) => pixels[i + x] === color))
+      if (i < 0) return
+      const y = Math.floor(i / width)
+      const top = (y - 7) * innerHeight / height
+      if (top < document.querySelector('.hud-top').getBoundingClientRect().bottom) return
+      return { x: (i % width + 8) * innerWidth / width, y: y * innerHeight / height }
+    }, row, { timeout: 3000 })
+    arrow = await marker.jsonValue()
+  }
+  await page.touchscreen.tap(arrow.x, arrow.y)
+  await page.locator('.goal-place', { hasText: 'Signal Hill' }).waitFor()
+})
+
+async function walkIntoWarning(t) {
+  const save = lotusGame().save()
+  save.state.at = { map: 'harbor_cove', x: 11, y: 1, dir: 'up' }
+  save.state.flags = ['met_nori']
+  save.state.danger = 23.5
+  save.state.seed = 7
+  const page = await openGame(t, { save })
+  await page.getByRole('button', { name: /^Continue/ }).tap()
+  await page.getByText('Watch out').waitFor()
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelectorAll('.hud .danger .icon').length === 3) {
+        if (!performance.getEntriesByName('three swords').length) performance.mark('three swords')
+      } else if (performance.getEntriesByName('three swords').length) {
+        performance.measure('warning', 'three swords')
+        observer.disconnect()
+      }
+    })
+    observer.observe(document.querySelector('#ui'), { childList: true, subtree: true })
+  })
+  await page.touchscreen.tap(192, 536) // (4, 5), seven steps away
+  await page.getByText('Battle soon!').waitFor()
+  return page
+}
+
+test('reduced motion leaves three swords visible for at least a second before the same TV fight', async t => {
+  const page = await walkIntoWarning(t)
+  await page.getByRole('button', { name: 'Ready' }).waitFor()
+  const ms = await page.evaluate(() => performance.getEntriesByName('warning')[0].duration)
+  assert.ok(ms >= 1000, `three swords shown for ${ms} ms`)
+  const state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).state, storageKeys.save)
+  assert.deepEqual(state.at, { map: 'harbor_cove', x: 4, y: 5, dir: 'left' })
+  assert.deepEqual(state.queue, [{ t: 'battle', encounter: 'wild_cove_tv' }])
+})
+
+test('Menu interrupts the reduced-motion warning on the first three-sword tile', async t => {
+  const page = await walkIntoWarning(t)
+  assert.deepEqual(await savedPosition(page), { map: 'harbor_cove', x: 10, y: 2, dir: 'down-left' })
+})
+
+test('a new tap during the warning replaces the rest of the walk', async t => {
+  const page = await walkIntoWarning(t)
+  const hud = await page.locator('.hud').elementHandle()
+  await page.touchscreen.tap(704, 280) // back to the starting tile
+  await page.waitForFunction(el => !el.isConnected, hud)
+  assert.deepEqual(await savedPosition(page), { map: 'harbor_cove', x: 11, y: 1, dir: 'up-right' })
+})
 
 test('an encounter at the Boathouse door resumes offline and finishes the walk inside', async t => {
   const save = lotusGame({ level: 4, gear: { tool: 'sunbeam_bell_staff' } }).save()
