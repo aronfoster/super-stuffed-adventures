@@ -174,6 +174,21 @@ test('reduced motion leaves three swords visible for at least a second before th
   assert.deepEqual(state.queue, [{ t: 'battle', encounter: 'wild_cove_tv' }])
 })
 
+test('time away from the game does not consume the three-sword warning', async t => {
+  const page = await walkIntoWarning(t)
+  await page.evaluate(async () => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise(resolve => setTimeout(resolve, 1500)) // longer than the warning pause
+    delete document.hidden
+    performance.mark('three swords')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.getByRole('button', { name: 'Ready' }).waitFor()
+  const ms = await page.evaluate(() => performance.getEntriesByName('warning')[0].duration)
+  assert.ok(ms >= 1000, `three swords shown for ${ms} ms after returning`)
+})
+
 test('Menu interrupts the reduced-motion warning on the first three-sword tile', async t => {
   const page = await walkIntoWarning(t)
   assert.deepEqual(await savedPosition(page), { map: 'harbor_cove', x: 10, y: 2, dir: 'down-left' })

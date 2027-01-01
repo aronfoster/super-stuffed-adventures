@@ -107,7 +107,8 @@ test('flags before travel still count the road exit and Continue finishes the cr
   // Make the landing tile grass so its rate differs from the road exit.
   meadow.tiles[10] = meadow.tiles[10].slice(0, 26) + ',' + meadow.tiles[10].slice(27)
   villageExit.unshift({ t: 'flag', flag: 'left_village' })
-  meadowExit.unshift({ t: 'flag', flag: 'left_meadow' })
+  variant.scenes.mark_departure = [{ t: 'flag', flag: 'left_meadow' }]
+  meadowExit.unshift({ t: 'if', when: { flags: ['left_village'] }, then: [{ t: 'run', scene: 'mark_departure' }] })
   meadowExit.push({ t: 'safe' })
   assert.deepEqual(checkData(variant), [])
 
@@ -140,7 +141,9 @@ test('a scripted fight on an exit takes priority over a wild encounter', () => {
   const variant = structuredClone(data)
   const meadowExit = variant.maps.sunlit_meadow.entities.find(e => e.id === 'exit_meadow_east').touch[0].steps
   const encounter = 'practice_sparring'
-  meadowExit.unshift({ t: 'flag', flag: 'left_meadow' }, { t: 'battle', encounter })
+  variant.scenes.ambush = [{ t: 'if', when: { flags: ['left_meadow'] }, then: [{ t: 'battle', encounter }] }]
+  meadowExit.unshift({ t: 'flag', flag: 'left_meadow' }, { t: 'run', scene: 'ambush' })
+  assert.deepEqual(checkData(variant), [])
   const scripted = new Game(variant, {
     state: { ...lotusState(), flags: ['met_nori'], at: { map: 'sunlit_meadow', x: 26, y: 10, dir: 'right' }, danger: 47.5 },
     random: () => 0.999,
@@ -148,7 +151,7 @@ test('a scripted fight on an exit takes priority over a wild encounter', () => {
   const events = scripted.dispatch({ t: 'step', to: { x: 27, y: 10 } })
   assert.deepEqual(events.filter(e => e.t === 'battle'), [{ t: 'battle', encounter }])
   assert.ok(scripted.state.flags.includes('left_meadow'))
-  assert.deepEqual(scripted.state.queue, meadowExit.slice(1))
+  assert.deepEqual(scripted.state.queue, [{ t: 'battle', encounter }, ...meadowExit.slice(2)])
   assert.equal(scripted.state.danger, 47.5)
 })
 

@@ -297,12 +297,21 @@ export class App {
     // At one tile per frame the whole warning could disappear before the player can react.
     if (!more || danger.level !== 'near' || panel.dataset.level === 'near' || !wantsLessMotion(this.settings)) return
     return new Promise<void>(resolve => {
-      this.endWarningPause = () => {
+      let timer: number
+      const done = () => {
         clearTimeout(timer)
+        document.removeEventListener('visibilitychange', restart)
         this.endWarningPause = undefined
         resolve()
       }
-      const timer = window.setTimeout(this.endWarningPause, 1200)
+      // Give the player time to see the warning again after returning to the game.
+      const restart = () => {
+        clearTimeout(timer)
+        if (!document.hidden) timer = window.setTimeout(done, 1200)
+      }
+      this.endWarningPause = done
+      document.addEventListener('visibilitychange', restart)
+      restart()
     })
   }
 

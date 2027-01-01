@@ -177,6 +177,24 @@ function endBattle(c: Context) {
   c.s.checkpoint = null;
 }
 
+/** A branch or called scene may supply its own fight. Check without running it or changing flags. */
+function mayStartBattle(data: GameData, steps: Step[]): boolean {
+  const seen = new Set<Id>();
+  function check(step: Step): boolean {
+    switch (step.t) {
+      case 'battle': return true;
+      case 'choice': return step.options.some(option => option.steps.some(check));
+      case 'if': return step.then.some(check) || !!step.else?.some(check);
+      case 'run':
+        if (seen.has(step.scene)) return false;
+        seen.add(step.scene);
+        return data.scenes[step.scene].some(check);
+      default: return false;
+    }
+  }
+  return steps.some(check);
+}
+
 function step(c: Context, x: number, y: number) {
   const { data, s } = c;
   const map = data.maps[s.at.map];
@@ -186,19 +204,14 @@ function step(c: Context, x: number, y: number) {
   Object.assign(s.at, { x, y, dir });
   c.events.push({ t: 'moved', to: { x, y }, dir });
 
-  let scriptedTouch = false;
   for (const e of present(map, s)) {
     if (!covers(e, x, y)) continue;
     const steps = touchSteps(e, s);
-    if (!steps?.length) continue;
-    s.queue.push(...structuredClone(steps));
-    // Leave non-exit touches and scripts that can queue their own battle in charge.
-    scriptedTouch ||= !hasDirectTravel(steps)
-      || steps.some(({ t }) => t === 'battle' || t === 'if' || t === 'run' || t === 'choice');
+    if (steps) s.queue.push(...structuredClone(steps));
   }
   // Charge the exit tile on the departing map. If a battle starts, the checkpoint
   // keeps the crossing queued behind it. Give other scripted touches priority.
-  if (scriptedTouch) return;
+  if (s.queue.length && (!hasDirectTravel(s.queue) || mayStartBattle(data, s.queue))) return;
   const zone = wildZone(map, s);
   if (!zone) return;
   const before = s.danger;
