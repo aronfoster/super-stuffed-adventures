@@ -36,7 +36,7 @@ The build copies the register into `dist/credits.txt` alongside the software lic
 | Embedded resource | Source and terms |
 | --- | --- |
 | Party and meadow PNGs and six world views | The two PNGs are `lotus-party.png` and `lotus-meadow.png`. The world views are portrait and landscape captures of the game's public map canvas. The [Lotus Screens terms](#lotus-screens-exports) apply. |
-| Inline menu icons and frames | Original SVG drawn in the example code by Super Stuffed Adventures contributors. The project reserves its rights in the artwork. Attribution optional. |
+| Inline menu icons and frames, including the coin, empty slot and Sea Glass | Original SVG drawn in the example code by Super Stuffed Adventures contributors. The project reserves its rights in the artwork. Attribution optional. |
 | Fraunces Bold | [The Fraunces Project Authors](https://github.com/undercasetype/Fraunces), 2018. Unmodified TrueType font under SIL Open Font License 1.1. Copyright and full terms are embedded in the HTML under `fraunces-license`. |
 | Nunito Regular and Bold | [The Nunito Project Authors](https://github.com/googlefonts/nunito), 2014. Unmodified TrueType fonts under SIL Open Font License 1.1. Copyright and full terms are embedded in the HTML under `nunito-license`. |
 

@@ -207,7 +207,7 @@ These rows apply if the story includes battles.
 | ITM05 | V1 | Gear to wear or hold, such as hats and shields | No graphics in V1 |
 | ITM06 | V1 | Accessories with small bonuses | |
 | ITM07 | V1 | Equipment slots | V1 uses Hat, Tool and Charm. See [equipment choices](PLANNING.md#equipment-choices) for the two-slot design. |
-| ITM08 | V1 | Put gear on and take it off | |
+| ITM08 | V1 | Put gear on and take it off | The [shared comparison](PLANNING.md#equipment-choices) previews taking off either piece, including any MP loss. |
 | ITM09 | V2 | Compare gear before changing it | Compare numbers and effects in one picker shared by both slots. |
 | ITM10 | V1 | Carry several of the same item, with a count | |
 | ITM11 | V1 | Item descriptions | |
@@ -221,7 +221,7 @@ These rows apply if the story includes battles.
 
 | ID | Pick | Idea | Notes |
 | --- | --- | --- | --- |
-| SHP01 | V1 | Money or another currency | |
+| SHP01 | V1 | Money or another currency | Show the party’s coin total prominently in the [new menu](PLANNING.md#menu-navigation). Placement is open. |
 | SHP02 | V2 | Shopkeepers with their own personality | |
 | SHP03 | V1 | Buy items | |
 | SHP04 | V1 | Sell items | |
@@ -313,7 +313,9 @@ These rows apply if the story includes battles.
 
 ### Pause menu
 
-The [approved menu](PLANNING.md#menu-navigation) uses Party, Items, Adventure and System with the [Fine gold style](PLANNING.md#fine-gold-menu-style) in both orientations. The Group, Bag and Equipment pages below describe V1. In the new menu, Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
+The [approved menu](PLANNING.md#menu-navigation) uses Party, Items, Adventure and System with the [Fine gold style](PLANNING.md#fine-gold-menu-style) in both orientations. During battle, Menu is for inspection only. Battle commands remain separate.
+
+The Group, Bag and Equipment pages below describe V1. In the new menu, Treasures are a category under Items. Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
 
 | ID | Pick | Idea | Notes |
 | --- | --- | --- | --- |
