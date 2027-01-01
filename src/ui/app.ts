@@ -443,6 +443,7 @@ export class App {
       send: action => session.send(action),
       save: () => {
         const result = session.save()
+        if (result.ok) this.saveFailed = false
         if (!result.ok && result.conflict) void this.offerReload(result.message)
         return result
       },
@@ -457,6 +458,7 @@ export class App {
   private async leaveForTitle(session: Session) {
     const alreadyWarned = session.savingStopped
     const saved = session.save()
+    if (saved.ok) this.saveFailed = false
     if (!saved.ok && saved.conflict && !alreadyWarned) return this.offerReload(saved.message)
     const leave = await ask('Go to the title screen?',
       saved.ok ? 'Your game is saved.' : `${saved.message} Anything since the last save will be lost.`, 'Go to title', 'Keep playing')

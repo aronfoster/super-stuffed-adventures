@@ -145,3 +145,50 @@ test('corrupt JSON still offers the backup and lets the player save again', asyn
   assert.deepEqual(JSON.parse(primary).state, JSON.parse(backup).state)
   assert.equal(previous, backup)
 })
+
+for (const action of ['Save now', 'Keep playing']) {
+  test(`a save that works before ${action} lets the next failure warn again`, async t => {
+    const page = await openGame(t, { save: lotusGame().save() })
+    const notice = page.locator('#notices .notice')
+    const setFull = full => page.evaluate(full => {
+      if (full) Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') }
+      else Storage.prototype.setItem = window.workingSetItem
+    }, full)
+    // Hiding the game autosaves. Leaving the menu clears the old notice.
+    async function autosaveFails({ warns }) {
+      assert.equal(await notice.count(), 0)
+      const saved = await slots(page)
+      await hide(page)
+      assert.deepEqual(await slots(page), saved)
+      assert.deepEqual(await notice.allInnerTexts(),
+        warns ? ['This tablet is out of storage space. Free some space, then save again.'] : [])
+    }
+    await page.evaluate(() => { window.workingSetItem = Storage.prototype.setItem })
+    await button(page, /^Continue/).tap()
+    await button(page, 'Menu').waitFor()
+
+    await setFull(true)
+    await autosaveFails({ warns: true })
+    await button(page, 'Menu').tap()
+    await button(page, 'Back').tap()
+    await autosaveFails({ warns: false })
+
+    await setFull(false)
+    const before = await slots(page)
+    await button(page, 'Menu').tap()
+    if (action === 'Save now') {
+      await saveNow(page)
+      await page.getByRole('status').filter({ hasText: /^Saved in / }).waitFor()
+    } else {
+      await button(page, 'Save').tap()
+      await button(page, 'Title screen').tap()
+      await page.getByText('Your game is saved.', { exact: true }).waitFor()
+      await button(page, 'Keep playing').tap()
+    }
+    assert.notDeepEqual(await slots(page), before)
+    await button(page, 'Back').tap()
+
+    await setFull(true)
+    await autosaveFails({ warns: true })
+  })
+}
