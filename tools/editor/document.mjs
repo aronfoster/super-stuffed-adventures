@@ -1,0 +1,365 @@
+/** The editor's model: two JSON files, their undo history, checks and playtest state. No DOM. */
+import world from '../../src/data/world.json' with { type: 'json' }
+import cast from '../../src/data/characters.json' with { type: 'json' }
+import goods from '../../src/data/items.json' with { type: 'json' }
+import battles from '../../src/data/battles.json' with { type: 'json' }
+import { checkData, Game, newGame } from '../../src/engine/index.ts'
+import { covers, isSolid, walkable } from '../../src/engine/rules.ts'
+import { patchJson } from './json.mjs'
+
+export const names = ['maps', 'story']
+/** Outdoor rooms must be large enough for the camera to travel. */
+export const sizes = indoor => indoor ? { width: 8, height: 8, max: 48 } : { width: 21, height: 13, max: 48 }
+export const nameLimit = 24
+
+export const gameData = ({ maps, story }) => ({ ...world, ...cast, ...goods, ...battles, ...story, maps })
+
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Parse and recognise a data file by its contents. Throws a message fit to show. */
+export function readFile(text) {
+  let value
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw new Error('This file is not valid JSON.')
+  }
+  const rooms = isObject(value) ? Object.values(value) : []
+  const isMaps = rooms.length > 0 && rooms.every(room => isObject(room) && typeof room.name === 'string'
+    && Array.isArray(room.tiles) && room.tiles.length > 0 && room.tiles.every(row => typeof row === 'string' && row.length > 0)
+    && isObject(room.legend) && Object.values(room.legend).every(tile => isObject(tile) && typeof tile.asset === 'string')
+    && Array.isArray(room.entities) && room.entities.every(isObject))
+  if (isMaps) return { name: 'maps', value }
+  const isStory = isObject(value) && isObject(value.quests) && isObject(value.scenes) && Object.values(value.scenes).every(Array.isArray)
+  if (isStory) return { name: 'story', value }
+  throw new Error('This is not a maps.json or story.json from the game.')
+}
+
+/** `texts` holds the exact contents of both files. Saves are compared with them. */
+export function createDocument(texts) {
+  const parse = all => Object.fromEntries(names.map(name => {
+    const file = readFile(all[name])
+    if (file.name !== name) throw new Error(`${name}.json holds something else.`)
+    return [name, file.value]
+  }))
+  const copy = () => JSON.stringify(live)
+  let live = parse(texts)
+  let base = { ...texts }
+  let saved = Object.fromEntries(names.map(name => [name, JSON.stringify(live[name])]))
+  let undo = []
+  let redo = []
+
+  const travel = (from, to) => {
+    const entry = from.pop()
+    if (!entry) return null
+    to.push({ ...entry, json: copy() })
+    live = JSON.parse(entry.json)
+    return entry
+  }
+
+  return {
+    get live() { return live },
+    get base() { return { ...base } },
+    get canUndo() { return undo.at(-1)?.label },
+    get canRedo() { return redo.at(-1)?.label },
+    dirty: () => names.filter(name => JSON.stringify(live[name]) !== saved[name]),
+
+    /** Returns whether anything changed. `merge` extends the last entry, for typing. */
+    edit(label, fn, { roomId, merge = false } = {}) {
+      const json = copy()
+      try {
+        fn(live)
+        if (copy() === json) return false
+      } catch (error) {
+        live = JSON.parse(json)
+        throw error
+      }
+      if (!merge || !undo.length) undo.push({ label, json, roomId })
+      if (undo.length > 100) undo.shift()
+      redo = []
+      return true
+    },
+    undo: () => travel(undo, redo),
+    redo: () => travel(redo, undo),
+
+    /** The text to write, and what it holds, so later edits stay unsaved. */
+    serialize(name) {
+      return { text: patchJson(base[name], live[name]), json: JSON.stringify(live[name]) }
+    },
+    markSaved(name, { text, json }) {
+      base[name] = text
+      saved[name] = json
+    },
+
+    /**
+     * Take newer files from disk. Older history holds the superseded files, so it goes.
+     * Replaced edits stay one undo away.
+     */
+    adopt(next) {
+      const files = parse({ ...base, ...next })
+      const edited = this.dirty().filter(name => name in next)
+      const mine = live
+      live = { ...mine }
+      for (const name of Object.keys(next)) {
+        live[name] = files[name]
+        base[name] = next[name]
+        saved[name] = JSON.stringify(files[name])
+      }
+      redo = []
+      undo = []
+      if (edited.length) {
+        const kept = { ...live }
+        for (const name of edited) kept[name] = mine[name]
+        undo.push({ label: 'Load files from disk', json: JSON.stringify(kept) })
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------- checks
+
+function* travels(value) {
+  if (!isContainer(value)) return
+  if (value.t === 'travel' && isObject(value.to)) yield value.to
+  for (const item of Object.values(value)) yield* travels(item)
+}
+const isContainer = value => typeof value === 'object' && value !== null
+
+/** Rooms the player can walk to from the start without a story event, which the project's tests require. */
+export function connectedRooms(maps) {
+  const found = new Set([world.start.at.map])
+  for (const id of found) {
+    if (!Object.hasOwn(maps, id)) continue
+    for (const e of maps[id].entities) {
+      if (e.when || !e.touch) continue
+      for (const to of travels(e.touch.filter(branch => !branch.when))) found.add(to.map)
+    }
+  }
+  return found
+}
+
+const arrivals = (data, roomId) =>
+  [data.start.at, ...travels([data.maps, data.scenes, data.start.steps])].filter(to => to.map === roomId)
+
+/** Tiles joined on foot to (x, y). A diagonal step needs both sides clear, so four ways are enough. */
+function flood(open, x, y, seen = new Set()) {
+  const queue = [[x, y]]
+  while (queue.length) {
+    const [x, y] = queue.pop()
+    const key = `${x},${y}`
+    if (seen.has(key) || !open(x, y)) continue
+    seen.add(key)
+    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
+  }
+  return seen
+}
+
+/** Separate stretches of ground that can be walked. */
+function areasOf(map, open) {
+  const seen = new Set()
+  const areas = []
+  map.tiles.forEach((row, y) => [...row].forEach((_, x) => {
+    if (seen.has(`${x},${y}`)) return
+    const area = flood(open, x, y)
+    for (const key of area) seen.add(key)
+    if (area.size) areas.push(area)
+  }))
+  return areas
+}
+
+/** Everything that would break the game or strand something, in plain words. */
+export function findProblems(files) {
+  const data = gameData(files)
+  const problems = []
+  try {
+    problems.push(...checkData(data))
+    for (const [id, map] of Object.entries(data.maps)) {
+      const entries = arrivals(data, id)
+      if (!entries.length) continue // A new room with no way in yet.
+      // Scenery that comes and goes may open later, so only count what always blocks.
+      const fixed = map.entities.filter(e => !e.when && isSolid(e))
+      const open = (x, y) => {
+        const tile = map.legend[map.tiles[y]?.[x]]
+        return !!tile && !tile.solid && !fixed.some(e => covers(e, x, y))
+      }
+      const seen = new Set()
+      for (const { x, y } of entries) flood(open, x, y, seen)
+      for (const e of map.entities) {
+        if (!e.use && !e.touch && !e.chest) continue
+        const reach = e.touch ? 0 : 1
+        let near = false
+        for (let y = e.y - reach; y < e.y + (e.h ?? 1) + reach; y++) {
+          for (let x = e.x - reach; x < e.x + (e.w ?? 1) + reach; x++) near ||= seen.has(`${x},${y}`)
+        }
+        if (!near) problems.push(`map ${id} entity ${e.id}: nobody can walk to ${e.name ? `"${e.name}"` : 'this exit'}`)
+      }
+    }
+  } catch (error) {
+    problems.push(`The data could not be checked: ${error.message}`)
+  }
+  return problems
+}
+
+/** Rules the project's own tests enforce. The game still runs, but the change is not ready to share. */
+export function findNotes(files) {
+  const data = gameData(files)
+  const notes = []
+  const check = (text, limit, where) => {
+    if (typeof text !== 'string' || !text.trim()) notes.push(`${where}: text is empty`)
+    else if (text.length > limit) notes.push(`${where}: ${text.length} letters, limit ${limit}: "${text.slice(0, 40)}…"`)
+    else if (/[—\n]/.test(text)) notes.push(`${where}: use one line without long dashes: "${text.slice(0, 40)}"`)
+  }
+  const walk = (value, where) => {
+    if (!isContainer(value)) return
+    if (value.t === 'say' || value.t === 'choice') check(value.text, 140, where)
+    if (value.t === 'choice' && Array.isArray(value.options)) for (const option of value.options) check(option?.text, 60, `${where} answer`)
+    for (const item of Object.values(value)) walk(item, where)
+  }
+  for (const [id, scene] of Object.entries(data.scenes)) walk(scene, `scene ${id}`)
+  const connected = connectedRooms(data.maps)
+  for (const [id, map] of Object.entries(data.maps)) {
+    check(map.name, nameLimit, `map ${id} name`)
+    if (!connected.has(id)) notes.push(`map ${id}: no exit leads here yet. Use Connect room`)
+    for (const e of map.entities) walk([e.use, e.touch], `map ${id} entity ${e.id}`)
+  }
+  return notes
+}
+
+// ---------------------------------------------------------------- playtest
+
+/** A new game just after the opening scene, standing in the chosen room. */
+export function playtestState(data, roomId) {
+  const game = new Game(data, { state: newGame(data, 1) })
+  for (let i = 0; i < 500 && ['say', 'pause', 'card'].includes(game.view().mode); i++) game.dispatch({ t: 'next' })
+  const state = structuredClone(game.state)
+  Object.assign(state, { queue: [], backdrop: null, battle: null, checkpoint: null })
+
+  const map = data.maps[roomId]
+  const open = (x, y) => walkable(map, state, x, y) && !map.entities.some(e => e.touch && covers(e, x, y))
+  let spot = arrivals(data, roomId).find(({ x, y }) => open(x, y))
+  if (!spot) {
+    // No way in: take the middle of the largest area that can be walked.
+    const [largest = []] = areasOf(map, open).sort((a, b) => b.size - a.size)
+    const far = ([x, y]) => Math.hypot(x - (map.tiles[0].length - 1) / 2, y - (map.tiles.length - 1) / 2)
+    const [nearest] = [...largest].map(key => key.split(',').map(Number)).sort((a, b) => far(a) - far(b))
+    if (!nearest) throw new Error('There is no open ground to stand on in this room.')
+    spot = { x: nearest[0], y: nearest[1] }
+  }
+  state.at = { map: roomId, x: spot.x, y: spot.y, dir: spot.dir ?? 'down' }
+  state.safe = { ...state.at }
+  return state
+}
+
+// ---------------------------------------------------------------- new rooms
+
+const sides = [
+  { dx: 0, dy: -1, dir: 'up' }, { dx: 0, dy: 1, dir: 'down' }, { dx: -1, dy: 0, dir: 'left' }, { dx: 1, dy: 0, dir: 'right' },
+]
+
+/**
+ * Tiles that can take a new exit, each with the spot beside it where people come back.
+ * Walking routes avoid exits, so an exit may not cut a path, touch anything else or cover an arrival.
+ * A room that nothing leads to yet offers its largest open area.
+ */
+export function exitSpots({ maps, story }, roomId) {
+  const data = gameData({ maps, story })
+  const map = maps[roomId]
+  const taken = (x, y) => map.entities.some(e => covers(e, x, y))
+  const open = (x, y) => {
+    const tile = map.legend[map.tiles[y]?.[x]]
+    return !!tile && !tile.solid && !taken(x, y)
+  }
+  const landings = arrivals(data, roomId)
+  const areas = areasOf(map, open)
+  const usable = landings.length
+    ? areas.filter(area => landings.some(({ x, y }) => area.has(`${x},${y}`)))
+    : areas.sort((a, b) => b.size - a.size).slice(0, 1)
+  const spots = []
+  for (const area of usable) {
+    for (const key of area) {
+      const [x, y] = key.split(',').map(Number)
+      if (landings.some(to => to.x === x && to.y === y) || sides.some(({ dx, dy }) => taken(x + dx, y + dy))) continue
+      const back = sides.map(({ dx, dy, dir }) => ({ x: x + dx, y: y + dy, dir })).find(to => area.has(`${to.x},${to.y}`))
+      if (!back) continue
+      const rest = flood((i, j) => (i !== x || j !== y) && open(i, j), back.x, back.y)
+      if (rest.size === area.size - 1) spots.push({ x, y, back })
+    }
+  }
+  return spots
+}
+
+/** Join two rooms with a pair of exits. `x` and `y` choose the tile in `from`. The other end is picked. */
+export function connectRooms(files, { from, x, y, to }) {
+  const { maps } = files
+  if (from === to || !Object.hasOwn(maps, from) || !Object.hasOwn(maps, to) || !connectedRooms(maps).has(from)) {
+    throw new Error('Choose a room people can already get to.')
+  }
+  const near = exitSpots(files, from).find(spot => spot.x === x && spot.y === y)
+  if (!near) throw new Error('Pick a free tile for the way in.')
+  const map = maps[to]
+  // Near the middle of the bottom edge, like a door, unless that is painted over.
+  const far = spot => Math.hypot(spot.x - Math.floor(map.tiles[0].length / 2), (map.tiles.length - 1 - spot.y) * 2)
+  const [door] = exitSpots(files, to).sort((a, b) => far(a) - far(b))
+  if (!door) throw new Error(`${map.name} has no free ground for an exit.`)
+
+  const taken = new Set(Object.values(maps).flatMap(({ entities }) => entities.map(e => e.id)))
+  const exit = (room, spot, target, { x, y, dir }) => {
+    let id = `exit_${room}_to_${target}`
+    for (let n = 2; taken.has(id); n++) id = `exit_${room}_to_${target}_${n}`
+    taken.add(id)
+    maps[room].entities.push({
+      id, x: spot.x, y: spot.y, w: 1, h: 1, solid: false, touch: [{ steps: [{ t: 'travel', to: { map: target, x, y, dir } }] }],
+    })
+  }
+  exit(from, near, to, door.back)
+  exit(to, door, from, near.back)
+}
+
+/** Tiles of a room's palette that can be walked on. */
+export const openTiles = map => Object.entries(map.legend).filter(([, tile]) => !tile.solid)
+
+/** Characters that already stand in a room somewhere, so their map art exists. */
+export function talkers(maps) {
+  const ids = new Set(Object.values(maps).flatMap(map => map.entities.map(e => e.asset)))
+  return Object.entries(cast.characters).filter(([id]) => ids.has(id)).map(([id, { name }]) => ({ id, name }))
+}
+
+/** Add an empty room, optionally joined to another, and return its permanent ID. */
+export function addRoom(files, { name, width, height, template, fill, talker, text, from, x, y }) {
+  const { maps } = files
+  name = name.trim()
+  if (!name || name.length > nameLimit) throw new Error(`Give the room a name of up to ${nameLimit} letters.`)
+  const source = Object.hasOwn(maps, template) ? maps[template] : undefined
+  const least = sizes(source?.indoor)
+  for (const [label, size, min] of [['Width', width, least.width], ['Height', height, least.height]]) {
+    if (!Number.isInteger(size) || size < min || size > least.max) {
+      throw new Error(`${label} must be a whole number from ${min} to ${least.max}.`)
+    }
+  }
+  if (!source || !Object.hasOwn(source.legend, fill) || source.legend[fill].solid) throw new Error('Choose a ground tile that can be walked on.')
+
+  const taken = new Set([...Object.keys(maps), ...Object.values(maps).flatMap(map => map.entities.map(e => e.id))])
+  const slug = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'new'
+  const stem = `room_${slug}`
+  let id = stem
+  for (let n = 2; taken.has(id) || taken.has(`npc_${id}`); n++) id = `${stem}_${n}`
+
+  const room = {
+    name,
+    ...(source.indoor && { indoor: true }),
+    tiles: Array(height).fill(fill.repeat(width)),
+    legend: structuredClone(source.legend),
+    entities: [],
+  }
+  if (talker) {
+    const who = talkers(maps).find(person => person.id === talker)
+    if (!who || !text?.trim()) throw new Error('Choose who talks and what they say.')
+    room.entities.push({
+      id: `npc_${id}`, name: who.name, x: Math.floor(width / 2), y: Math.floor(height / 2) - 1, asset: who.id,
+      use: [{ steps: [{ t: 'say', who: who.id, text: text.trim() }] }],
+    })
+  }
+  maps[id] = room
+  if (from) connectRooms(files, { from, x, y, to: id })
+  return id
+}

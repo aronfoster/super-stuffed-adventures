@@ -36,6 +36,7 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 | `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
 | `npm run test:browser` | After building, run the Playwright suite in a touch-enabled browser |
 | `npm run dev:battle` | Open the development-only battle lab for manual testing |
+| `npm run dev:editor` | Open the development-only [room editor](#edit-rooms-and-dialogue) |
 | `npm run preview` | Serve the last production build on localhost |
 
 The development server leaves the service worker off, so edits show up immediately.
@@ -45,6 +46,24 @@ The development server leaves the service worker off, so edits show up immediate
 Add Playwright coverage in `tests/browser/` for every new player-facing feature, along with `npm test` coverage for new rules behavior. In a clean checkout, run `npm ci`, `npm run build` (which runs `npm test`), then `npm run test:browser`. Browser tests use installed Chrome (or set `CHROME_PATH` to a Chrome or Chromium executable) and run against local servers in fresh browser contexts with isolated storage. Use `PWDEBUG=1 npm run test:browser` to step through taps in the Playwright Inspector. `npm test` and `npm run build` need no browser.
 
 To diagnose a play session, append `#debug` to the game URL, enable **Verbose** in the Chrome DevTools Console, and reproduce the issue. Look for `[ssa] action` and `[ssa] beat` entries. Remove `#debug` to stop logging. Logs stay in the console; nothing is uploaded.
+
+### Edit rooms and dialogue
+
+Run `npm run dev:editor` to paint tiles and edit dialogue without touching JSON. It opens `/tools/editor.html` in your browser. Chrome or Edge on a computer can save straight into the game.
+
+1. Choose a **Room**, then **Tiles** or **Dialogue**. **New room** makes one with another room's tiles. It can add someone to talk to and a way in from a room you choose, with an exit back.
+2. Choose **Playtest** to try unsaved changes in the real game. Baba starts in the current room, just after the opening story. Playtest saves are thrown away. **Back to editor** returns to your work.
+3. Choose **Save**. The first time, pick this checkout or its `src/data` folder and allow changes. Only `maps.json` and `story.json` are written, and unchanged lines stay as they were.
+4. Look at the checks in the bottom corner, then run `npm test` before sharing.
+
+- **Undo** covers every edit, including New room and opened files. Ctrl+Z, Ctrl+Shift+Z and Ctrl+S work too.
+- **If a file changed outside the editor,** Save stops and asks. You can load the newer file, download your version or keep editing. Loading it leaves your version one Undo away.
+- **Unsaved work** is kept in this browser and comes back when you reopen the editor. Use one editor tab at a time.
+- **In other browsers,** Save becomes **Download**. Put the downloaded files in `src/data`. **Files › Open JSON files** brings them back into any editor as one undoable change.
+- **Every room needs a way in.** You can paint and playtest a room without one, but `npm test` and `npm run build` fail until something leads there. Save warns you first. Choose the room, then **Connect room**, to add a pair of exits.
+- **Not in the editor yet:** moving or adding other people, objects and exits, resizing rooms, deleting rooms, conditions, battles and the opening scene.
+
+The editor is excluded from the production build. Its code is in [`tools/editor/`](tools/editor/): `main.mjs` is the shell, `document.mjs` holds the data, undo and checks, and `tiles.mjs` and `dialogue.mjs` are the two tabs.
 
 ### Manual battle testing
 

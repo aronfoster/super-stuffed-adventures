@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff6df">
+    <title>Room editor</title>
+    <link rel="icon" href="/heart.svg">
+    <link rel="stylesheet" href="./editor/editor.css">
+    <link rel="stylesheet" href="./editor/tiles.css">
+    <link rel="stylesheet" href="./editor/dialogue.css">
+  </head>
+  <body>
+    <div id="editor">
+      <header>
+        <h1><img src="/heart.svg" alt="" width="28" height="28">Room editor</h1>
+        <div class="room">
+          <label>Room <select id="room"></select></label>
+          <button type="button" id="new-room">New room</button>
+          <button type="button" id="connect-room" hidden>Connect room</button>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Editor">
+          <button type="button" role="tab" id="tab-tiles" aria-controls="workspace" data-tab="tiles">Tiles</button>
+          <button type="button" role="tab" id="tab-dialogue" aria-controls="workspace" data-tab="dialogue">Dialogue</button>
+        </div>
+        <div class="actions">
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="redo">Redo</button>
+          <button type="button" id="playtest">Playtest</button>
+          <button type="button" id="save" class="primary">Save</button>
+          <button type="button" id="files" popovertarget="file-menu">Files</button>
+        </div>
+      </header>
+      <div id="file-menu" popover>
+        <button type="button" id="open-folder">Open game folder…</button>
+        <button type="button" id="open-files">Open JSON files…</button>
+        <button type="button" data-download="maps">Download maps.json</button>
+        <button type="button" data-download="story">Download story.json</button>
+        <input type="file" id="file-input" accept=".json,application/json" multiple hidden aria-label="JSON files">
+      </div>
+      <main id="workspace" role="tabpanel"><p class="blank">Loading rooms…</p></main>
+      <footer>
+        <p id="message" role="status"></p>
+        <p id="saved"></p>
+        <button type="button" id="checks"></button>
+      </footer>
+    </div>
+
+    <dialog id="room-dialog" aria-labelledby="room-title">
+      <form method="dialog">
+        <h2 id="room-title"></h2>
+        <fieldset id="creation">
+          <label>Name <input name="name" type="text" required autocomplete="off"></label>
+          <div class="pair">
+            <label>Tiles and mood from <select name="template"></select></label>
+            <label>Fill with <select name="fill"></select></label>
+            <label>Tiles wide <input name="width" type="number" inputmode="numeric" required></label>
+            <label>Tiles high <input name="height" type="number" inputmode="numeric" required></label>
+          </div>
+          <label>Someone to talk to <select name="talker"></select></label>
+          <label hidden>They say <input name="text" type="text" maxlength="140" autocomplete="off" value="Hello! Welcome to my new place."></label>
+        </fieldset>
+        <label>Way in from <select name="from"></select></label>
+        <div id="way-in">
+          <p id="way-in-text" role="status"></p>
+          <div id="spots" role="group" aria-label="Free tiles for the way in"></div>
+        </div>
+        <p class="error" role="alert"></p>
+        <div class="choices">
+          <button type="button" value="cancel">Cancel</button>
+          <button id="room-submit" class="primary"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="player" hidden>
+      <nav aria-label="Playtest">
+        <strong></strong>
+        <button type="button" id="restart">Restart</button>
+        <button type="button" id="leave" class="primary">Back to editor</button>
+      </nav>
+    </div>
+    <script type="module" src="./editor/main.mjs"></script>
+  </body>
+</html>

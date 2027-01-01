@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { Game } from '../src/engine/index.ts'
+import { addRoom, connectRooms, createDocument, exitSpots, findNotes, findProblems, gameData, playtestState, readFile, sizes, talkers } from '../tools/editor/document.mjs'
+import { patchJson } from '../tools/editor/json.mjs'
+
+const texts = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
+const open = () => createDocument(texts)
+/** One file as if somebody else had edited it. These tests must outlive changes to the story and rooms. */
+const edited = (name, change) => {
+  const value = JSON.parse(texts[name])
+  change(value)
+  return patchJson(texts[name], value)
+}
+const lines = text => text.split('\n')
+/** Lines of `after` that were not in `before`. */
+const added = (before, after) => lines(after).filter(line => !lines(before).includes(line))
+const roomWith = (files, extra) => addRoom(files, { name: 'Zz Test Room', width: 24, height: 14, template: 'sunlit_meadow', fill: ',', ...extra })
+
+test('saving without changes reproduces both files exactly', () => {
+  const doc = open()
+  assert.deepEqual(doc.dirty(), [])
+  for (const name of ['maps', 'story']) assert.equal(doc.serialize(name).text, texts[name])
+})
+
+test('a tile and a line of dialogue each change one line', () => {
+  const doc = open()
+  doc.edit('Paint', ({ maps }) => { maps.sunlit_meadow.tiles[3] = 'Z' + maps.sunlit_meadow.tiles[3].slice(1) })
+  doc.edit('Say', ({ story }) => { story.scenes.dont_wake_the_dragon[3].text = 'A “quiet” roar\nwith \\ two lines' })
+  for (const name of ['maps', 'story']) {
+    const { text } = doc.serialize(name)
+    assert.equal(lines(text).length, lines(texts[name]).length)
+    assert.equal(lines(text).filter((line, i) => line !== lines(texts[name])[i]).length, 1)
+    assert.deepEqual(JSON.parse(text), doc.live[name])
+  }
+})
+
+test('changing any one line of dialogue or room name changes one line of the file', () => {
+  const fields = []
+  const find = value => {
+    if (typeof value !== 'object' || value === null) return
+    for (const key of ['text', 'name']) if (typeof value[key] === 'string') fields.push([value, key])
+    Object.values(value).forEach(find)
+  }
+  for (const name of ['maps', 'story']) {
+    const value = JSON.parse(texts[name])
+    const before = lines(texts[name])
+    fields.length = 0
+    find(value)
+    for (const [owner, key] of fields) {
+      const old = owner[key]
+      owner[key] = 'Changed'
+      const after = lines(patchJson(texts[name], value))
+      assert.equal(after.length, before.length, old)
+      assert.equal(after.filter((line, i) => line !== before[i]).length, 1, old)
+      owner[key] = old
+    }
+  }
+})
+
+test('adding, moving and removing steps leaves the other lines alone', () => {
+  const edit = change => {
+    const story = JSON.parse(texts.story)
+    change(story.scenes.dont_wake_the_dragon)
+    const text = patchJson(texts.story, story)
+    assert.deepEqual(JSON.parse(text), story)
+    return text
+  }
+  const line = { t: 'say', who: 'baba', text: 'Again!' }
+  assert.deepEqual(added(texts.story, edit(steps => steps.splice(2, 0, line))),
+    ['      { "t": "say", "who": "baba", "text": "Again!" },'])
+  assert.deepEqual(added(texts.story, edit(steps => steps.splice(4, 1))), [])
+  assert.deepEqual(added(texts.story, edit(steps => steps.splice(1, 0, ...steps.splice(4, 1)))), [])
+})
+
+test('patching survives awkward text, type changes and Windows line endings', () => {
+  const source = '{\r\n  "a": [1, 2, {"b": "]}\\"," }],\r\n  "c": {}\r\n}\r\n'
+  const value = { a: [2, { b: 'x' }, null], c: { d: [] }, e: 'new' }
+  const text = patchJson(source, value)
+  assert.deepEqual(JSON.parse(text), value)
+  assert.ok(!/[^\r]\n/.test(text) && text.endsWith('}\r\n'))
+  assert.equal(patchJson(source, JSON.parse(source)), source)
+})
+
+test('undo and redo restore data, clear the unsaved mark and survive a failed edit', () => {
+  const doc = open()
+  const rename = name => doc.edit(name, ({ maps }) => { maps.sunlit_meadow.name = name }, { roomId: 'sunlit_meadow' })
+  assert.equal(doc.edit('Nothing', () => {}), false)
+  rename('One')
+  rename('Two')
+  assert.deepEqual(doc.dirty(), ['maps'])
+  assert.throws(() => doc.edit('Broken', ({ maps }) => { maps.sunlit_meadow.name = 'Bad'; throw new Error('no') }))
+  assert.equal(doc.live.maps.sunlit_meadow.name, 'Two')
+  assert.equal(doc.undo().roomId, 'sunlit_meadow')
+  assert.equal(doc.live.maps.sunlit_meadow.name, 'One')
+  doc.redo()
+  assert.equal(doc.live.maps.sunlit_meadow.name, 'Two')
+  doc.undo()
+  doc.undo()
+  assert.deepEqual(doc.dirty(), [])
+  assert.equal(doc.undo(), null)
+})
+
+test('newer files from disk keep replaced edits one undo away, without reviving old files', () => {
+  const doc = open()
+  doc.edit('Rename', ({ maps }) => { maps.sunlit_meadow.name = 'Mine' })
+  const story = edited('story', ({ quests }) => { quests.lotus_island.name = 'Theirs' })
+  doc.adopt({ story })
+  assert.deepEqual(doc.dirty(), ['maps'])
+  assert.equal(doc.live.maps.sunlit_meadow.name, 'Mine')
+  assert.equal(doc.undo(), null, 'older history would have put the old story back')
+
+  doc.adopt({ maps: edited('maps', ({ sunlit_meadow }) => { sunlit_meadow.name = 'Theirs' }) })
+  assert.equal(doc.live.maps.sunlit_meadow.name, 'Theirs')
+  assert.deepEqual(doc.dirty(), [])
+  doc.undo()
+  assert.equal(doc.live.maps.sunlit_meadow.name, 'Mine')
+  assert.equal(doc.live.story.quests.lotus_island.name, 'Theirs')
+  assert.deepEqual(doc.dirty(), ['maps'])
+})
+
+test('files are recognised by their contents', () => {
+  assert.equal(readFile(texts.maps).name, 'maps')
+  assert.equal(readFile(texts.story).name, 'story')
+  for (const bad of ['', '[]', '{}', 'null', '{"quests":{}}', '{"a":{"name":"x","tiles":[],"legend":{},"entities":[]}}']) {
+    assert.throws(() => readFile(bad))
+  }
+})
+
+test('the shipped game has no problems, and blocking paths or breaking references are reported', () => {
+  const files = open().live
+  assert.deepEqual(findProblems(files), [])
+  const walled = structuredClone(files)
+  const { tiles, entities } = walled.maps.sunlit_meadow
+  const dragon = entities.find(e => e.id === 'npc_green_dragon')
+  walled.maps.sunlit_meadow.tiles = tiles.map((row, y) => [...row].map((char, x) =>
+    Math.max(Math.abs(x - dragon.x), Math.abs(y - dragon.y)) < 2 ? 'T' : char).join(''))
+  assert.ok(findProblems(walled).some(text => text.includes('map sunlit_meadow entity npc_green_dragon: nobody can walk to')))
+  const broken = structuredClone(files)
+  broken.story.scenes.practice.push({ t: 'say', who: 'nobody', text: 'Hi' })
+  assert.ok(findProblems(broken).some(text => text.includes('"nobody"')))
+  broken.maps.sunlit_meadow.entities[0].use = [null]
+  assert.ok(findProblems(broken).some(text => text.startsWith('The data could not be checked')))
+})
+
+test('text the project tests would refuse is noted', () => {
+  const files = open().live
+  assert.deepEqual(findNotes(files), [])
+  files.story.scenes.test = [
+    { t: 'choice', text: 'x'.repeat(141), options: [{ text: '', steps: [{ t: 'say', text: 'A — B' }] }, { text: 'Fine', steps: [] }] },
+  ]
+  assert.equal(findNotes(files).length, 3)
+})
+
+test('a playtest starts on open ground in every room, after the opening', () => {
+  const data = gameData(open().live)
+  for (const id of Object.keys(data.maps)) {
+    const game = new Game(data, { state: playtestState(data, id) })
+    assert.equal(game.view().mode, 'explore')
+    assert.equal(game.view().map.id, id)
+    assert.ok(game.view().quests.length)
+    const { x, y } = game.state.at
+    assert.ok([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => game.route(x + dx, y + dy)?.steps.length), `${id} ${x},${y}`)
+  }
+  data.maps.sunlit_meadow.tiles = data.maps.sunlit_meadow.tiles.map(row => 'T'.repeat(row.length))
+  assert.throws(() => playtestState(data, 'sunlit_meadow'), /open ground/)
+})
+
+test('a new room is empty, valid, playable and only adds lines', () => {
+  const doc = open()
+  let id
+  doc.edit('New room', files => { id = roomWith(files) })
+  assert.equal(id, 'room_zz_test_room')
+  assert.deepEqual(doc.live.maps[id].entities, [])
+  assert.equal(doc.live.maps[id].wild, undefined)
+  assert.deepEqual(findProblems(doc.live), [])
+  const { text } = doc.serialize('maps')
+  assert.ok(text.startsWith(texts.maps.slice(0, texts.maps.lastIndexOf('\n  }'))))
+  assert.ok(text.includes(`      "${','.repeat(24)}",\n`))
+  assert.equal(createDocument({ ...texts, maps: text }).serialize('maps').text, text)
+
+  doc.edit('Another', files => { assert.equal(roomWith(files, { talker: 'pebble', text: ' Hello! ' }), 'room_zz_test_room_2') })
+  const data = gameData(doc.live)
+  assert.deepEqual(findProblems(doc.live), [])
+  assert.deepEqual(findNotes(doc.live), ['map room_zz_test_room: no exit leads here yet. Use Connect room', 'map room_zz_test_room_2: no exit leads here yet. Use Connect room'])
+  const game = new Game(data, { state: playtestState(data, 'room_zz_test_room_2') })
+  const [friend] = game.view().entities
+  assert.ok(game.route(friend.x, friend.y).interact)
+})
+
+test('new rooms refuse unusable names, sizes, ground and speakers', () => {
+  const doc = open()
+  const { maps } = doc.live
+  assert.ok(talkers(maps).some(({ id }) => id === 'pebble'))
+  for (const bad of [
+    { name: '  ' }, { name: 'x'.repeat(25) }, { width: 20 }, { height: 12 }, { height: sizes(false).max + 1 }, { width: 22.5 }, { template: 'teahouse_interior', fill: '.', width: 7 }, { width: NaN },
+    { fill: 'T' }, { fill: '?' }, { template: 'constructor' }, { talker: 'prop.sign', text: 'Hi' }, { talker: 'pebble', text: ' ' }, { from: 'room_missing', x: 1, y: 1 },
+  ]) assert.throws(() => doc.edit('New room', files => roomWith(files, bad)), undefined, JSON.stringify(bad))
+  assert.deepEqual(doc.dirty(), [])
+  for (const name of ['constructor', '__proto__', '<img src=x>', '海']) assert.match(roomWith(doc.live, { name }), /^room_[a-z0-9_]+$/)
+})
+
+/** Walk to a tile with real routes and steps. Returns what happened on the way. */
+function walk(game, x, y) {
+  const route = game.route(x, y)
+  assert.ok(route, `a route to ${x},${y} from ${JSON.stringify(game.state.at)}`)
+  return route.steps.flatMap(to => game.dispatch({ t: 'step', to }))
+}
+
+test('a new room can be joined to any room with exits that work both ways, as one undo step', () => {
+  for (const from of Object.keys(open().live.maps)) {
+    const doc = open()
+    const spots = exitSpots(doc.live, from)
+    if (!spots.length) continue
+    const { x, y, back } = spots[Math.floor(spots.length / 2)]
+    let id
+    doc.edit('New room', files => { id = roomWith(files, { from, x, y, talker: 'pebble', text: 'Hi!' }) })
+    assert.deepEqual([...findProblems(doc.live), ...findNotes(doc.live)], [])
+
+    const data = gameData(doc.live)
+    const game = new Game(data, { state: playtestState(data, from) })
+    walk(game, x, y)
+    assert.equal(game.state.at.map, id)
+    const exit = data.maps[id].entities.find(e => e.touch)
+    assert.deepEqual([exit.x, exit.y], [12, 13], 'the door is in the middle of the bottom edge')
+    walk(game, exit.x, exit.y)
+    assert.deepEqual(game.state.at, { map: from, ...back })
+
+    doc.undo()
+    assert.deepEqual(doc.dirty(), [])
+  }
+})
+
+test('an exit never lands on people, arrivals or the only path', () => {
+  const files = open().live
+  const spots = Object.fromEntries(Object.keys(files.maps).map(id => [id, exitSpots(files, id)]))
+  const free = (roomId, x, y) => spots[roomId].some(spot => spot.x === x && spot.y === y)
+  for (const [id, map] of Object.entries(files.maps)) {
+    for (const e of map.entities) {
+      for (let i = 0; i < (e.w ?? 1); i++) for (let j = 0; j < (e.h ?? 1); j++) assert.ok(!free(id, e.x + i, e.y + j), e.id)
+      for (const { to } of (e.touch ?? []).flatMap(branch => branch.steps)) assert.ok(!free(to.map, to.x, to.y), `arrival from ${e.id}`)
+    }
+  }
+  assert.ok(spots.sunlit_meadow.length)
+  const { start } = gameData(files)
+  assert.ok(!free(start.at.map, start.at.x, start.at.y), 'the start of the game')
+  const gate = files.maps.lotus_grove.entities.find(e => e.id === 'prop_vine_arch')
+  assert.ok(spots.lotus_grove.every(({ y }) => y > gate.y), 'nothing beyond the locked gate')
+  files.maps.corridor = { ...files.maps.sunlit_meadow, tiles: ['TTTTT', ',,,,,', 'TTTTT'], entities: [] }
+  assert.deepEqual(exitSpots(files, 'corridor').map(({ x }) => x), [0, 4])
+})
+
+test('a painted room can be connected later, but not through another room nobody can reach', () => {
+  const files = open().live
+  const id = roomWith(files)
+  const other = roomWith(files)
+  files.maps[id].tiles = files.maps[id].tiles.map((row, y) => y > 9 ? 'T'.repeat(row.length) : row)
+  const { x, y } = exitSpots(files, 'sunlit_meadow')[0]
+  assert.throws(() => connectRooms(files, { from: other, x: 5, y: 5, to: id }), /already get to/)
+  assert.throws(() => connectRooms(files, { from: 'sunlit_meadow', x: 0, y: 0, to: id }), /free tile/)
+  connectRooms(files, { from: 'sunlit_meadow', x, y, to: id })
+  assert.deepEqual(files.maps[id].entities.map(e => [e.x, e.y]), [[12, 9]])
+  assert.deepEqual(findNotes(files), [`map ${other}: no exit leads here yet. Use Connect room`])
+  assert.deepEqual(findProblems(files), [])
+})
