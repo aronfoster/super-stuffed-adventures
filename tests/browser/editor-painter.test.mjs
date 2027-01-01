@@ -97,7 +97,7 @@ async function openHarness(t, options) {
   return { page, origin }
 }
 
-describe('painter remount, brush sizes, tilesets and objects mode', { concurrency: true }, () => {
+describe('painter remount, brush sizes, tilesets and objects mode', { concurrency: 2 }, () => {
   test('repeat Tiles -> Dialogue -> Tiles remounts keep real pixels and responsive painting after edits and room switches', async t => {
     const { page, origin } = await openPage(t, { httpServer: server.httpServer, close() {} })
     page.setDefaultTimeout(10_000)
