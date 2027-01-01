@@ -146,7 +146,7 @@ async function editor(t, options) {
   return { page, button, message, open, write, read, addRoom, pickWayIn, disk, tab, middle, tapMap, colour, addCharacter, settings }
 }
 
-describe('room editor', { concurrency: 2 }, () => {
+describe('room editor', { concurrency: 1 }, () => {
   test('a new room with tiles and dialogue plays unsaved, saves small changes and reopens', async t => {
     const { page, button, message, open, read, addRoom, pickWayIn, disk, tab, middle, tapMap, addCharacter } = await editor(t)
     assert.equal(await page.locator('#room').inputValue(), 'sunlit_meadow')

@@ -73,7 +73,7 @@ async function objects(t, options) {
   return { page, panel, button, label, choice, message, title, error, tap, room, commitNumber }
 }
 
-describe('objects', { concurrency: 2 }, () => {
+describe('objects', { concurrency: 1 }, () => {
   test('add somebody, edit, move and hear them in the real game', async t => {
     const { page, panel, button, label, message, title, error, tap, room, commitNumber } = await objects(t)
     await button('+ Character').tap()
