@@ -120,20 +120,21 @@ test('the village north arrow stays clear of Largest text after rotation and lea
   let arrow
   for (const [width, height] of [[1280, 800], [800, 1280], [720, 1280], [600, 1024]]) {
     await page.setViewportSize({ width, height })
-    // Let Phaser resize and redraw before checking the new orientation.
-    const marker = await page.waitForFunction(async row => {
-      await new Promise(resolve => requestAnimationFrame(resolve))
+    const marker = await page.waitForFunction(row => {
       const canvas = document.querySelector('#world canvas')
       const { width, height } = canvas
+      // The viewport can resize a frame before Phaser replaces the old canvas pixels.
+      if (Math.abs(height - innerHeight * width / innerWidth) >= 1) return
       const pixels = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, width, height / 2).data.buffer)
       const i = pixels.findIndex((pixel, i) => pixel === row[0] && row.every((color, x) => pixels[i + x] === color))
       if (i < 0) return
       const y = Math.floor(i / width)
       const top = (y - 7) * innerHeight / height
-      if (top < document.querySelector('.hud-top').getBoundingClientRect().bottom) return
-      return { x: (i % width + 8) * innerWidth / width, y: y * innerHeight / height }
+      return { top, x: (i % width + 8) * innerWidth / width, y: y * innerHeight / height }
     }, row, { timeout: 3000 })
     arrow = await marker.jsonValue()
+    const bottom = await page.locator('.hud-top').evaluate(el => el.getBoundingClientRect().bottom)
+    assert.ok(arrow.top >= bottom, `${width}×${height}: arrow starts at ${arrow.top}, HUD ends at ${bottom}`)
   }
   await page.touchscreen.tap(arrow.x, arrow.y)
   await page.locator('.goal-place', { hasText: 'Signal Hill' }).waitFor()
