@@ -5,7 +5,7 @@ import { lotusGame } from '../helpers/lotus.mjs'
 import { openGame } from './game.mjs'
 
 async function savedPosition(page) {
-  for (const name of ['Menu', 'Save', 'Save now']) await page.getByRole('button', { name, exact: true }).tap()
+  for (const name of ['Menu', 'System', 'Save now']) await page.getByRole('button', { name, exact: true }).tap()
   return page.evaluate(key => JSON.parse(localStorage.getItem(key)).state.at, storageKeys.save)
 }
 
@@ -273,7 +273,7 @@ for (const input of ['Menu', 'Escape']) {
   test(`${input} during a wild encounter step leaves only the automatic checkpoint`, async t => {
     const { page, button, save } = await interruptStep(t, 'ArrowRight', input)
     await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).state.queue[0]?.t === 'battle', storageKeys.save)
-    assert.equal(await button('Save').isVisible(), false)
+    assert.equal(await page.locator('.fg').count(), 0)
     await button('Ready').waitFor()
     const slots = () => page.evaluate(key => [
       JSON.parse(localStorage.getItem(key)), JSON.parse(localStorage.getItem(key + '.backup')),
@@ -293,7 +293,7 @@ for (const input of ['Menu', 'Escape']) {
 test('Menu during an ordinary step opens at the new tile', async t => {
   const { page, button, save, stillWalking } = await interruptStep(t, 'ArrowLeft', 'Menu')
   assert.ok(stillWalking, 'Keep the HUD until the step finishes')
-  await button('Save').tap()
+  await button('System').tap()
   await button('Save now').tap()
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKeys.save)
   assert.deepEqual(saved.state.at, { ...save.state.at, x: 17, dir: 'left' })
@@ -319,7 +319,7 @@ test('Escape leaves the shop, opens the menu and cancels a confirmation before c
   await page.keyboard.press('Escape')
   assert.ok(await button('Menu').isVisible())
   await page.keyboard.press('Escape')
-  await button('Save').tap()
+  await button('System').tap()
   await button('Title screen').tap()
   await button('Keep playing').waitFor()
   await page.keyboard.press('Escape')

@@ -13,6 +13,13 @@ export async function openGame(t, options) {
   return page
 }
 
+/** Close the menu from any of its screens. It ignores the second half of a double tap on Menu. */
+export async function closeMenu(page) {
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Close Menu', exact: true }).tap()
+  await page.locator('.fg').waitFor({ state: 'detached' })
+}
+
 /** Take ownership of a loopback Vite server. The caller chooses where to navigate. */
 export async function openPage(t, server, { save, viewport = { width: 1280, height: 800 } } = {}) {
   const errors = []

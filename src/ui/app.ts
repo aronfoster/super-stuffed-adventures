@@ -4,10 +4,11 @@ import type { GameArt, MapRenderer } from '../map/index.ts'
 import { BattleScreen } from './battle.ts'
 import { button, h, picture } from './dom.ts'
 import { icon } from './icons.ts'
-import { createMenu, createShop } from './menu.ts'
+import { createMenu, type Menu } from './menu.ts'
 import { ask, card, dangerPanel, dialogue, hud, settingsPanel } from './panels.ts'
 import { pixelText, titleWords } from './pixel-text.ts'
 import { follow, Session, type GameLike } from './session.ts'
+import { createShop } from './shop.ts'
 import { emptyBaseline, sameSlot, type SaveBaseline, type SaveResult, type Settings, type Store } from './storage.ts'
 
 export interface AppParts {
@@ -39,6 +40,7 @@ export class App {
   private battle: BattleScreen | null = null
   /** Includes a menu requested while the current tile is still animating. */
   private menuOpen = false
+  private menuView: Menu | null = null
   private walking = false
   private endWarningPause?: () => void
   private hudResize?: ResizeObserver
@@ -77,7 +79,7 @@ export class App {
       if (document.hidden) {
         this.clearArrows()
         const session = this.session
-        if (session && !session.savingStopped && !this.walking && !document.querySelector('dialog[open]') && session.view().canSave) {
+        if (session && !session.savingStopped && !this.walking && !document.querySelector('dialog.ask[open]') && session.view().canSave) {
           this.autosaved(session.save())
         }
         parts.renderer.pause()
@@ -107,6 +109,7 @@ export class App {
   }
 
   private mount(...content: (Node | null)[]) {
+    this.menuView = null
     this.hudResize?.disconnect()
     this.hudResize = undefined
     this.parts.ui.replaceChildren(...content.filter(node => node !== null))
@@ -144,6 +147,7 @@ export class App {
     this.session = null
     this.battle?.destroy()
     this.battle = null
+    this.menuView = null
     this.menuOpen = false
     this.mapId = ''
     this.clearNotice()
@@ -175,7 +179,7 @@ export class App {
     const canReload = saved.status === 'ok'
     const reason = saved.status === 'empty' ? 'There is no saved game.' : canReload ? '' : saved.message
     const warning = canReload ? 'Reloading will lose unsaved progress here.' : `${reason} Leaving will lose unsaved progress here.`
-    const proceed = await ask('Saved game changed', `${message} ${warning}`, canReload ? 'Reload save' : 'Go to title', 'Keep playing')
+    const proceed = await ask('Saved game changed', `${message} ${warning}`, canReload ? 'Reload save' : 'Go to title', 'Keep playing', this.menuView ? 'fg' : '')
     if (!proceed) return this.notify('Saving is off. Choose Save now to check for a save to reload.')
     if (canReload) this.resumeSave()
     else this.title()
@@ -339,8 +343,10 @@ export class App {
     if (document.querySelector('dialog[open]')) return
     if (event.key === 'Escape') {
       if (event.repeat) return
+      if (this.menuView) return this.menuView.back()
       const back = this.parts.ui.querySelector<HTMLButtonElement>('button.back')
       if (back?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) back.click()
+      else if (this.battle) this.battle.requestMenu()
       else this.menu()
       return
     }
@@ -368,6 +374,7 @@ export class App {
           art,
           view: () => session.view(),
           send: action => session.send(action),
+          openMenu: () => this.battleMenu(session),
           leave: () => {
             if (this.session !== session) return
             this.battle?.destroy()
@@ -437,22 +444,66 @@ export class App {
 
   private showMenu(session: Session) {
     this.parts.renderer.setInputEnabled(false)
-    this.mount(createMenu({
+    // The map stays where it is. Closing the menu reveals the same view.
+    const menu = this.createMenu(session, false, () => { this.menuOpen = false; this.clearNotice(); this.render() })
+    this.mount(menu.root)
+    this.menuView = menu
+    menu.focus()
+  }
+
+  /** Battle keeps its screen, choices and turn underneath. The menu can only look. */
+  private battleMenu(session: Session) {
+    const battle = this.battle
+    if (!battle || this.session !== session || this.menuView) return
+    const focused = document.activeElement as HTMLElement | null
+    const menu = this.createMenu(session, true, () => {
+      if (this.menuView !== menu) return
+      this.menuView = null
+      menu.root.remove()
+      this.clearNotice()
+      battle.root.inert = false
+      focused?.focus({ preventScroll: true })
+    })
+    battle.root.inert = true
+    this.parts.ui.append(menu.root)
+    this.menuView = menu
+    menu.focus()
+  }
+
+  private createMenu(session: Session, readOnly: boolean, close: () => void): Menu {
+    const describe = () => {
+      const saved = this.load()
+      if (saved.status === 'empty') return { ok: false, text: 'There is no saved game yet.' }
+      if (saved.status !== 'ok') return { ok: false, text: saved.message }
+      const { party, map } = saved.value.view
+      return { ok: true, text: `Level ${party[0].level}, ${map.name}${saved.recovered ? `. ${recoveredNote}` : ''}` }
+    }
+    return createMenu({
       art: this.parts.art,
+      readOnly,
       view: () => session.view(),
-      send: action => session.send(action),
+      // The engine refuses these during battle too. Nothing in a read-only menu sends one.
+      send: action => readOnly ? [] : session.send(action),
+      preview: action => session.game.preview(action),
       save: () => {
         const result = session.save()
         if (result.ok) this.saveFailed = false
         if (!result.ok && result.conflict) void this.offerReload(result.message)
         return result
       },
+      saved: describe,
+      load: () => void this.loadFromMenu(session),
       settings: () => this.settings,
       changeSettings: settings => this.changeSettings(settings),
       notify: text => this.notify(text),
-      close: () => { this.menuOpen = false; this.clearNotice(); this.render() },
+      close,
       toTitle: () => void this.leaveForTitle(session),
-    }))
+    })
+  }
+
+  private async loadFromMenu(session: Session) {
+    const proceed = await ask('Load your saved game?', 'Anything since that save will be lost.', 'Load game', 'Keep playing', 'fg')
+    if (proceed && this.session === session) this.resumeSave()
   }
 
   private async leaveForTitle(session: Session) {
@@ -461,7 +512,7 @@ export class App {
     if (saved.ok) this.saveFailed = false
     if (!saved.ok && saved.conflict && !alreadyWarned) return this.offerReload(saved.message)
     const leave = await ask('Go to the title screen?',
-      saved.ok ? 'Your game is saved.' : `${saved.message} Anything since the last save will be lost.`, 'Go to title', 'Keep playing')
+      saved.ok ? 'Your game is saved.' : `${saved.message} Anything since the last save will be lost.`, 'Go to title', 'Keep playing', 'fg')
     if (leave) this.title()
   }
 }

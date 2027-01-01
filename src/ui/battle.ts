@@ -17,6 +17,7 @@ export interface BattleHost {
   art: GameArt
   view(): GameView
   send(action: Action): GameEvent[]
+  openMenu(): void
   /** Called when the engine leaves the battle. */
   leave(): void
 }
@@ -35,13 +36,16 @@ export class BattleScreen {
   private round: string[] = []
   private busy = false
   private skip: (() => void) | null = null
+  /** Asked for during an animation. It opens when the fighters settle. */
+  private menuWanted = false
+  private readonly menuButton = button([icon('menu'), h('span', {}, 'Menu')], () => this.requestMenu(), { class: 'button primary battle-menu' })
 
   constructor(host: BattleHost) {
     this.host = host
     const battle = host.view().battle!
     this.root = h('div', { class: 'battle', onclick: () => this.skip?.() },
       battle.backdrop && picture(host.art.getBattleBackdrop(battle.backdrop), 'battle-backdrop'),
-      h('div', { class: 'battle-top' }, this.order), this.field,
+      h('div', { class: 'battle-top' }, this.order, this.menuButton), this.field,
       h('div', { class: 'panel battle-panel' }, this.message, h('div', { class: 'battle-controls' }, this.status, this.commands)),
       this.layer)
     const side = (name: 'enemy' | 'hero') => h('div', { class: `side side-${name}` },
@@ -49,6 +53,19 @@ export class BattleScreen {
     this.field.append(side('enemy'), side('hero'))
     this.resize.observe(this.field)
     this.draw()
+  }
+
+  /** Opens over the battle without touching the turn. Waits for any animation to finish. */
+  requestMenu() {
+    if (this.menuButton.hidden) return
+    this.menuWanted = true
+    if (!this.busy) this.settleMenu()
+  }
+
+  private settleMenu() {
+    const wanted = this.menuWanted
+    this.menuWanted = false
+    if (wanted && !this.menuButton.hidden) this.host.openMenu()
   }
 
   destroy() { this.resize.disconnect(); this.skip?.() }
@@ -114,13 +131,17 @@ export class BattleScreen {
     this.round = []
     for (const event of events) if (event.t === 'beat') await this.play(event.beat)
     const ended = events.find(event => event.t === 'ended')
-    if (ended) this.drawOrder([])
+    if (ended) {
+      this.menuButton.hidden = true
+      this.drawOrder([])
+    }
     if (ended?.outcome === 'victory') {
       this.layer.replaceChildren(h('div', { class: 'victory' }, confetti(), pixelText('VICTORY!', 'banner-text')))
       await this.pause(1800)
     }
     this.busy = false
     this.draw()
+    this.settleMenu()
   }
 
   /** Waits, unless the player taps to move on. */
@@ -214,6 +235,7 @@ export class BattleScreen {
     this.drawOrder(battle.order)
     this.drawStatus(battle, view)
     this.layer.replaceChildren()
+    this.menuButton.hidden = view.mode !== 'battle'
     if (view.mode === 'results') return this.results(battle)
     if (view.mode === 'defeat') return this.defeat(view.party[0].name)
     if (battle.phase === 'intro') {

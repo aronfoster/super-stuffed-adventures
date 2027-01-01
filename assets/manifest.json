@@ -1,5 +1,45 @@
 [
   {
+    "path": "fonts/Fraunces-Bold.ttf",
+    "creator": "The Fraunces Project Authors",
+    "source": "Fraunces Bold, version 1.000, https://github.com/undercasetype/Fraunces. Unmodified TrueType font, as embedded in docs/SSA-Fine-Gold.html.",
+    "license": "OFL-1.1",
+    "evidence": "assets/files/fonts/Fraunces-OFL.txt",
+    "credit": "Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Licensed under the SIL Open Font License 1.1. Full terms: fonts/Fraunces-OFL.txt"
+  },
+  {
+    "path": "fonts/Fraunces-OFL.txt",
+    "creator": "The Fraunces Project Authors",
+    "source": "Copyright notice and full license text that must accompany Fraunces Bold.",
+    "license": "OFL-1.1",
+    "evidence": "assets/files/fonts/Fraunces-OFL.txt",
+    "credit": "Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Licensed under the SIL Open Font License 1.1. Full terms: fonts/Fraunces-OFL.txt"
+  },
+  {
+    "path": "fonts/Nunito-Bold.ttf",
+    "creator": "The Nunito Project Authors",
+    "source": "Nunito Bold, version 3.602, https://github.com/googlefonts/nunito. Unmodified TrueType font, as embedded in docs/SSA-Fine-Gold.html.",
+    "license": "OFL-1.1",
+    "evidence": "assets/files/fonts/Nunito-OFL.txt",
+    "credit": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito). Licensed under the SIL Open Font License 1.1. Full terms: fonts/Nunito-OFL.txt"
+  },
+  {
+    "path": "fonts/Nunito-OFL.txt",
+    "creator": "The Nunito Project Authors",
+    "source": "Copyright notice and full license text that must accompany Nunito Regular and Bold.",
+    "license": "OFL-1.1",
+    "evidence": "assets/files/fonts/Nunito-OFL.txt",
+    "credit": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito). Licensed under the SIL Open Font License 1.1. Full terms: fonts/Nunito-OFL.txt"
+  },
+  {
+    "path": "fonts/Nunito-Regular.ttf",
+    "creator": "The Nunito Project Authors",
+    "source": "Nunito Regular, version 3.602, https://github.com/googlefonts/nunito. Unmodified TrueType font, as embedded in docs/SSA-Fine-Gold.html.",
+    "license": "OFL-1.1",
+    "evidence": "assets/files/fonts/Nunito-OFL.txt",
+    "credit": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito). Licensed under the SIL Open Font License 1.1. Full terms: fonts/Nunito-OFL.txt"
+  },
+  {
     "path": "heart.svg",
     "creator": "Super Stuffed Adventures contributors",
     "source": "Original vector icon created for the project",

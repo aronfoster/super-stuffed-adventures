@@ -26,11 +26,11 @@ What is decided, what needs a choice, and earlier ideas worth keeping. Listing a
 
 ## Party, combat and equipment
 
-**Approved direction for future work (SSA-17 and SSA-18).** The player should be able to spot a friend in trouble, decide what would help and get back to the adventure. A child learning to read can follow the portraits and meters. A child learning arithmetic can check every number behind a decision. Both use the same menu.
+**Approved direction (SSA-17 and SSA-18). The menu is in the game (SSA-25).** The player should be able to spot a friend in trouble, decide what would help and get back to the adventure. A child learning to read can follow the portraits and meters. A child learning arithmetic can check every number behind a decision. Both use the same menu.
 
 [**Try the Fine gold menu**](docs/SSA-Fine-Gold.html) · Download the raw HTML or open the file from a checkout in a browser. It works offline. Try the [walkthroughs](#try-the-decisions) in both orientations. Use the decisions here for behavior and the example for visual hierarchy and interaction. The sample content, dimensions and code are illustrative.
 
-[V1](V1.md) still has one playable hero, five stats and three equipment slots. It calls MP “Magic” and uses Attack for damaging skills. These decisions do not schedule a release or change existing saves.
+[V1](V1.md) uses this menu with one playable hero, five stats, three equipment slots and its existing saves. Its damaging skills use Attack. The menu also supports six stats, one Gem and one Ribbon slot, and up to three heroes. Try those with `npm run dev:menu`, which plays the walkthroughs below on the real engine. The Magic stat and Gem and Ribbon effects have no battle rules yet. Moving the game to them needs the separate decisions listed under [open questions](#open-menu-questions).
 
 ### Six character stats
 
@@ -118,7 +118,7 @@ Start each example with **Reset demo**. The numbers below make the behavior easy
 ### Open menu questions
 
 - Where does the coin balance read best in each orientation? Check that a large total stays legible without crowding the tabs.
-- Where should players return to the title screen during exploration? [V1](V1.md) saves and asks for confirmation. The example omits this action.
+- Where should players return to the title screen during exploration? For now it is under System. It saves and asks for confirmation.
 
 Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and save migration need separate decisions. The menu decision leaves dialogue portraits, battle layout and game-wide orientation support open.
 

@@ -1,5 +1,5 @@
-import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroView, Id, ItemView, Mode, SkillView } from './types.ts';
-import { FIRST_ENCOUNTER, heroSkills, heroStats, isSlot, isSolid, present, sellPrice, tappable, terrainRate, wildZone, wornItem } from './rules.ts';
+import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroState, HeroView, Id, ItemKind, ItemView, Mode, SkillView } from './types.ts';
+import { FIRST_ENCOUNTER, heroBreakdown, heroSkills, isFieldSkill, isSlot, isSolid, present, sellPrice, statsFromBreakdown, tappable, terrainRate, wildZone, wornItem } from './rules.ts';
 import { chargedSkill, fighterName, fighterStats, turnOrder } from './battle.ts';
 
 export function modeOf(s: GameState): Mode {
@@ -11,17 +11,45 @@ export function modeOf(s: GameState): Mode {
 function itemView(data: GameData, s: GameState, id: Id): ItemView {
   const item = data.items[id];
   const buy = item.price ?? null;
+  const slot = isSlot(data, item.gear?.slot) ? item.gear!.slot : null;
+  const kind: ItemKind = item.use ? 'supply' : slot !== null ? 'gear' : 'treasure';
   return {
     id, name: item.name, description: item.description, count: s.bag[id] ?? 0,
+    kind, asset: item.asset ?? null, effect: slot !== null ? item.gear?.effect ?? '' : '', use: item.use ? { ...item.use } : null,
     buy, sell: sellPrice(item), canBuy: buy !== null && s.gold >= buy,
-    slot: isSlot(data, item.gear?.slot) ? item.gear.slot : null, bonus: item.gear?.bonus ?? {}, usable: !!(item.use?.hp || item.use?.mp),
+    slot, bonus: item.gear?.bonus ?? {}, usable: !!(item.use?.hp || item.use?.mp),
   };
 }
 
 const skillView = (data: GameData, id: Id, mp: number): SkillView => {
-  const { name, description, cost, target } = data.skills[id];
-  return { id, name, description, cost, target, ready: mp >= cost };
+  const skill = data.skills[id];
+  return {
+    id, name: skill.name, description: skill.description, cost: skill.cost, target: skill.target,
+    heal: skill.heal ?? 0, field: isFieldSkill(skill), ready: mp >= skill.cost,
+  };
 };
+
+export function heroView(data: GameData, s: GameState, h: HeroState): HeroView {
+  const def = data.heroes[h.id];
+  const character = data.characters[h.id];
+  const fighter = s.battle && !s.battle.results
+    ? s.battle.fighters.find((f) => f.side === 'hero' && f.ref === h.id)
+    : undefined;
+  const hp = fighter ? fighter.hp : h.hp;
+  const mp = fighter ? fighter.mp : h.mp;
+  const breakdown = heroBreakdown(data, h);
+  const gear = Object.fromEntries(Object.keys(data.slots).map((slot) => {
+    const id = wornItem(data, h.gear, slot);
+    return [slot, id === undefined ? null : itemView(data, s, id)];
+  }));
+  return {
+    id: h.id, name: character.name, description: character.description ?? '', portrait: character.portrait ?? null,
+    asset: def.asset, level: h.level, xp: h.xp, nextXp: data.levels[h.level] ?? null, hp, mp,
+    stats: statsFromBreakdown(breakdown), breakdown, skills: heroSkills(data, h).map((id) => skillView(data, id, mp)),
+    gear,
+    strengths: def.strengths ?? '', weaknesses: def.weaknesses ?? '',
+  };
+}
 
 function cardView(data: GameData, card: Card): CardView {
   const items = (list: Record<Id, number>) =>
@@ -99,24 +127,14 @@ export function buildView(data: GameData, s: GameState): GameView {
   const speaker = who === undefined ? undefined : data.characters[who];
   const bag = Object.keys(s.bag).map((id) => itemView(data, s, id));
 
-  const party = s.party.map((h): HeroView => {
-    const def = data.heroes[h.id];
-    const character = data.characters[h.id];
-    const gear = Object.fromEntries(Object.keys(data.slots).map((slot) => {
-      const id = wornItem(data, h.gear, slot);
-      return [slot, id === undefined ? null : itemView(data, s, id)];
-    }));
-    return {
-      id: h.id, name: character.name, description: character.description ?? '', portrait: character.portrait ?? null,
-      asset: def.asset, level: h.level, xp: h.xp, nextXp: data.levels[h.level] ?? null, hp: h.hp, mp: h.mp,
-      stats: heroStats(data, h), skills: heroSkills(data, h).map((id) => skillView(data, id, h.mp)),
-      gear,
-      strengths: def.strengths ?? '', weaknesses: def.weaknesses ?? '',
-    };
-  });
+  const party = s.party.map((h) => heroView(data, s, h));
+  const slotPlurals = Object.fromEntries(Object.keys(data.slots).map((slot) => {
+    const plural = data.slotPlurals && Object.hasOwn(data.slotPlurals, slot) ? data.slotPlurals[slot] : undefined;
+    return [slot, typeof plural === 'string' && plural.trim() !== '' ? plural : data.slots[slot]];
+  }));
 
   return {
-    mode, danger: dangerView(data, s), party, slots: { ...data.slots }, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
+    mode, danger: dangerView(data, s), party, slots: { ...data.slots }, slotPlurals, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
     map: {
       id: s.at.map, name: map.name, indoor: !!map.indoor,
       width: map.tiles[0].length, height: map.tiles.length, tiles: map.tiles, legend: map.legend,
@@ -135,7 +153,13 @@ export function buildView(data: GameData, s: GameState): GameView {
     battle: s.battle && battleView(data, s, s.battle),
     quests: Object.entries(s.quests).map(([id, stage]) => {
       const def = data.quests[id];
-      return { id, name: def.name, description: def.description, goal: stage === 'done' ? null : def.stages[stage].text, done: stage === 'done' };
+      const done = stage === 'done';
+      return {
+        id, name: def.name, description: def.description,
+        goal: done ? null : def.stages[stage].text,
+        past: (done ? def.stages : def.stages.slice(0, stage)).map((entry) => entry.text),
+        done,
+      };
     }),
   };
 }

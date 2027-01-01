@@ -104,10 +104,10 @@ export function settingsPanel(settings: Settings, change: (settings: Settings) =
 }
 
 /** A question with a safe way out. Resolves false for Cancel, Escape or a tap on Back. */
-export function ask(title: string, text: string, yes: string, no: string): Promise<boolean> {
+export function ask(title: string, text: string, yes: string, no: string, look = ''): Promise<boolean> {
   return new Promise(resolve => {
     const finish = (answer: boolean) => { dialog.close(); dialog.remove(); resolve(answer) }
-    const dialog = h('dialog', { class: 'panel ask', 'aria-label': title, oncancel: (event: Event) => { event.preventDefault(); finish(false) } },
+    const dialog = h('dialog', { class: `panel ask ${look}`.trim(), 'aria-label': title, oncancel: (event: Event) => { event.preventDefault(); finish(false) } },
       h('h2', {}, title), h('p', {}, text),
       h('div', { class: 'row' },
         button(no, () => finish(false), { class: 'button', autofocus: true }),

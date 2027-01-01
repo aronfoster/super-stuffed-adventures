@@ -15,6 +15,8 @@ export interface GameArt {
   getBattleBackdrop(asset: string): string
   getPortrait(asset: string): string
   getBattleSprite(asset: string, pose?: BattlePose): string
+  /** Picture for an item that names its own art. The menu draws a plain icon otherwise. */
+  getItemIcon?(asset: string): string | undefined
   loadMapArt(): Promise<MapArt>
 }
 

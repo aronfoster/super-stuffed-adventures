@@ -1,10 +1,10 @@
-import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, RoutePreference, SaveFile, Step } from './types.ts';
-import { addItem, addXp, canStep, clampHero, covers, distanceTo, encounterDue, hasDirectTravel, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepCost, stepDirection, tappable, terrainRate, touchSteps, wildZone, wornItem } from './rules.ts';
+import type { Action, ActionPreview, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, MenuAction, Place, Route, RoutePreference, SaveFile, Step } from './types.ts';
+import { addItem, addXp, canStep, clampHero, covers, distanceTo, encounterDue, hasDirectTravel, heroSkills, heroStats, holds, isFieldSkill, isSlot, isSolid, present, restore, sellPrice, stepCost, stepDirection, tappable, terrainRate, touchSteps, wildZone, wornItem } from './rules.ts';
 import { heroCommand, lessonXp, must, Rejected, runTurns, startBattle } from './battle.ts';
 import type { Context } from './battle.ts';
 import { findRoute } from './route.ts';
 import { toSave } from './save.ts';
-import { buildView, modeOf } from './view.ts';
+import { buildView, heroView, modeOf } from './view.ts';
 
 const WAITING = new Set<Step['t']>(['say', 'choice', 'pause', 'card', 'shop', 'battle']);
 
@@ -42,6 +42,53 @@ export class Game {
   }
 
   save(savedAt = new Date().toISOString()): SaveFile { return toSave(this.#state, savedAt); }
+
+  /** Non-mutating menu preview using live battle resources when in combat; shares logic with `dispatch`. */
+  preview(action: MenuAction): ActionPreview {
+    const s = this.#state;
+    const findHero = (state: GameState, id: Id) => {
+      const hero = state.party.find((h) => h.id === id);
+      if (!hero) throw new Error(`Unknown hero "${id}".`);
+      return hero;
+    };
+    findHero(s, action.hero);
+    if (action.t === 'useSkill') findHero(s, action.target);
+
+    const subjectId = action.t === 'useSkill' ? action.target : action.hero;
+    const casterId = action.t === 'useSkill' && action.target !== action.hero ? action.hero : null;
+    const draft = structuredClone(s);
+    if (draft.battle && !draft.battle.results) {
+      for (const f of draft.battle.fighters) {
+        if (f.side !== 'hero') continue;
+        const hero = draft.party.find((h) => h.id === f.ref);
+        if (hero) Object.assign(hero, { hp: f.hp, mp: f.mp });
+      }
+    }
+    draft.battle = null;
+
+    const before = heroView(this.data, draft, findHero(draft, subjectId));
+    const casterBefore = casterId ? heroView(this.data, draft, findHero(draft, casterId)) : undefined;
+    try {
+      applyMenuAction(this.data, draft, action);
+    } catch (error) {
+      if (error instanceof Rejected) {
+        return {
+          before, after: structuredClone(before),
+          ...(casterBefore && { caster: { before: casterBefore, after: structuredClone(casterBefore) } }),
+          reason: error.message,
+        };
+      }
+      throw error;
+    }
+
+    const after = heroView(this.data, draft, findHero(draft, subjectId));
+    const casterAfter = casterId ? heroView(this.data, draft, findHero(draft, casterId)) : undefined;
+    return {
+      before, after,
+      ...(casterBefore && casterAfter && { caster: { before: casterBefore, after: casterAfter } }),
+      reason: null,
+    };
+  }
 
   dispatch(action: Action): GameEvent[] {
     const before = this.#state;
@@ -120,37 +167,12 @@ function act(c: Context, a: Action) {
       s.backdrop = null;
       return travel(c, s.safe);
     }
-    case 'useItem': {
-      need('explore');
-      const hero = s.party.find((h) => h.id === a.hero);
-      const use = data.items[a.item]?.use;
-      must(hero && use && s.bag[a.item], 'That item cannot be used now.');
-      const max = heroStats(data, hero);
-      must((use.hp && hero.hp < max.hp) || (use.mp && hero.mp < max.mp), 'That would not help right now.');
-      hero.hp += use.hp ?? 0;
-      hero.mp += use.mp ?? 0;
-      clampHero(data, hero);
-      return addItem(s, a.item, -1);
-    }
+    case 'useItem':
+    case 'useSkill':
     case 'equip':
-    case 'unequip': {
+    case 'unequip':
       need('explore');
-      const hero = s.party.find((h) => h.id === a.hero);
-      if (a.t === 'equip') {
-        must(Object.hasOwn(data.items, a.item) && Object.hasOwn(s.bag, a.item) && s.bag[a.item], 'That cannot be worn.');
-      }
-      const slot = a.t === 'equip' ? data.items[a.item]?.gear?.slot : a.slot;
-      must(hero && isSlot(data, slot), 'That cannot be worn.');
-      const old = wornItem(data, hero.gear, slot);
-      must(old || a.t === 'equip', 'Nothing to take off.');
-      if (old) addItem(s, old, 1);
-      delete hero.gear[slot];
-      if (a.t === 'equip') {
-        addItem(s, a.item, -1);
-        hero.gear = { ...hero.gear, [slot]: a.item };
-      }
-      return clampHero(data, hero);
-    }
+      return applyMenuAction(data, s, a);
     case 'buy':
     case 'sell': {
       need('shop');
@@ -169,6 +191,55 @@ function act(c: Context, a: Action) {
       return addItem(s, a.item, -count);
     }
     case 'closeShop': need('shop'); s.queue.shift(); return;
+  }
+}
+
+function applyMenuAction(data: GameData, s: GameState, a: MenuAction) {
+  switch (a.t) {
+    case 'useItem': {
+      const hero = s.party.find((h) => h.id === a.hero);
+      const use = Object.hasOwn(data.items, a.item) ? data.items[a.item].use : undefined;
+      must(hero && use && Object.hasOwn(s.bag, a.item) && s.bag[a.item] > 0, 'That item cannot be used now.');
+      const max = heroStats(data, hero);
+      must(hero.hp > 0 && ((use.hp && hero.hp < max.hp) || (use.mp && hero.mp < max.mp)), 'That would not help right now.');
+      hero.hp += use.hp ?? 0;
+      hero.mp += use.mp ?? 0;
+      clampHero(data, hero);
+      return addItem(s, a.item, -1);
+    }
+    case 'useSkill': {
+      const caster = s.party.find((h) => h.id === a.hero);
+      must(caster && Object.hasOwn(data.skills, a.skill) && heroSkills(data, caster).includes(a.skill), 'That skill is not known yet.');
+      const skill = data.skills[a.skill];
+      must(isFieldSkill(skill), 'That skill cannot be used now.');
+      must(caster.hp > 0, 'Not available right now.');
+      must(caster.mp >= skill.cost, 'Not enough MP.');
+      const target = s.party.find((h) => h.id === a.target);
+      must(target && (skill.target === 'ally' || target.id === caster.id), 'Choose a target.');
+      const max = heroStats(data, target);
+      must(target.hp > 0 && target.hp < max.hp, 'That would not help right now.');
+      caster.mp -= skill.cost;
+      target.hp = Math.min(max.hp, target.hp + skill.heal!);
+      return;
+    }
+    case 'equip':
+    case 'unequip': {
+      const hero = s.party.find((h) => h.id === a.hero);
+      if (a.t === 'equip') {
+        must(Object.hasOwn(data.items, a.item) && Object.hasOwn(s.bag, a.item) && s.bag[a.item] > 0, 'That cannot be worn.');
+      }
+      const slot = a.t === 'equip' ? data.items[a.item]?.gear?.slot : a.slot;
+      must(hero && isSlot(data, slot), 'That cannot be worn.');
+      const old = wornItem(data, hero.gear, slot);
+      must(old || a.t === 'equip', 'Nothing to take off.');
+      if (old) addItem(s, old, 1);
+      delete hero.gear[slot];
+      if (a.t === 'equip') {
+        addItem(s, a.item, -1);
+        hero.gear = { ...hero.gear, [slot]: a.item };
+      }
+      return clampHero(data, hero);
+    }
   }
 }
 

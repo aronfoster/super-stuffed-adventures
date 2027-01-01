@@ -1,5 +1,6 @@
 {
   "slots": { "hat": "Hat", "tool": "Tool", "charm": "Charm" },
+  "slotPlurals": { "hat": "Hats", "tool": "Tools", "charm": "Charms" },
   "items": {
     "legos": {
       "name": "Box of Legos",
@@ -7,13 +8,13 @@
     },
     "clover_cookie": {
       "name": "Sm Healing Potion",
-      "description": "Restores 18 Health (HP).",
+      "description": "Restores 18 HP.",
       "price": 10,
       "use": { "hp": 18 }
     },
     "mint_tea": {
       "name": "Small Mana Potion",
-      "description": "Restores 10 Magic (MP).",
+      "description": "Restores 10 MP.",
       "price": 14,
       "use": { "mp": 10 }
     },

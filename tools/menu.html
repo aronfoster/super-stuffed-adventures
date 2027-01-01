@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Menu preview</title>
+    <link rel="icon" href="/heart.svg">
+    <style>
+      body { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+      #preview { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; padding: 0 .75rem; background: #080f20; color: #dbe6ff; font-size: 14px; }
+      #preview label { display: flex; align-items: center; gap: .4rem; }
+      #preview :is(select, button) { min-height: 44px; padding: 0 .5rem; border: 1px solid #495b7a; background: #172442; color: inherit; font: inherit; }
+      #preview p { margin-left: auto; }
+      #preview :focus-visible { outline: 3px solid #ffdb83; }
+      #game { position: relative; }
+      #game #notices { position: absolute; }
+    </style>
+  </head>
+  <body>
+    <form id="preview" aria-label="Menu preview">
+      <label>Party <select name="party"><option>3</option><option>2</option><option>1</option></select></label>
+      <label>World <select name="map"></select></label>
+      <label>Start in <select name="mode"><option value="field">Field</option><option value="battle">Battle</option></select></label>
+      <label>Spare gear <select name="spares"><option value="yes">Yes</option><option value="no">None</option></select></label>
+      <button type="button">Reset demo</button>
+      <p>Sample party. Gear effects are text only here.</p>
+    </form>
+    <section id="game">
+      <div id="world" aria-hidden="true"></div>
+      <main id="ui"></main>
+      <div id="notices" role="status" aria-live="polite"></div>
+    </section>
+    <script type="module" src="./menu.mjs"></script>
+  </body>
+</html>

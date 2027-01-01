@@ -33,6 +33,8 @@ export interface GameData {
   skills: Record<Id, SkillDef>;
   /** Equipment slot IDs and labels in display order. */
   slots: Record<Slot, string>;
+  /** Optional plural labels for equipment slots, keyed by slot ID. */
+  slotPlurals?: Record<Slot, string>;
   items: Record<Id, ItemDef>;
   enemies: Record<Id, EnemyDef>;
   encounters: Record<Id, EncounterDef>;
@@ -47,7 +49,7 @@ export interface GameData {
 
 export interface CharacterDef { name: string; portrait?: AssetKey; description?: string }
 
-export interface Stats { hp: number; mp: number; attack: number; defense: number; speed: number }
+export interface Stats { hp: number; mp: number; attack: number; magic?: number; defense: number; speed: number }
 export type StatName = keyof Stats;
 
 export interface HeroDef {
@@ -82,16 +84,20 @@ export interface SkillDef {
 
 export type Slot = string;
 
+export interface ItemUse { hp?: number; mp?: number; revive?: number }
+
 export interface ItemDef {
   name: string;
   description: string;
+  /** Optional icon asset key. */
+  asset?: AssetKey;
   /** Buying price. Leave out for things that cannot be bought or sold. */
   price?: number;
   /** Selling price. Defaults to half the price, rounded down. */
   sell?: number;
   /** Single-use effect. `revive` is health on waking; it triggers by itself when a hero is knocked out. */
-  use?: { hp?: number; mp?: number; revive?: number };
-  gear?: { slot: Slot; bonus: Partial<Stats> };
+  use?: ItemUse;
+  gear?: { slot: Slot; bonus: Partial<Stats>; effect?: string };
 }
 
 export interface EnemyDef {
@@ -313,6 +319,7 @@ export type Action =
   | { t: 'retry' }
   | { t: 'returnSafe' }
   | { t: 'useItem'; item: Id; hero: Id }     // outside battle
+  | { t: 'useSkill'; hero: Id; skill: Id; target: Id } // outside battle
   | { t: 'equip'; hero: Id; item: Id }
   | { t: 'unequip'; hero: Id; slot: Slot }
   | { t: 'buy'; item: Id; count?: number }
@@ -348,6 +355,17 @@ export interface Beat {
   hits: { target: Id; damage?: number; heal?: number; mp?: number; hp: number; mpLeft: number; ko: boolean }[];
 }
 
+export type MenuAction = Extract<Action, { t: 'useItem' | 'useSkill' | 'equip' | 'unequip' }>;
+
+export interface ActionPreview {
+  before: HeroView;
+  after: HeroView;
+  /** Present only when previewing `useSkill` cast on another hero. */
+  caster?: { before: HeroView; after: HeroView };
+  /** Plain refusal reason if the action would be rejected (ignoring the battle restriction), or null if valid. */
+  reason: string | null;
+}
+
 /** Walk `steps` one at a time, then interact if `interact` is set. */
 export interface Route { steps: Point[]; interact?: Id }
 
@@ -370,27 +388,36 @@ export interface GameView {
   card: CardView | null;
   shop: { name: string; stock: ItemView[]; sellable: ItemView[] } | null;
   battle: BattleView | null;
-  /** Use battle.fighters and battle.skills for live resources and readiness during combat. */
+  /** Live fighter hp, mp and skill readiness during combat; settled party values once battle results appear. */
   party: HeroView[];
   slots: Record<Slot, string>;
+  slotPlurals: Record<Slot, string>;
   bag: ItemView[];
   gold: number;
-  quests: { id: Id; name: string; description: string; goal: string | null; done: boolean }[];
+  quests: { id: Id; name: string; description: string; goal: string | null; past: string[]; done: boolean }[];
   canSave: boolean;
 }
 
 export interface EntityView { id: Id; name: string; asset: AssetKey | null; x: number; y: number; w: number; h: number; solid: boolean; tappable: boolean }
 export interface CardView { kind: Card['kind']; title: string; lines: string[] }
+export type ItemKind = 'supply' | 'gear' | 'treasure';
 export interface ItemView {
   id: Id; name: string; description: string; count: number;
+  kind: ItemKind; asset: AssetKey | null; effect: string; use: ItemUse | null;
   buy: number | null; sell: number | null; canBuy: boolean;
   slot: Slot | null; bonus: Partial<Stats>; usable: boolean;
 }
-export interface SkillView { id: Id; name: string; description: string; cost: number; target: Targeting; ready: boolean }
+export interface SkillView {
+  id: Id; name: string; description: string; cost: number; target: Targeting;
+  heal: number; field: boolean; ready: boolean;
+}
+export interface StatContribution { slot: Slot; item: Id; name: string; amount: number }
+export interface StatBreakdown { base: number; gear: StatContribution[] }
+export type StatBreakdowns = Record<Exclude<StatName, 'magic'>, StatBreakdown> & { magic?: StatBreakdown };
 export interface HeroView {
   id: Id; name: string; description: string; asset: AssetKey; portrait: AssetKey | null;
   level: number; xp: number; nextXp: number | null;
-  hp: number; mp: number; stats: Stats;
+  hp: number; mp: number; stats: Stats; breakdown: StatBreakdowns;
   skills: SkillView[]; gear: Record<Slot, ItemView | null>;
   strengths: string; weaknesses: string;
 }

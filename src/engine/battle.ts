@@ -101,7 +101,7 @@ export function heroCommand(c: Context, command: BattleCommand) {
   } else if (command.kind === 'skill') {
     must(heroSkills(c.data, heroOf(c, actor)).includes(command.skill), 'That skill is not known yet.');
     const skill = c.data.skills[command.skill];
-    must(actor.mp >= skill.cost, 'Not enough magic.');
+    must(actor.mp >= skill.cost, 'Not enough MP.');
     const targets = targetsOf(b, actor, skill, target);
     must(targets.length, 'Choose a target.');
     if (skill.heal && (skill.power ?? 0) <= 0) {

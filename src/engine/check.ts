@@ -69,14 +69,31 @@ export function checkData(data: GameData): string[] {
     ref('characters', id, `hero ${id}`);
     refs('skills', hero.skills.map((k) => k.skill), `hero ${id}`);
   }
-  if (!data.slots || typeof data.slots !== 'object' || Array.isArray(data.slots)) {
+  const hasSlots = !!data.slots && typeof data.slots === 'object' && !Array.isArray(data.slots);
+  if (!hasSlots) {
     problems.push('slots: expected a mapping of equipment slot IDs to labels');
   } else {
     for (const slot of Object.keys(data.slots)) {
       if (!isSlot(data, slot)) problems.push(`slots: invalid ID or label for "${slot}"`);
     }
-    for (const [id, item] of Object.entries(data.items)) {
-      if (item.gear && !isSlot(data, item.gear.slot)) problems.push(`item ${id}: invalid slot "${item.gear.slot}"`);
+  }
+  if (data.slotPlurals !== undefined) {
+    if (!data.slotPlurals || typeof data.slotPlurals !== 'object' || Array.isArray(data.slotPlurals)) {
+      problems.push('slotPlurals: expected a mapping of equipment slot IDs to labels');
+    } else if (hasSlots) {
+      for (const slot of Object.keys(data.slotPlurals)) {
+        const label = data.slotPlurals[slot];
+        if (!isSlot(data, slot) || typeof label !== 'string' || label.trim() === '') {
+          problems.push(`slotPlurals: invalid slot or label for "${slot}"`);
+        }
+      }
+    }
+  }
+  for (const [id, item] of Object.entries(data.items)) {
+    if (item.asset !== undefined && typeof item.asset !== 'string') problems.push(`item ${id}: asset must be a string`);
+    if (item.gear) {
+      if (hasSlots && !isSlot(data, item.gear.slot)) problems.push(`item ${id}: invalid slot "${item.gear.slot}"`);
+      if (item.gear.effect !== undefined && typeof item.gear.effect !== 'string') problems.push(`item ${id}: gear effect must be a string`);
     }
   }
   for (const [id, enemy] of Object.entries(data.enemies)) {
