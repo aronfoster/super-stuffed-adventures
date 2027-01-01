@@ -75,7 +75,16 @@ Use one comparison screen for both slots. Equipment has no separate tab.
 - Tap or click a stat to see what it does and how its value was calculated. Keep the arithmetic in that explanation. For example, show Attack rising from 13 to 16 with ↑ +3 in a comparison. The explanation can show 11 base + 5 from the Gem = 16.
 - A beginning reader needs to identify each hero, recognize low HP or MP, understand an item's effects and hear a stat explanation again offline. Keep the words visible. V1 has no narration.
 
-**Menu art direction remains open.** Preserve these interactions when comparing visual treatments. Sample values, temporary demo saves and preview controls are illustrative. Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and equipment migration are separate game decisions.
+### Fine gold menu style
+
+**Fine gold is the approved menu style** across adventures, in portrait and landscape.
+
+- Dim the current world view behind the menu. Keep the camera in place so closing Menu reveals the same scene.
+- Use deep navy panels with clipped corners, a dark outline and a thin beveled gold edge. At the 1280 × 800 reference size, the bevel ends 5 px from the outer edge on panels and 4 px on buttons and hero tabs. Keep meter outlines muted blue. Omit jeweled trim and decorative stars around heroes.
+- Use the Dusk selector for the active tab. Set its label in warm gold above a fine line with a centered gold diamond. Keep the other tabs subdued.
+- Use Fraunces Bold for headings, hero names and main tabs. Use Nunito for body text, controls and aligned numerals. The reference colors are navy `#182966` to `#091236`, cream `#FFF6DF` and active gold `#FFDB83`.
+
+Sample values, temporary demo saves and preview controls are illustrative. Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and equipment migration are separate game decisions.
 
 ## Existing constraints
 

@@ -313,7 +313,7 @@ These rows apply if the story includes battles.
 
 ### Pause menu
 
-The [approved menu behavior](PLANNING.md#menu-navigation) uses Party, Items, Adventure and System. The Group, Bag and Equipment pages below describe V1. In the new menu, Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
+The [approved menu](PLANNING.md#menu-navigation) uses Party, Items, Adventure and System with the [Fine gold style](PLANNING.md#fine-gold-menu-style) in both orientations. The Group, Bag and Equipment pages below describe V1. In the new menu, Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
 
 | ID | Pick | Idea | Notes |
 | --- | --- | --- | --- |
