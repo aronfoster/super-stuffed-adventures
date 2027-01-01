@@ -35,8 +35,8 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 | `npm test` | Run the rules, data, save, and storage tests without a browser. These include whole-story playthroughs |
 | `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
 | `npm run test:browser` | After building, run the Playwright suite in a touch-enabled browser |
-| `npm run dev:battle` | Open the development-only battle lab for manual testing |
 | `npm run dev:menu` | Open the development-only menu preview with a sample party |
+| `npm run dev:battle` | Open the development-only battle lab for manual testing |
 | `npm run preview` | Serve the last production build on localhost |
 
 The development server leaves the service worker off, so edits show up immediately.

@@ -1,5 +1,6 @@
 import { DIRECTIONS, type Point } from './types.ts';
-import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, SkillDef, Slot, StatBreakdown, StatBreakdowns, StatContribution, StatName, Stats, Step, WildZone } from './types.ts';
+import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, Step, WildZone } from './types.ts';
+import type { SkillDef, StatBreakdown, StatBreakdowns, StatContribution } from './types.ts';
 
 export function holds(when: Condition | undefined, s: GameState): boolean {
   if (!when) return true;
