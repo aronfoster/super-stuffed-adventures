@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createDocument } from '../tools/editor/document.mjs'
-import { backupDirName, inspectFolder, maxBackups, readDraft } from '../tools/editor/files.mjs'
+import { backupDirName, inspectFolder, maxBackups, planDraftReconnect, readDraft } from '../tools/editor/files.mjs'
 import { patchJson } from '../tools/editor/json.mjs'
 
 const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
@@ -552,4 +552,56 @@ test('readDraft restores side-copy base and full working pair without false conf
     live: { maps: JSON.parse(shipped.story), story: JSON.parse(shipped.maps) },
     destination: 'side-copy',
   }), /holds something else/)
+})
+
+test('planDraftReconnect guards same-label divergence (including clean counterpart) and routes different destinations to Save As', () => {
+  const base = { maps: mapNamed('Side Base'), story: shipped.story }
+
+  // Same-label exact match -> happy-path reconnect.
+  assert.deepEqual(
+    planDraftReconnect({ ...base }, base, { targetLabel: 'side-copy', draftDestination: 'side-copy' }),
+    { action: 'reconnect' },
+  )
+
+  // Same-label divergence on dirty OR clean counterpart -> conflict (never silent adopt).
+  assert.deepEqual(
+    planDraftReconnect({ maps: mapNamed('Changed On Disk'), story: shipped.story }, base, { targetLabel: 'side-copy', draftDestination: 'side-copy' }),
+    { action: 'conflict', changed: ['maps'] },
+  )
+  assert.deepEqual(
+    planDraftReconnect({ maps: base.maps, story: storyNamed('Clean Counterpart Changed') }, base, { targetLabel: 'side-copy', draftDestination: 'side-copy' }),
+    { action: 'conflict', changed: ['story'] },
+  )
+  assert.deepEqual(
+    planDraftReconnect({ maps: shipped.maps, story: storyNamed('Both Changed') }, base, { targetLabel: 'side-copy', draftDestination: 'side-copy' }),
+    { action: 'conflict', changed: ['maps', 'story'] },
+  )
+
+  // Different label OR generic unnamed 'chosen folder' -> Save As flow (explicit replace or identical no-op).
+  assert.deepEqual(
+    planDraftReconnect({ ...shipped }, base, { targetLabel: 'project/src/data', draftDestination: 'side-copy' }),
+    { action: 'save-as' },
+  )
+  assert.deepEqual(
+    planDraftReconnect({ ...base }, base, { targetLabel: 'chosen folder', draftDestination: 'chosen folder' }),
+    { action: 'save-as' },
+  )
+
+  // Undo to clean then Redo / new edit keeps side-copy base & destination on subsequent reload.
+  const sideDoc = createDocument(base)
+  sideDoc.edit('Temp edit', ({ story }) => { story.quests.lotus_island.name = 'Side Quest' })
+  const draft1 = { base: sideDoc.base, live: structuredClone(sideDoc.live), roomId: 'sunlit_meadow', destination: 'side-copy' }
+  const recovered = readDraft(createDocument(shipped), draft1)
+  recovered.doc.undo()
+  assert.deepEqual(recovered.doc.dirty(), [])
+  assert.equal(recovered.doc.base.maps, base.maps, 'base remains side-copy when clean')
+  recovered.doc.redo()
+  assert.deepEqual(recovered.doc.dirty(), ['story'])
+  // Re-persisting draft with the preserved disconnected destination reloads cleanly without mixing served project maps.
+  const draft2 = { base: recovered.doc.base, live: structuredClone(recovered.doc.live), roomId: 'sunlit_meadow', destination: recovered.destination }
+  const reloadedAgain = readDraft(createDocument(shipped), draft2)
+  assert.equal(reloadedAgain.destination, 'side-copy')
+  assert.deepEqual(reloadedAgain.stale, [])
+  assert.equal(reloadedAgain.doc.live.maps.sunlit_meadow.name, 'Side Base')
+  assert.equal(reloadedAgain.doc.live.story.quests.lotus_island.name, 'Side Quest')
 })

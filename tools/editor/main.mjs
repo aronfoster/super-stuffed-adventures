@@ -3,7 +3,7 @@ import {
 } from './document.mjs'
 import { groundOf, legendOf, paletteOf, tilesetOf, tilesets, withOutside, withTileset } from './tilesets.mjs'
 import { LOTUS_OUTSIDES } from '../../src/art/lotus/lotusEnvironment.ts'
-import { backupDirName, canWriteFolders, download, inspectFolder, pickFolder, readDraft } from './files.mjs'
+import { backupDirName, canWriteFolders, download, inspectFolder, pickFolder, planDraftReconnect, readDraft } from './files.mjs'
 
 const $ = selector => document.querySelector(selector)
 const workspace = $('#workspace')
@@ -163,7 +163,6 @@ function update() {
   if (settings.matches(':popover-open')) showSettings()
   $('#connect-room').hidden = connectedRooms(maps).has(roomId)
   const dirty = doc.dirty()
-  if (!dirty.length) draftDestination = null
   $('#saved').textContent = dirty.length ? `Unsaved: ${fileList(dirty)}` : 'No unsaved changes'
   $('#saved').classList.toggle('dirty', dirty.length > 0)
   const dest = $('#destination')
@@ -226,10 +225,7 @@ function showChecks() {
 function storeDraft() {
   if (!keepDrafts) return
   try {
-    if (!doc.dirty().length) {
-      draftDestination = null
-      return localStorage.removeItem(draftKey)
-    }
+    if (!doc.dirty().length) return localStorage.removeItem(draftKey)
     const destination = folder?.label ?? draftDestination ?? null
     localStorage.setItem(draftKey, JSON.stringify({ base: doc.base, live: doc.live, roomId, ...(destination && { destination }) }))
   } catch {
@@ -449,6 +445,71 @@ async function saveToExistingFolder(targetFolder, toWrite, { expected, isProject
   return false
 }
 
+async function saveAsToExisting(target) {
+  await target.folder.allow()
+  const disk = await target.folder.read()
+  const serialized = Object.fromEntries(names.map(name => [name, doc.serialize(name)]))
+  const toWrite = names.filter(name => disk[name] !== serialized[name].text)
+  if (!toWrite.length) {
+    setFolder(target.folder)
+    for (const name of names) doc.markSaved(name, serialized[name])
+    storeDraft()
+    return message(`Already up to date in ${folder.label}. No files changed.`)
+  }
+
+  const sameAsCurrent = !!folder && await folder.isSame(target.folder)
+  if (sameAsCurrent && names.every(name => disk[name] === doc.base[name])) {
+    await saveToExistingFolder(target.folder, toWrite, { expected: doc.base, isProjectSave: true })
+    return
+  }
+
+  const fromNote = draftDestination && target.label !== draftDestination
+    ? `This recovered draft was last saved in ${draftDestination}, not ${target.label}. `
+    : ''
+  const choice = await ask(`Replace files in ${target.label}?`, paragraphs(
+    `${fromNote}${target.label} already has maps.json and story.json. Saving here replaces ${fileList(toWrite)} with your current editor files.`,
+    `A backup of both previous files will be saved in ${backupDirName}/.`,
+  ), { cancel: 'Cancel', replace: 'Replace files' })
+  if (choice !== 'replace') return message('Cancelled. Your changes are still here.')
+
+  await saveToExistingFolder(target.folder, toWrite, { expected: disk, isProjectSave: false, switchFolder: true })
+}
+
+async function saveRecoveredDraft(target) {
+  await target.folder.allow()
+  const disk = await target.folder.read()
+  const plan = planDraftReconnect(disk, doc.base, { targetLabel: target.label, draftDestination })
+  if (plan.action === 'save-as') {
+    await saveAsToExisting(target)
+    return
+  }
+  if (plan.action === 'conflict') {
+    const choice = await ask(`${target.label} does not match your saved draft`, paragraphs(
+      `${fileList(plan.changed)} in ${target.label} differs from the files this draft was based on. Nothing has been saved.`,
+      `Load the files from ${target.label}, or cancel and use Files › Save As… to replace them.`,
+    ), { cancel: 'Keep editing', download: 'Download my version', load: 'Load folder files' })
+    if (choice === 'download') downloadFiles(doc.dirty().length ? doc.dirty() : plan.changed)
+    if (choice === 'load') {
+      doc.adopt(Object.fromEntries(plan.changed.map(name => [name, disk[name]])))
+      setFolder(target.folder)
+      refresh()
+      const tail = doc.canUndo
+        ? 'Undo brings your version back.'
+        : doc.dirty().length ? `Your unsaved ${fileList(doc.dirty())} changes are still here.` : ''
+      message(`Loaded ${fileList(plan.changed)} from ${folder.label}.${tail ? ` ${tail}` : ''}`)
+    }
+    return
+  }
+
+  const dirty = doc.dirty()
+  const choice = await ask(`Save recovered draft to ${target.label}?`, paragraphs(
+    `Reconnect to ${target.label} and save ${fileList(dirty)}? No folder was kept after reload.`,
+    `A backup of both previous files will be saved in ${backupDirName}/.`,
+  ), { cancel: 'Cancel', save: `Save to ${target.label}` })
+  if (choice !== 'save') return message('Cancelled. Your changes are still here.')
+  await saveToExistingFolder(target.folder, dirty, { expected: doc.base, isProjectSave: false, switchFolder: true })
+}
+
 const save = () => withFiles(async () => {
   if (!doc.dirty().length) return message('Everything is saved.')
   if (!await confirmReadyToSave()) return
@@ -475,25 +536,12 @@ const save = () => withFiles(async () => {
     return
   }
 
-  await target.folder.allow()
   if (draftDestination) {
-    const sameTarget = target.label === draftDestination
-    const lines = sameTarget
-      ? [
-          `Reconnect to ${target.label} and save your recovered draft? No folder was kept after reload.`,
-          `A backup of both previous files will be saved in ${backupDirName}/.`,
-        ]
-      : [
-          `This recovered draft was last saved in ${draftDestination}, not ${target.label}. No folder was kept after reload.`,
-          `Saving here writes your changes to ${target.label} instead (with a backup in ${backupDirName}/).`,
-        ]
-    const choice = await ask(`Save recovered draft to ${target.label}?`, paragraphs(...lines), {
-      cancel: 'Cancel',
-      save: `Save to ${target.label}`,
-    })
-    if (choice !== 'save') return message('Cancelled. Your changes are still here.')
+    await saveRecoveredDraft(target)
+    return
   }
 
+  await target.folder.allow()
   const status = await reconcile(target.folder)
   if (status === 'loaded') {
     setFolder(target.folder)
@@ -522,30 +570,7 @@ const saveAs = () => withFiles(async () => {
     return
   }
 
-  await target.folder.allow()
-  const disk = await target.folder.read()
-  const serialized = Object.fromEntries(names.map(name => [name, doc.serialize(name)]))
-  const toWrite = names.filter(name => disk[name] !== serialized[name].text)
-  if (!toWrite.length) {
-    setFolder(target.folder)
-    for (const name of names) doc.markSaved(name, serialized[name])
-    storeDraft()
-    return message(`Already up to date in ${folder.label}. No files changed.`)
-  }
-
-  const sameAsCurrent = !!folder && await folder.isSame(target.folder)
-  if (sameAsCurrent && names.every(name => disk[name] === doc.base[name])) {
-    await saveToExistingFolder(target.folder, toWrite, { expected: doc.base, isProjectSave: true })
-    return
-  }
-
-  const choice = await ask(`Replace files in ${target.label}?`, paragraphs(
-    `${target.label} already has maps.json and story.json. Saving here replaces ${fileList(toWrite)} with your current editor files.`,
-    `A backup of both previous files will be saved in ${backupDirName}/.`,
-  ), { cancel: 'Cancel', replace: 'Replace files' })
-  if (choice !== 'replace') return message('Cancelled. Your changes are still here.')
-
-  await saveToExistingFolder(target.folder, toWrite, { expected: disk, isProjectSave: false, switchFolder: true })
+  await saveAsToExisting(target)
 })
 
 const openFolder = () => withFiles(async () => {

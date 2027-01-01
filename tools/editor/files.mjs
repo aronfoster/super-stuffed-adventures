@@ -369,3 +369,16 @@ export function readDraft(projectDoc, draft) {
   const stale = edited.filter(name => draft.base[name] !== projectDoc.base[name])
   return { doc: projectDoc, destination: null, roomId, stale }
 }
+
+/**
+ * Plan how Save should handle an existing folder when reconnecting a recovered draft.
+ * Same label alone is not identity after reload: any difference from `base` (including a clean
+ * counterpart) is treated as a conflict rather than silently adopting or overwriting.
+ */
+export function planDraftReconnect(disk, base, { targetLabel, draftDestination }) {
+  const sameLabel = !!draftDestination && draftDestination !== 'chosen folder' && targetLabel === draftDestination
+  if (!sameLabel) return { action: 'save-as' }
+  const changed = names.filter(name => disk[name] !== base[name])
+  if (changed.length) return { action: 'conflict', changed }
+  return { action: 'reconnect' }
+}

@@ -781,9 +781,20 @@ describe('room editor', { concurrency: 1 }, () => {
     assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
     assert.equal(await page.locator('#room option:checked').innerText(), 'Side Room')
 
-    // Clicking Save and picking the project root asks explicitly; cancelling leaves project untouched.
+    // Undo to clean keeps disconnected destination label in place; Redo and reload still preserve side-copy.
+    await button('Undo').tap()
+    assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
+    assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
+    await button('Redo').tap()
+    await page.locator('#saved').filter({ hasText: 'Unsaved: maps.json' }).waitFor()
+    await page.waitForTimeout(400)
+    await open()
+    await message('Your unsaved work is back (last folder: side-copy).')
+    assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
+
+    // Clicking Save and picking a different folder (project root) reuses Save As flow; cancelling leaves project untouched.
     await button('Save').tap()
-    await page.getByRole('heading', { name: 'Save recovered draft to chosen folder?' }).waitFor()
+    await page.getByRole('heading', { name: 'Replace files in chosen folder?' }).waitFor()
     await button('Cancel').tap()
     await message('Cancelled.')
     assert.deepEqual(await read(), project, 'project files were not silently overwritten')
@@ -813,20 +824,20 @@ describe('room editor', { concurrency: 1 }, () => {
     assert.ok((await page.locator('#room option').allTextContents()).includes('Side Room'), 'side-copy saved map persists')
     assert.equal(await page.locator('#saved').innerText(), 'Unsaved: story.json')
 
-    // External edit on side-copy story before reconnect is still detected on Save.
+    // Even if only the clean counterpart (maps) changed on same-label side-copy, reconnect shows a conflict and never silently adopts.
     await page.evaluate(async () => {
       const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
-      const story = JSON.parse(await (await (await dir.getFileHandle('story.json')).getFile()).text())
-      story.scenes.zz_test[0].text = 'External story edit.'
-      const stream = await (await dir.getFileHandle('story.json')).createWritable()
-      await stream.write(JSON.stringify(story, null, 2))
+      const maps = JSON.parse(await (await (await dir.getFileHandle('maps.json')).getFile()).text())
+      maps.room_side_room.name = 'External Rename'
+      const stream = await (await dir.getFileHandle('maps.json')).createWritable()
+      await stream.write(JSON.stringify(maps, null, 2))
       await stream.close()
       window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
     })
     await button('Save').tap()
-    await button('Save to side-copy').tap()
-    await page.getByRole('heading', { name: 'The file changed on disk' }).waitFor()
+    await page.getByRole('heading', { name: 'side-copy does not match your saved draft' }).waitFor()
     await button('Keep editing').tap()
+    assert.ok((await page.locator('#room option').allTextContents()).includes('Side Room'), 'clean counterpart was not silently adopted')
     assert.deepEqual(await read(), project, 'project root remains untouched')
   })
 
