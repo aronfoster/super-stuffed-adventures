@@ -407,6 +407,14 @@ export function mount(root, api) {
     renderPreview()
   }
 
+  /** Typing leaves the field itself alone, so the caret, scrolling and undo step carry on. */
+  function typed(label, change, stepPath) {
+    api.edit(label, change)
+    index = extractDialogueIndex(api.get())
+    renderNav()
+    setPreview(stepPath, true)
+  }
+
   function counter(text, kind) {
     const badge = h('span', { class: 'dlg-count' })
     const sync = value => {
@@ -492,8 +500,7 @@ export function mount(root, api) {
           onfocus: () => setPreview(stepPath),
           oninput: () => {
             c.sync(area.value)
-            api.edit('Edit dialogue line', live => updateStepText(live, stepPath, area.value))
-            setPreview(stepPath, true)
+            typed('Edit dialogue line', live => updateStepText(live, stepPath, area.value), stepPath)
           },
         })
         const canUp = stepIndex > 0 && steps[stepIndex - 1]?.t === 'say'
@@ -540,8 +547,7 @@ export function mount(root, api) {
           onfocus: () => setPreview(stepPath),
           oninput: () => {
             c.sync(area.value)
-            api.edit('Edit choice prompt', live => updateStepText(live, stepPath, area.value))
-            setPreview(stepPath, true)
+            typed('Edit choice prompt', live => updateStepText(live, stepPath, area.value), stepPath)
           },
         })
         const optNodes = (step.options ?? []).map((opt, optionIndex) => {
@@ -552,8 +558,7 @@ export function mount(root, api) {
             onfocus: () => setPreview(stepPath),
             oninput: () => {
               oc.sync(input.value)
-              api.edit('Edit choice answer', live => updateChoiceOption(live, stepPath, optionIndex, input.value))
-              setPreview(stepPath, true)
+              typed('Edit choice answer', live => updateChoiceOption(live, stepPath, optionIndex, input.value), stepPath)
             },
           })
           const subPath = { root: listPath.root, trail: [...(listPath.trail ?? []), { kind: 'option', stepIndex, optionIndex }] }
@@ -585,8 +590,7 @@ export function mount(root, api) {
           onfocus: () => setPreview(stepPath),
           oninput: () => {
             c.sync(area.value)
-            api.edit('Edit note card', live => updateStepText(live, stepPath, area.value))
-            setPreview(stepPath, true)
+            typed('Edit note card', live => updateStepText(live, stepPath, area.value), stepPath)
           },
         })
         wrap.append(h('article', {
@@ -704,8 +708,10 @@ export function mount(root, api) {
           ...(step.options ?? []).map((opt, oi) => h('button', {
             type: 'button', class: 'dlg-mini',
             onclick: () => {
-              const prefix = JSON.stringify([...(item.stepPath.listPath.trail ?? []), { kind: 'option', stepIndex: item.stepPath.stepIndex, optionIndex: oi }]).slice(0, -1)
-              const target = items.find(i => JSON.stringify(i.stepPath.listPath.trail ?? []).startsWith(prefix))
+              // Everything inside this answer has a path that starts this way.
+              const { root, trail = [] } = item.stepPath.listPath
+              const inside = JSON.stringify({ root, trail: [...trail, { kind: 'option', stepIndex: item.stepPath.stepIndex, optionIndex: oi }] }).slice(0, -2)
+              const target = items.find(i => JSON.stringify(i.stepPath.listPath).startsWith(inside))
               if (target) setPreview(target.stepPath)
             },
           }, opt?.text || `Option ${oi + 1}`))))

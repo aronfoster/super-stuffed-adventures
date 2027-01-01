@@ -4,7 +4,7 @@ import cast from '../../src/data/characters.json' with { type: 'json' }
 import goods from '../../src/data/items.json' with { type: 'json' }
 import battles from '../../src/data/battles.json' with { type: 'json' }
 import { checkData, Game, newGame } from '../../src/engine/index.ts'
-import { covers, isSolid, walkable } from '../../src/engine/rules.ts'
+import { covers, distanceTo, isSolid, walkable } from '../../src/engine/rules.ts'
 import { patchJson } from './json.mjs'
 
 export const names = ['maps', 'story']
@@ -167,6 +167,23 @@ function areasOf(map, open) {
   return areas
 }
 
+/** Tiles the player can walk to from any way into the room, as [x, y]. */
+function walkableFrom(data, id) {
+  const map = data.maps[id]
+  // Scenery that comes and goes may open later, so only count what always blocks.
+  const fixed = map.entities.filter(e => !e.when && isSolid(e))
+  const open = (x, y) => {
+    const tile = map.legend[map.tiles[y]?.[x]]
+    return !!tile && !tile.solid && !fixed.some(e => covers(e, x, y))
+  }
+  const seen = new Set()
+  for (const { x, y } of arrivals(data, id)) flood(open, x, y, seen)
+  return [...seen].map(key => key.split(',').map(Number))
+}
+
+/** The engine's rules: stand on an exit, or within one tile of anything else, where a corner is too far. */
+const canReach = (e, tiles) => tiles.some(([x, y]) => e.touch ? covers(e, x, y) : distanceTo(e, x, y) <= 1)
+
 /** Everything that would break the game or strand something, in plain words. */
 export function findProblems(files) {
   const data = gameData(files)
@@ -174,24 +191,11 @@ export function findProblems(files) {
   try {
     problems.push(...checkData(data))
     for (const [id, map] of Object.entries(data.maps)) {
-      const entries = arrivals(data, id)
-      if (!entries.length) continue // A new room with no way in yet.
-      // Scenery that comes and goes may open later, so only count what always blocks.
-      const fixed = map.entities.filter(e => !e.when && isSolid(e))
-      const open = (x, y) => {
-        const tile = map.legend[map.tiles[y]?.[x]]
-        return !!tile && !tile.solid && !fixed.some(e => covers(e, x, y))
-      }
-      const seen = new Set()
-      for (const { x, y } of entries) flood(open, x, y, seen)
+      if (!arrivals(data, id).length) continue // A new room with no way in yet.
+      const tiles = walkableFrom(data, id)
       for (const e of map.entities) {
         if (!e.use && !e.touch && !e.chest) continue
-        const reach = e.touch ? 0 : 1
-        let near = false
-        for (let y = e.y - reach; y < e.y + (e.h ?? 1) + reach; y++) {
-          for (let x = e.x - reach; x < e.x + (e.w ?? 1) + reach; x++) near ||= seen.has(`${x},${y}`)
-        }
-        if (!near) problems.push(`map ${id} entity ${e.id}: nobody can walk to ${e.name ? `"${e.name}"` : 'this exit'}`)
+        if (!canReach(e, tiles)) problems.push(`map ${id} entity ${e.id}: nobody can walk to ${e.name ? `"${e.name}"` : 'this exit'}`)
       }
     }
   } catch (error) {
@@ -213,6 +217,7 @@ export function findNotes(files) {
     if (!isContainer(value)) return
     if (value.t === 'say' || value.t === 'choice') check(value.text, 140, where)
     if (value.t === 'choice' && Array.isArray(value.options)) for (const option of value.options) check(option?.text, 60, `${where} answer`)
+    if (value.t === 'card' && value.card?.kind === 'note') check(value.card.text, 140, `${where} note`)
     for (const item of Object.values(value)) walk(item, where)
   }
   for (const [id, scene] of Object.entries(data.scenes)) walk(scene, `scene ${id}`)
@@ -220,7 +225,14 @@ export function findNotes(files) {
   for (const [id, map] of Object.entries(data.maps)) {
     check(map.name, nameLimit, `map ${id} name`)
     if (!connected.has(id)) notes.push(`map ${id}: no exit leads here yet. Use Connect room`)
-    for (const e of map.entities) walk([e.use, e.touch], `map ${id} entity ${e.id}`)
+    const tiles = walkableFrom(data, id)
+    for (const e of map.entities) {
+      const where = `map ${id} entity ${e.id}`
+      walk([e.use, e.touch], where)
+      if (e.touch && canReach(e, tiles) && !tiles.some(([x, y]) => x === e.x && y === e.y)) {
+        notes.push(`${where}: this exit still works, but npm test needs its first tile open (column ${e.x}, row ${e.y})`)
+      }
+    }
   }
   return notes
 }

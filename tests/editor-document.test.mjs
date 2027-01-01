@@ -144,6 +144,46 @@ test('the shipped game has no problems, and blocking paths or breaking reference
   assert.ok(findProblems(broken).some(text => text.startsWith('The data could not be checked')))
 })
 
+/** A new room of open grass, joined to the meadow. */
+function joinedRoom() {
+  const files = open().live
+  const { x, y } = exitSpots(files, 'sunlit_meadow')[0]
+  roomWith(files, { from: 'sunlit_meadow', x, y })
+  const room = files.maps.room_zz_test_room
+  const paint = (x, y, char) => { room.tiles[y] = room.tiles[y].slice(0, x) + char + room.tiles[y].slice(x + 1) }
+  return { files, room, paint }
+}
+
+test('people, chests and signs need an open side, because the engine does not reach round corners', () => {
+  const use = [{ steps: [] }]
+  for (const extra of [{ use }, { chest: { gold: 1, opened: 'chest.open' } }, { use, w: 2, h: 2 }]) {
+    const { files, room, paint } = joinedRoom()
+    const { w = 1, h = 1 } = extra
+    room.entities.push({ id: 'zz_thing', name: 'Thing', x: 5, y: 5, asset: 'prop.sign', ...extra })
+    const blocked = () => findProblems(files).some(text => text.includes('zz_thing: nobody can walk to "Thing"'))
+    for (let i = 0; i < w; i++) for (const y of [4, 5 + h]) paint(5 + i, y, 'T')
+    for (let i = 0; i < h; i++) for (const x of [4, 5 + w]) paint(x, 5 + i, 'T')
+    assert.ok(blocked(), 'only the corners are open')
+    paint(5 + w, 4 + h, ',')
+    assert.ok(!blocked(), 'the last tile of one side is open')
+  }
+})
+
+test('a wide exit works from any tile, but the project tests need its first one', () => {
+  const { files, room, paint } = joinedRoom()
+  const { touch } = room.entities.at(-1)
+  room.entities.push({ id: 'exit_zz', x: 3, y: 3, h: 3, solid: false, touch })
+  const found = check => check(files).filter(text => text.includes('exit_zz'))
+  assert.deepEqual([found(findProblems), found(findNotes)], [[], []])
+  paint(3, 3, 'T')
+  assert.deepEqual(found(findProblems), [])
+  assert.deepEqual(found(findNotes), ['map room_zz_test_room entity exit_zz: this exit still works, but npm test needs its first tile open (column 3, row 3)'])
+  paint(3, 4, 'T')
+  paint(3, 5, 'T')
+  assert.equal(found(findProblems).length, 1, 'standing beside an exit is not enough')
+  assert.deepEqual(found(findNotes), [], 'a blocked exit is reported once')
+})
+
 test('text the project tests would refuse is noted', () => {
   const files = open().live
   assert.deepEqual(findNotes(files), [])
@@ -151,6 +191,19 @@ test('text the project tests would refuse is noted', () => {
     { t: 'choice', text: 'x'.repeat(141), options: [{ text: '', steps: [{ t: 'say', text: 'A — B' }] }, { text: 'Fine', steps: [] }] },
   ]
   assert.equal(findNotes(files).length, 3)
+
+  const note = text => {
+    files.story.scenes.test = [{ t: 'if', when: {}, then: [{ t: 'card', card: { kind: 'note', text } }] }]
+    return findNotes(files)
+  }
+  assert.deepEqual(note('x'.repeat(140)), [])
+  for (const [text, reason] of [['x'.repeat(141), 'limit 140'], ['  ', 'empty'], [undefined, 'empty'], ['Two\nlines', 'one line'], ['A — B', 'long dashes']]) {
+    const found = note(text)
+    assert.equal(found.length, 1, `${text}`)
+    assert.ok(found[0].startsWith('scene test') && found[0].includes(reason), found[0])
+  }
+  files.story.scenes.test = [{ t: 'card', card: { kind: 'found', items: {}, gold: 1 } }]
+  assert.deepEqual(findNotes(files), [], 'only note cards have text')
 })
 
 test('a playtest starts on open ground in every room, after the opening', () => {

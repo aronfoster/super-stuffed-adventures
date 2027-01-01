@@ -21,7 +21,8 @@ const renamed = name => edited(project.maps, maps => { maps.sunlit_meadow.name =
 
 // The pretend checkout: the shipped files plus a sign with a question on it.
 const shippedFiles = { maps: JSON.parse(shipped.maps), story: JSON.parse(shipped.story) }
-const [corner] = exitSpots(shippedFiles, 'sunlit_meadow')
+const [corner, ...rest] = exitSpots(shippedFiles, 'sunlit_meadow')
+const gate = (when, text, answer) => ({ ...(when && { when }), steps: [{ t: 'choice', text, options: [{ text: 'Push', steps: [{ t: 'say', text: answer }] }, { text: 'Wait', steps: [] }] }] })
 const project = {
   story: edited(shipped.story, ({ scenes }) => {
     scenes.zz_test = [{ t: 'say', who: 'baba', text: 'Row, row.' }]
@@ -36,6 +37,9 @@ const project = {
       { text: 'Turn it', steps: [{ t: 'say', who: 'baba', text: 'It squeaks.' }, { t: 'pause' }] },
       { text: 'Leave it', steps: [] },
     ] }] }],
+  }, {
+    id: 'test_gate', name: 'Test Gate', x: rest.at(-1).x, y: rest.at(-1).y, asset: 'prop.sign',
+    use: [gate({ flags: ['met_nori'] }, 'Push the gate?', 'It opens wide.'), gate(undefined, 'Try the gate?', 'It is stuck.')],
   })),
 }
 const ways = exitSpots({ ...shippedFiles, maps: JSON.parse(project.maps) }, 'sunlit_meadow')
@@ -219,6 +223,41 @@ describe('room editor', { concurrency: true }, () => {
     assert.equal(after.length, before.length)
     const changed = after.flatMap((text, i) => text === before[i] ? [] : [[before[i], text]])
     assert.deepEqual(changed.map(([old, text]) => old.replace('It squeaks.', 'It spins!') === text), [true])
+  })
+
+  test('preview answers stay in their own branch, and the list follows typing without moving anything', async t => {
+    const { page, button } = await editor(t)
+    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    const entry = page.locator('[data-dialogue-entry="entity:sunlit_meadow:test_gate"]')
+    await entry.tap()
+    const preview = page.locator('[data-dialogue-preview]')
+    const prompts = page.getByLabel('Choice prompt for step 1')
+    for (const [branch, prompt, answer] of [[1, 'Try the gate?', 'It is stuck.'], [0, 'Push the gate?', 'It opens wide.']]) {
+      await prompts.nth(branch).focus()
+      await preview.getByText(prompt).waitFor()
+      await preview.getByRole('button', { name: 'Push', exact: true }).tap()
+      assert.match(await preview.innerText(), new RegExp(answer))
+    }
+
+    // Type in the middle of the text with both panes scrolled.
+    await prompts.first().focus()
+    await page.evaluate(() => {
+      document.activeElement.setSelectionRange(5, 5)
+      document.querySelector('.dlg-nav-scroll').scrollTop = 90
+      document.querySelector('.dlg-editor').scrollTop = 40
+    })
+    const place = () => page.evaluate(() => [
+      document.activeElement.getAttribute('aria-label'), document.activeElement.selectionStart,
+      document.querySelector('.dlg-nav-scroll').scrollTop, document.querySelector('.dlg-editor').scrollTop,
+    ])
+    assert.deepEqual(await place(), ['Choice prompt for step 1', 5, 90, 40])
+    await page.keyboard.type('down ')
+    assert.match(await entry.innerText(), /Push down the gate\?/)
+    assert.deepEqual(await place(), ['Choice prompt for step 1', 10, 90, 40])
+    await button('Undo').tap()
+    assert.match(await entry.innerText(), /Push the gate\?/)
+    assert.equal(await prompts.first().inputValue(), 'Push the gate?')
+    assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes', 'typing is one undo step')
   })
 
   test('a shared scene gains a line, and search opens dialogue in another room', async t => {
