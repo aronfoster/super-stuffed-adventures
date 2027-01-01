@@ -1,5 +1,5 @@
-import { DIRECTIONS, type GameData, type GameState, type Point, type Route } from './types.ts';
-import { canStep, covers, distanceTo, holds, present, tappable } from './rules.ts';
+import { DIRECTIONS, type GameData, type GameState, type Point, type Route, type RoutePreference } from './types.ts';
+import { canStep, covers, distanceTo, holds, present, stepCost, tappable, terrainRate } from './rules.ts';
 
 interface Node {
   point: Point;
@@ -8,14 +8,15 @@ interface Node {
   previous?: Node;
 }
 
-/** A* to a tile, or to the nearest reachable side of a tappable footprint. */
-export function findRoute(data: GameData, s: GameState, x: number, y: number): Route | null {
+/** A* to a tile, or to the cheapest reachable side of a tappable footprint. */
+export function findRoute(data: GameData, s: GameState, x: number, y: number, preference: RoutePreference): Route | null {
   const map = data.maps[s.at.map];
   const entities = present(map, s);
   const target = entities.find((e) => tappable(e, s) && covers(e, x, y));
   const goal = target ?? { x, y };
-  // Interactions still require edge contact. A diagonal alone leaves a gap.
-  const estimate = (p: Point) => Math.max(0, distanceTo(goal, p.x, p.y) - (target ? 1 : 0));
+  // Bound the remaining cost even if every step is on a road. Interactions require edge contact.
+  const cheapest = preference === 'roads' ? Math.min(...Object.values(map.legend).map(tile => tile.rate ?? 1)) : 1;
+  const estimate = (p: Point) => cheapest * Math.max(0, distanceTo(goal, p.x, p.y) - (target ? 1 : 0));
   // Never leave the map by accident on the way somewhere else.
   const exits = entities.filter((e) => e.touch?.find((b) => holds(b.when, s))?.steps.some((step) => step.t === 'travel'));
 
@@ -35,8 +36,10 @@ export function findRoute(data: GameData, s: GameState, x: number, y: number): R
     }
     for (const { dx, dy } of DIRECTIONS) {
       const next = { x: here.point.x + dx, y: here.point.y + dy };
-      const cost = here.cost + (dx && dy ? Math.SQRT2 : 1);
-      if (cost >= (best.get(key(next)) ?? Infinity) || !canStep(map, s, here.point, next.x, next.y)) continue;
+      if (!canStep(map, s, here.point, next.x, next.y)) continue;
+      const rate = preference === 'roads' ? terrainRate(map, next.x, next.y) : 1;
+      const cost = here.cost + stepCost(dx, dy, rate);
+      if (cost >= (best.get(key(next)) ?? Infinity)) continue;
       if ((target || next.x !== x || next.y !== y) && exits.some((e) => covers(e, next.x, next.y))) continue;
       best.set(key(next), cost);
       open.push({ point: next, cost, remaining: estimate(next), previous: here });

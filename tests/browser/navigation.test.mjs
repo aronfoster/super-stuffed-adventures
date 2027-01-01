@@ -13,6 +13,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280
   test(`diagonal taps and Continue work online and offline at ${viewport.width}×${viewport.height}`, async t => {
     const save = lotusGame().save()
     save.version = 1
+    delete save.state.danger
+    save.state.quiet = 6
     save.state.at = { map: 'harbor_cove', x: 12, y: 8, dir: 'up' }
     const page = await openGame(t, { save, viewport })
     if (viewport.width > viewport.height) await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -31,6 +33,61 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280
     }
     await resume.tap()
     assert.equal((await savedPosition(page)).dir, 'down-right')
+  })
+
+  test(`tap routes and battle warnings survive offline reload at ${viewport.width}×${viewport.height}`, async t => {
+    const save = lotusGame().save()
+    save.state.at = { map: 'lotus_village', x: 11, y: 12, dir: 'left' }
+    save.state.flags = ['met_nori']
+    save.state.danger = 14
+    const page = await openGame(t, { save, viewport })
+    const landscape = viewport.width > viewport.height
+    if (landscape) await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const button = name => page.getByRole('button', { name, exact: true })
+    const road = page.getByRole('radio', { name: 'Prefer roads' })
+    const shortest = page.getByRole('radio', { name: 'Shortest route' })
+    const warning = page.locator('.hud .danger')
+    const savedDanger = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).state.danger, storageKeys.save)
+    async function walk(screenX) {
+      const hud = await page.locator('.hud').elementHandle()
+      // Record the terrain change even when reduced motion takes just one frame per tile.
+      await hud.evaluate(el => {
+        new MutationObserver(() => {
+          if (el.querySelector('.danger[data-rate="0.5"]')) el.dataset.sawRoad = 'yes'
+        }).observe(el, { childList: true, subtree: true })
+      })
+      await page.touchscreen.tap(screenX, viewport.height / 2)
+      await page.waitForFunction(el => !el.isConnected, hud)
+      return await hud.getAttribute('data-saw-road') === 'yes'
+    }
+    await button('Settings').tap()
+    assert.ok(await road.isChecked())
+    if (!landscape) await page.getByRole('radio', { name: 'Largest' }).tap()
+    await button('Back').tap()
+    await button(/^Continue/).tap()
+    await warning.getByText('Calm').waitFor()
+    assert.equal(await warning.locator('.icon').count(), 1)
+    assert.ok(await page.locator('.hud-top').evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.equal(await walk(viewport.width / 2 - 4 * 64), true, 'take the road one row above the direct walk')
+    assert.match(await warning.innerText(), /Watch out/)
+    assert.equal(await warning.locator('.icon').count(), 2)
+    assert.deepEqual(await savedPosition(page), { ...save.state.at, x: 7, dir: 'down-left' })
+    const detour = 14 + 1 + 1.5 * Math.SQRT2
+    assert.ok(Math.abs(await savedDanger() - detour) < 1e-10)
+    await button('Settings').tap()
+    await shortest.tap()
+    await page.evaluate(async () => { await navigator.serviceWorker.ready })
+    await page.context().setOffline(true)
+    assert.ok((await page.reload()).fromServiceWorker())
+    await button('Settings').tap()
+    assert.ok(await shortest.isChecked())
+    await button('Back').tap()
+    await button(/^Continue/).tap()
+    await warning.getByText('Watch out').waitFor()
+    // At x=7 the landscape camera is one tile short of centering Baba at the west edge.
+    assert.equal(await walk(viewport.width / 2 + (landscape ? 3 : 4) * 64), false, 'return across the grass')
+    assert.deepEqual(await savedPosition(page), { ...save.state.at, dir: 'right' })
+    assert.ok(Math.abs(await savedDanger() - detour - 4) < 1e-10)
   })
 }
 
@@ -57,10 +114,15 @@ async function interruptStep(t, direction, input) {
   const save = lotusGame().save()
   save.state.at = { map: 'sunlit_meadow', x: 18, y: 10, dir: 'right' }
   save.state.flags = ['met_nori']
+  save.state.danger = direction === 'ArrowRight' ? 31 : 0
   save.state.seed = 7 // The first step right into clover starts a Commercial TV battle.
   const page = await openGame(t, { save })
   const button = name => page.getByRole('button', { name, exact: true })
   await button(/^Continue/).tap()
+  if (direction === 'ArrowRight') {
+    await page.locator('.hud .danger').getByText('Battle soon!').waitFor()
+    assert.equal(await page.locator('.hud .danger .icon').count(), 3)
+  }
   // Both inputs must arrive before the renderer can finish even a reduced-motion step.
   const stillWalking = await button('Menu').evaluate((menu, { direction, input }) => {
     const press = key => document.dispatchEvent(new KeyboardEvent('keydown', { key }))

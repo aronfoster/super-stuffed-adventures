@@ -1,5 +1,6 @@
 // Keeps saves and settings on this tablet. The engine decides what a save contains.
 import { NewerSaveError } from '../engine/save.ts'
+import type { RoutePreference } from '../engine/types.ts'
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -113,8 +114,8 @@ export const textSizes = ['normal', 'large', 'largest'] as const
 export type TextSize = typeof textSizes[number]
 export const motionChoices = ['system', 'full', 'reduced'] as const
 export type Motion = typeof motionChoices[number]
-export interface Settings { textSize: TextSize; motion: Motion }
-export const defaultSettings: Settings = { textSize: 'normal', motion: 'system' }
+export interface Settings { textSize: TextSize; motion: Motion; route: RoutePreference }
+export const defaultSettings: Settings = { textSize: 'normal', motion: 'system', route: 'roads' }
 
 /** Ignores anything unknown, so old or damaged settings never block the game. */
 export function readSettings(value: unknown): Settings {
@@ -122,5 +123,6 @@ export function readSettings(value: unknown): Settings {
   return {
     textSize: textSizes.includes(saved.textSize as TextSize) ? saved.textSize as TextSize : defaultSettings.textSize,
     motion: motionChoices.includes(saved.motion as Motion) ? saved.motion as Motion : defaultSettings.motion,
+    route: saved.route === 'shortest' || saved.route === 'roads' ? saved.route : defaultSettings.route,
   }
 }

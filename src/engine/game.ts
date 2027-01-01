@@ -1,5 +1,5 @@
-import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, SaveFile, Step } from './types.ts';
-import { addItem, addXp, canStep, clampHero, covers, distanceTo, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepDirection, tappable, tileAt, wildZone, wornItem } from './rules.ts';
+import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, RoutePreference, SaveFile, Step } from './types.ts';
+import { addItem, addXp, canStep, clampHero, covers, distanceTo, encounterDue, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepCost, stepDirection, tappable, terrainRate, wildZone, wornItem } from './rules.ts';
 import { heroCommand, lessonXp, must, Rejected, runTurns, startBattle } from './battle.ts';
 import type { Context } from './battle.ts';
 import { findRoute } from './route.ts';
@@ -14,7 +14,7 @@ export function newGame(data: GameData, seed = Math.floor(Math.random() * 2 ** 3
   const s: GameState = {
     at: place, safe: { ...place }, gold, bag: { ...items }, flags: [], opened: [], quests: {},
     party: party.map((id) => ({ id, xp: 0, level: 1, hp: 0, mp: 0, gear: {} })),
-    queue: structuredClone(steps), backdrop: null, quiet: 0, seed, battle: null, checkpoint: null,
+    queue: structuredClone(steps), backdrop: null, danger: 0, seed, battle: null, checkpoint: null,
   };
   restore(data, s);
   return s;
@@ -37,8 +37,8 @@ export class Game {
 
   view(): GameView { return buildView(this.data, this.#state); }
 
-  route(x: number, y: number): Route | null {
-    return modeOf(this.#state) === 'explore' ? findRoute(this.data, this.#state, x, y) : null;
+  route(x: number, y: number, preference: RoutePreference = 'roads'): Route | null {
+    return modeOf(this.#state) === 'explore' ? findRoute(this.data, this.#state, x, y, preference) : null;
   }
 
   save(savedAt = new Date().toISOString()): SaveFile { return toSave(this.#state, savedAt); }
@@ -175,18 +175,14 @@ function act(c: Context, a: Action) {
 function endBattle(c: Context) {
   c.s.battle = null;
   c.s.checkpoint = null;
-  settleDown(c);
-}
-
-function settleDown({ data, s }: Context) {
-  s.quiet = wildZone(data.maps[s.at.map], s)?.quiet ?? 6;
 }
 
 function step(c: Context, x: number, y: number) {
   const { data, s } = c;
   const map = data.maps[s.at.map];
   must(canStep(map, s, s.at, x, y), 'That way is blocked.');
-  const dir = stepDirection(x - s.at.x, y - s.at.y);
+  const dx = x - s.at.x, dy = y - s.at.y;
+  const dir = stepDirection(dx, dy);
   Object.assign(s.at, { x, y, dir });
   c.events.push({ t: 'moved', to: { x, y }, dir });
 
@@ -196,9 +192,12 @@ function step(c: Context, x: number, y: number) {
   }
   settle(c);
   const zone = wildZone(map, s);
-  if (modeOf(s) !== 'explore' || data.maps[s.at.map] !== map || !zone || !tileAt(map, x, y).wild) return;
-  if (s.quiet > 0) s.quiet--;
-  else if (c.random() < zone.chance) {
+  if (modeOf(s) !== 'explore' || data.maps[s.at.map] !== map || !zone) return;
+  const before = s.danger;
+  s.danger += stepCost(dx, dy, terrainRate(map, x, y));
+  if (encounterDue(before, s.danger, c.random)) {
+    // Reset before the checkpoint, so Continue and retries keep the same encounter.
+    s.danger = 0;
     s.queue.push({ t: 'battle', encounter: zone.encounters[Math.floor(c.random() * zone.encounters.length)] });
   }
 }
@@ -228,7 +227,6 @@ function interact(c: Context, id: Id) {
 
 function travel(c: Context, to: Place) {
   c.s.at = { dir: c.s.at.dir, ...to };
-  settleDown(c);
   c.events.push({ t: 'travelled', to: { ...c.s.at } }, { t: 'autosave', reason: 'travel' });
 }
 

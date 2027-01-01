@@ -33,7 +33,7 @@ test('two games sharing storage keep independent saves, backups and settings', (
   const backend = memory()
   const first = createStore(() => backend, keys)
   const second = createStore(() => backend, { save: 'other', settings: 'options' })
-  const settings = { textSize: 'large', motion: 'reduced' }
+  const settings = { textSize: 'large', motion: 'reduced', route: 'shortest' }
   const a = first.load(JSON.parse).baseline
   first.save('1', a)
   first.save('2', a)
@@ -197,6 +197,7 @@ test('blocked reads never authorize replacing a slot when access returns', () =>
 })
 
 test('unknown settings fall back one field at a time', () => {
-  assert.deepEqual(readSettings({ textSize: 'large', motion: 'wobbly' }), { textSize: 'large', motion: 'system' })
+  assert.deepEqual(readSettings({ textSize: 'large', motion: 'wobbly' }), { textSize: 'large', motion: 'system', route: 'roads' })
+  assert.equal(readSettings({ route: 'bogus' }).route, 'roads')
   assert.deepEqual(readSettings(null), defaultSettings)
 })

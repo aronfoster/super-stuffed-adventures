@@ -10,6 +10,19 @@ export function nextButton(onclick: () => void, label = 'Next'): HTMLButtonEleme
   return button([h('span', {}, label), h('span', { class: 'next-arrow', 'aria-hidden': 'true' })], onclick, { class: 'button primary next' })
 }
 
+/** Repeat the battle icon as danger rises. The arrows show terrain speed, not time left. */
+export function dangerPanel({ level, rate }: NonNullable<GameView['danger']>): HTMLElement {
+  const count = { calm: 1, rising: 2, near: 3 }[level]
+  const label = rate === 0 ? 'Safe here' : { calm: 'Calm', rising: 'Watch out', near: 'Battle soon!' }[level]
+  const terrain = rate === 0 ? 'Paused' : rate === 0.5 ? 'Road' : 'Off road'
+  return h('section', { class: 'panel danger', 'data-level': level, 'data-rate': rate, 'aria-label': 'Battle danger' },
+    h('strong', {}, label),
+    h('div', { class: 'danger-trail' },
+      h('span', {}, terrain),
+      h('b', { 'aria-hidden': 'true' }, rate === 0 ? 'Ⅱ' : rate === 0.5 ? '›' : '››'),
+      h('span', { class: 'danger-swords', 'aria-hidden': 'true' }, ...Array.from({ length: count }, () => icon('sword')))))
+}
+
 export function hud(view: GameView, art: GameArt, openMenu: () => void): HTMLElement {
   const hero = view.party[0]
   const quest = view.quests.find(quest => !quest.done && quest.goal)
@@ -21,6 +34,7 @@ export function hud(view: GameView, art: GameArt, openMenu: () => void): HTMLEle
           h('p', { class: 'hero-chip-name' }, h('strong', {}, hero.name), h('span', {}, `Level ${hero.level}`)),
           h('div', { class: 'hero-chip-meters' },
             meter('HP', hero.hp, hero.stats.hp, 'hp'), meter('MP', hero.mp, hero.stats.mp, 'mp')))),
+      view.danger && dangerPanel(view.danger),
       button([icon('menu'), h('span', {}, 'Menu')], openMenu, { class: 'button primary menu-button' })),
     h('section', { class: 'panel goal', 'aria-label': 'What to do' },
       icon('flag'),
@@ -81,7 +95,12 @@ export function settingsPanel(settings: Settings, change: (settings: Settings) =
     group('textSize', 'Text size', 'Changes all the words in the game.',
       [['normal', 'Normal'], ['large', 'Large'], ['largest', 'Largest']]),
     group('motion', 'Movement', 'Less movement turns off shaking, drifting and flashing.',
-      [['system', 'Same as tablet'], ['full', 'Full'], ['reduced', 'Less']]))
+      [['system', 'Same as tablet'], ['full', 'Full'], ['reduced', 'Less']]),
+    group('route', 'Tap to walk', 'Shortest route ignores danger. Roads can take longer, but danger grows half as fast there.',
+      [['roads', 'Prefer roads'], ['shortest', 'Shortest route']]),
+    h('div', { class: 'danger-guide' },
+      h('p', {}, 'More arrows mean danger grows faster. More swords mean a battle is closer.'),
+      dangerPanel({ level: 'calm', rate: 0.5 }), dangerPanel({ level: 'rising', rate: 1 }), dangerPanel({ level: 'near', rate: 0.5 })))
 }
 
 /** A question with a safe way out. Resolves false for Cancel, Escape or a tap on Back. */

@@ -20,6 +20,8 @@ npm run dev
 Open the local URL that Vite prints and choose **New Game**. To play from the beginning without replacing an older save, use a fresh browser profile. **Continue** keeps your progress, so it can skip new scenes added before your checkpoint.
 
 - **Walk:** Tap a tile. Baba walks in eight directions and finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. On a desktop, press two arrow keys together to walk diagonally.
+- **Choose a route:** In **Settings › Tap to walk**, **Prefer roads** (the default) can take a longer path to reduce danger. **Shortest route** chooses the least walking distance regardless of danger. Both use the same encounter rules.
+- **Watch for battles:** After meeting Nori, look for the swords. More swords mean a battle is closer. One arrow means danger grows at half speed on a road, two mean full speed off road. Roads can still lead to battles. A pause sign means you're safe here. See the examples in Settings.
 - **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
 - **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
 - **Battle:** Pick a command, then tap a target if asked. **Defend** shows a guard outline and reduces damage until Baba's next turn. The strip at the top shows the turn order.
@@ -52,7 +54,7 @@ Run `npm run dev:battle`, choose an encounter, then choose **Start battle**. You
 
 ## Speech, saves, and offline play
 
-- **No speech in this version.** By owner decision, V1 uses on-screen text only. Narration for beginning readers remains a goal for a later version. **Text size** and **Movement** can be changed under Settings.
+- **No speech in this version.** By owner decision, V1 uses on-screen text only. Narration for beginning readers remains a goal for a later version. **Text size**, **Movement** and **Tap to walk** can be changed under Settings.
 - **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden while Baba is exploring and standing still. For now, manual saves are available only during exploration: Menu › Save › **Save now**. There is no saving during battle. **Continue** from the pre-battle checkpoint starts the fight over. The browser keeps an older save as a backup. If a story scene can't resume after an update, **Continue** can use a working backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
 - **If another tab saves while you're playing.** This tab's next save is blocked. Choose **Reload save** to pick up the saved progress and leave this tab's unsaved progress behind. If there's no save you can load, the game offers **Go to title** instead. **Keep playing** lets you carry on without saving. You can check again for a save to reload with **Save now**.
 - **If the game asks you to update.** Your save is from a newer version. Update the game to continue.
@@ -76,7 +78,7 @@ To run another game, call `launch` from [`src/launch.ts`](src/launch.ts) on a pa
 
 Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the Gear menu reads the slots and labels from the game data.
 
-A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. Loading can drop removed items from the bag or gear. If a pending story scene no longer works with the current game data, the checkpoint is rejected so the game can try the backup. This build reads format 1 saves and writes format 2 to remember diagonal facing. Earlier builds require an update to open these saves. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
+A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. Loading can drop removed items from the bag or gear. If a pending story scene no longer works with the current game data, the checkpoint is rejected so the game can try the backup. This build writes format 3 with diagonal facing and accumulated danger. Format 1 and 2 saves load with zero danger. Earlier builds require an update to open new saves. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
 
 ### Replacing art
 

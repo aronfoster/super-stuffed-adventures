@@ -1,9 +1,8 @@
 import { DIRECTIONS, type Dir, type GameData, type GameState, type HeroState, type Id, type Place, type SaveFile, type Slot, type Step } from './types.ts';
-import { clampHero, levelFor, tileAt, wornItem } from './rules.ts';
+import { clampHero, LAST_ENCOUNTER, levelFor, tileAt, wornItem } from './rules.ts';
 import { stepsFit } from './check.ts';
 
-// Older builds must ask for an update instead of treating a diagonal facing as save damage.
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** A newer save needs an update, so callers must protect it from replacement. */
 export class NewerSaveError extends Error {
@@ -16,7 +15,10 @@ export class NewerSaveError extends Error {
 type Json = Record<string, unknown>;
 /** migrations[n] turns the state of a version n save into version n + 1. */
 export type Migrations = Record<number, (state: Json) => Json>;
-const MIGRATIONS: Migrations = { 1: (state) => state }; // All four original directions are still valid.
+const MIGRATIONS: Migrations = {
+  1: (state) => state, // All four original directions are still valid.
+  2: (state) => ({ ...state, danger: 0 }), // A map-local grace period had no cumulative distance.
+};
 
 /** During a battle this saves the moment before it began. */
 export function toSave(s: GameState, savedAt: string): SaveFile {
@@ -58,7 +60,8 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
     return tile && !tile.solid ? { map: v.map, x: v.x, y: v.y, dir: v.dir as Dir } : null;
   };
 
-  need(isCount(raw.gold) && isCount(raw.quiet) && isCount(raw.seed), 'numbers');
+  need(isCount(raw.gold) && isCount(raw.seed), 'numbers');
+  need(typeof raw.danger === 'number' && raw.danger >= 0 && raw.danger < LAST_ENCOUNTER, 'danger');
   need(isObject(raw.bag) && Object.values(raw.bag).every(isCount), 'bag');
   need(isObject(raw.quests), 'quests');
   need(raw.backdrop === null || typeof raw.backdrop === 'string', 'backdrop');
@@ -94,7 +97,7 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
   const safe = place(raw.safe, 'safe place') ?? start;
   const state: GameState = {
     at: place(raw.at, 'location') ?? { ...safe }, safe, party, bag, quests, queue,
-    gold: raw.gold, quiet: raw.quiet, seed: raw.seed, backdrop: queue.length ? raw.backdrop : null,
+    gold: raw.gold, danger: raw.danger, seed: raw.seed, backdrop: queue.length ? raw.backdrop : null,
     flags: strings(raw.flags, 'flags'), opened: strings(raw.opened, 'opened'), battle: null, checkpoint: null,
   };
   // Old checkpoints can still be displaying a reward that has since changed.

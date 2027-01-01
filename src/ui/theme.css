@@ -142,7 +142,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- exploring */
 
-.hud { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
+.hud { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(16px + var(--safe-left)); container-type: inline-size; }
 .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .menu-button { pointer-events: auto; margin: 0; min-height: 64px; }
 .hero-chip { display: flex; align-items: center; gap: 0.8rem; padding: 4px 0.9rem 4px 4px; }
@@ -150,6 +150,22 @@ button, input { font: inherit; color: inherit; }
 .hero-chip-name { display: flex; justify-content: space-between; gap: 1rem; line-height: 1.2; }
 .hero-chip-name span { font-size: 0.875rem; }
 .hero-chip-meters { display: grid; gap: 2px; min-width: 11.5rem; }
+.danger { flex: none; min-width: 10.5rem; padding: 0.4rem 0.65rem; line-height: 1.25; --edge: var(--foam); }
+.danger-trail { display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 650; }
+.danger-trail b { font-size: 1.5rem; line-height: 1; }
+.danger-swords { display: flex; margin-left: auto; color: var(--sea); }
+.danger[data-level='rising'] { --edge: var(--gold); }
+.danger[data-level='rising'] .danger-swords { color: var(--gold-deep); }
+.danger[data-level='near'] { --edge: var(--accent); }
+.danger[data-level='near'] :is(strong, .danger-swords) { color: var(--accent-deep); }
+.danger[data-rate='0'] { --edge: var(--foam); }
+.danger[data-rate='0'] :is(strong, .danger-swords) { color: var(--ink-soft); }
+.danger-guide { display: flex; flex-wrap: wrap; gap: 1rem; padding: 0 6px 12px; }
+.danger-guide p { width: 100%; }
+@container (width < 38rem) {
+  .hud-top { display: grid; grid-template-columns: auto auto; }
+  .hud-top .danger { grid-row: 2; justify-self: start; }
+}
 .goal { align-self: center; max-width: min(46rem, 100%); display: flex; align-items: center; gap: 0.8rem; padding: 0.45rem 1.1rem 0.5rem; }
 .goal .icon { color: var(--accent-deep); }
 .goal p { display: grid; line-height: 1.25; }

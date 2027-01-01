@@ -159,7 +159,6 @@ test('data structure and all cross-references are valid', () => {
     assert.ok(map.tiles.length > 0, `map ${mapId} has rows`)
     const width = map.tiles[0].length
     assert.ok(width > 0)
-    let wildTileCount = 0
     for (let y = 0; y < map.tiles.length; y++) {
       const row = map.tiles[y]
       assert.equal(row.length, width, `map ${mapId} row ${y} length mismatch (${row.length} !== ${width})`)
@@ -167,14 +166,15 @@ test('data structure and all cross-references are valid', () => {
         const ch = row[x]
         const tile = map.legend[ch]
         assert.ok(tile, `map ${mapId} char '${ch}' at (${x},${y}) missing from legend`)
-        if (tile.wild) wildTileCount++
+        if (!tile.solid && map.wild?.length) {
+          const road = ['tile.path', 'tile.bridge', 'tile.dock', 'tile.marble'].includes(tile.asset)
+          assert.equal(tile.rate ?? 1, road ? 0.5 : 1, `${mapId} ${tile.asset}`)
+        }
       }
     }
     if (map.wild?.length) {
-      assert.ok(wildTileCount > 0, `map ${mapId} has wild zones so must have wild legend tiles`)
       for (const zone of map.wild) {
         assert.ok(zone.when, `map ${mapId} wild zone must have a condition`)
-        assert.ok(zone.chance > 0 && zone.chance <= 1)
         assert.ok(zone.encounters.length > 0)
         for (const encId of zone.encounters) {
           assert.ok(data.encounters[encId], `wild encounter ${encId} exists`)

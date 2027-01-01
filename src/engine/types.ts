@@ -14,6 +14,7 @@ export const DIRECTIONS = [
   { dx: -1, dy: -1, dir: 'up-left' }, { dx: -1, dy: 1, dir: 'down-left' },
 ] as const;
 export type Dir = typeof DIRECTIONS[number]['dir'];
+export type RoutePreference = 'roads' | 'shortest';
 export interface Point { x: number; y: number }
 export interface Place extends Point { map: Id; dir?: Dir }
 
@@ -162,14 +163,15 @@ export interface MapDef {
   wild?: WildZone[];
 }
 
-export interface TileDef { asset: AssetKey; solid?: boolean; /** Random battles can start here. */ wild?: boolean }
+export interface TileDef {
+  asset: AssetKey;
+  solid?: boolean;
+  /** Danger per tile length, also used by road-preferring routes. Defaults to 1. */
+  rate?: 0.5 | 1;
+}
 
 export interface WildZone {
   when?: Condition;
-  /** Chance per step on a wild tile, 0 to 1. */
-  chance: number;
-  /** Steps guaranteed quiet after a battle or arrival. Default 6. */
-  quiet?: number;
   encounters: Id[];
 }
 
@@ -238,7 +240,8 @@ export interface GameState {
   /** Remaining story steps. The first one is what the player sees. */
   queue: Step[];
   backdrop: AssetKey | null;
-  quiet: number;
+  /** Terrain-weighted distance since the last random encounter. */
+  danger: number;
   seed: number;
   battle: BattleState | null;
   /** State just before the current battle. */
@@ -355,6 +358,7 @@ export type Mode =
 /** Everything the renderer and menus need, already looked up. Rebuilt after each action. */
 export interface GameView {
   mode: Mode;
+  danger: { level: 'calm' | 'rising' | 'near'; rate: 0 | 0.5 | 1 } | null;
   map: { id: Id; name: string; indoor: boolean; width: number; height: number; tiles: string[]; legend: Record<string, TileDef> };
   player: { x: number; y: number; dir: Dir; asset: AssetKey };
   entities: EntityView[];

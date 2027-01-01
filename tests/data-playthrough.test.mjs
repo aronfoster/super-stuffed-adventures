@@ -97,6 +97,25 @@ test('engine checkData reports zero problems', () => {
   assert.deepEqual(checkData(data), [])
 })
 
+test('even the early-repair route with the latest possible rolls meets an enemy before the Gate', () => {
+  const game = new Game(data, { random: () => 0.999 })
+  let battles = 0
+  // Finish every optional errand before encounters unlock, then follow the road-preferring route.
+  for (const [x, y] of [
+    [12, 0], [0, 10], [16, 5], [16, 10], [16, 14], [5, 2], [27, 10],
+    [8, 6], [6, 2], [7, 10], [22, 13], [0, 10], [22, 4], [27, 10], [22, 13], [0, 10], [22, 4],
+  ]) {
+    walkTo(game, x, y, g => {
+      assert.match(g.state.battle.encounter, /^wild_/)
+      battles++
+      fightToWin(g)
+    })
+    drainStory(game)
+  }
+  assert.ok(game.state.flags.includes('grove_opened'))
+  assert.ok(battles > 0)
+})
+
 test('early Legos and all six repair orders survive reloads before, during and after Bee-Bee’s rescue', () => {
   const repairs = [[5, 'gym_fixed'], [10, 'trampoline_fixed'], [14, 'swings_fixed']]
   for (const first of repairs) for (const second of repairs.filter(r => r !== first)) {
@@ -450,7 +469,7 @@ test('screens interrupt outdoor walks only while broadcasting; the Boathouse is 
   const base = new Game(data)
   drainStory(base)
   function step(map, x, y, flags) {
-    const state = { ...base.state, flags, quiet: 0, at: { map, x: x - 1, y, dir: 'right' } }
+    const state = { ...base.state, flags, danger: 31, at: { map, x: x - 1, y, dir: 'right' } }
     const game = new Game(data, { state, random: () => 0.01 })
     game.dispatch({ t: 'step', to: { x, y } })
     assert.equal(game.state.at.x, x)

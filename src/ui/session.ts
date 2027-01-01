@@ -1,5 +1,5 @@
 // Connects engine actions to saving and walking. No DOM and no game rules here.
-import type { Action, GameEvent, GameView, Route, SaveFile } from '../engine/types.ts'
+import type { Action, GameEvent, GameView, Route, RoutePreference, SaveFile } from '../engine/types.ts'
 import type { MapRenderer } from '../map/index.ts'
 import { debug, debugOn, describeAction } from './debug.ts'
 import type { SaveBaseline, SaveResult, Store } from './storage.ts'
@@ -7,7 +7,7 @@ import type { SaveBaseline, SaveResult, Store } from './storage.ts'
 export interface GameLike {
   view(): GameView
   dispatch(action: Action): GameEvent[]
-  route(x: number, y: number): Route | null
+  route(x: number, y: number, preference: RoutePreference): Route | null
   save(): SaveFile
 }
 
@@ -53,6 +53,7 @@ export class Session {
 /** Walks a route, letting the engine approve each tile, then interacts if the route asks for it. */
 export async function follow(
   session: Session, renderer: Pick<MapRenderer, 'walk'>, route: Route, interrupted: () => boolean = () => false,
+  onStep?: (view: GameView) => void,
 ): Promise<GameEvent[]> {
   const events: GameEvent[] = []
   const savingStoppedAtStart = session.savingStopped
@@ -62,10 +63,12 @@ export async function follow(
       if (stopped) return false
       const latest = session.send({ t: 'step', to: { x: to.x, y: to.y } })
       events.push(...latest)
-      stopped = session.view().mode !== 'explore'
+      const view = session.view()
+      stopped = view.mode !== 'explore'
         || session.savingStopped !== savingStoppedAtStart
         || latest.some(event => event.t === 'travelled' || event.t === 'rejected')
         || interrupted()
+      if (!stopped) onStep?.(view)
       return !stopped
     })
   }

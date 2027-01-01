@@ -5,7 +5,7 @@ import { BattleScreen } from './battle.ts'
 import { button, h, picture } from './dom.ts'
 import { icon } from './icons.ts'
 import { createMenu, createShop } from './menu.ts'
-import { ask, card, dialogue, hud, settingsPanel } from './panels.ts'
+import { ask, card, dangerPanel, dialogue, hud, settingsPanel } from './panels.ts'
 import { pixelText, titleWords } from './pixel-text.ts'
 import { follow, Session, type GameLike } from './session.ts'
 import { emptyBaseline, sameSlot, type SaveBaseline, type SaveResult, type Settings, type Store } from './storage.ts'
@@ -262,11 +262,16 @@ export class App {
     try {
       for (let goal: Point | null = to; goal; goal = this.redirect) {
         this.redirect = null
-        const route = session.game.route(goal.x, goal.y)
+        const route = session.game.route(goal.x, goal.y, singleStep && goal === to ? 'shortest' : this.settings.route)
         if (!route) break
         // A blocked diagonal key press must not start a detour. Taps can still redirect us.
         if (singleStep && goal === to && route.steps.length && (route.steps[0].x !== to.x || route.steps[0].y !== to.y)) break
-        await follow(session, this.parts.renderer, route, () => this.redirect !== null || this.menuOpen)
+        // A long walk can change terrain and warning level before the next full render.
+        await follow(session, this.parts.renderer, route, () => this.redirect !== null || this.menuOpen, ({ danger }) => {
+          const panel = this.parts.ui.querySelector<HTMLElement>('.danger')
+          if (panel && danger && (panel.dataset.level !== danger.level || Number(panel.dataset.rate) !== danger.rate))
+            panel.replaceWith(dangerPanel(danger))
+        })
         if (this.session !== session || session.view().mode !== 'explore') break
         // Put the picture back in step with the engine before the next leg.
         this.parts.renderer.showMap(session.view())

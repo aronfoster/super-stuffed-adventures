@@ -68,7 +68,7 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 | MAP02 | V1 | Walkable and blocked terrain, such as paths, water and cliffs | |
 | MAP03 | V2 | Solid objects and characters that block the way | |
 | MAP04 | V1 | Camera that follows the character | |
-| MAP05 | V1 | Automatic eight-direction route around obstacles after a tap | Keep both sides of each diagonal clear. |
+| MAP05 | V1 | Automatic eight-direction route around obstacles after a tap | Keep both sides of each diagonal clear. Choose **Prefer roads** or **Shortest route** in Settings. |
 | MAP06 | V1 | Travel from one map to another at edges, stairs and paths | |
 | MAP07 | V1 | Buildings you can enter, with their own indoor maps | |
 | MAP08 | V2 | Map screen that shows where you are and places you have found | |
@@ -93,7 +93,7 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 | WLD11 | Maybe | Secret passages and shortcuts between places | |
 | WLD12 | Maybe | World changes that last, such as a repaired bridge staying repaired | |
 | WLD13 | Maybe | Enemies visible on the map before a battle (related: [WLD17](#things-in-the-world)) | |
-| WLD14 | V1 | Random battles while walking | |
+| WLD14 | V1 | Random battles while walking | Roads build danger at half speed. Show rising danger across adventures while keeping the exact battle step uncertain. |
 | WLD15 | Maybe | Safe places where no battles happen | |
 | WLD16 | V2 | Checkpoints to return to | |
 | WLD17 | Maybe | Enemies that roam the map, moving only when you take a turn (related: [WLD13](#things-in-the-world)) | |
@@ -339,6 +339,7 @@ These rows apply if the story includes battles.
 | MNU23 | V2 | Pause and resume at any time | |
 | MNU24 | Maybe | Layouts for both portrait and landscape | |
 | MNU25 | V2 | Controller and mouse support | |
+| MNU26 | V2 | Hold a game-wide UI/UX revision session | Walk through a full adventure together, from title to recovery and Continue. Revisit touch controls, visual cues, reading and replaying speech, and tablet layouts. Record decisions and prioritize changes. |
 
 [Back to sections](#jump-to-a-section)
 

@@ -1,5 +1,5 @@
 import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroView, Id, ItemView, Mode, SkillView } from './types.ts';
-import { heroSkills, heroStats, isSlot, isSolid, present, sellPrice, tappable, wornItem } from './rules.ts';
+import { FIRST_ENCOUNTER, heroSkills, heroStats, isSlot, isSolid, present, sellPrice, tappable, terrainRate, wildZone, wornItem } from './rules.ts';
 import { fighterName, fighterStats, turnOrder } from './battle.ts';
 
 export function modeOf(s: GameState): Mode {
@@ -73,6 +73,16 @@ function battleView(data: GameData, s: GameState, b: BattleState): BattleView {
   };
 }
 
+function dangerView(data: GameData, s: GameState): GameView['danger'] {
+  const map = data.maps[s.at.map];
+  const active = wildZone(map, s);
+  if (!active && !Object.values(data.maps).some(other => wildZone(other, s))) return null;
+  return {
+    level: s.danger >= FIRST_ENCOUNTER - 8 ? 'near' : s.danger >= FIRST_ENCOUNTER / 2 ? 'rising' : 'calm',
+    rate: active ? terrainRate(map, s.at.x, s.at.y) : 0,
+  };
+}
+
 export function buildView(data: GameData, s: GameState): GameView {
   const map = data.maps[s.at.map];
   const mode = modeOf(s);
@@ -103,7 +113,7 @@ export function buildView(data: GameData, s: GameState): GameView {
   });
 
   return {
-    mode, party, slots: { ...data.slots }, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
+    mode, danger: dangerView(data, s), party, slots: { ...data.slots }, bag, gold: s.gold, backdrop: s.backdrop, canSave: mode === 'explore',
     map: {
       id: s.at.map, name: map.name, indoor: !!map.indoor,
       width: map.tiles[0].length, height: map.tiles.length, tiles: map.tiles, legend: map.legend,

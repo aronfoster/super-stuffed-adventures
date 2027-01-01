@@ -59,7 +59,7 @@ function world() {
     maps: {
       field: {
         name: 'Field',
-        legend: { '.': { asset: 'grass' }, '#': { asset: 'rock', solid: true }, w: { asset: 'tall', wild: true } },
+        legend: { '.': { asset: 'grass' }, '#': { asset: 'rock', solid: true }, w: { asset: 'tall' } },
         tiles: ['#########', '#.......#', '#..##.w.#', '#...#.w.#', '#########'],
         entities: [
           {
@@ -74,7 +74,7 @@ function world() {
           { id: 'door', x: 7, y: 1, touch: [{ steps: [{ t: 'travel', to: { map: 'hut', x: 1, y: 1, dir: 'up' } }] }] },
           { id: 'coach', x: 5, y: 3, asset: 'coach', use: [{ steps: [{ t: 'battle', encounter: 'spar' }, { t: 'say', text: 'Good try' }] }] },
         ],
-        wild: [{ when: { flags: ['met'] }, chance: 1, quiet: 1, encounters: ['crabs'] }],
+        wild: [{ when: { flags: ['met'] }, encounters: ['crabs'] }],
       },
       hut: {
         name: 'Hut', indoor: true, legend: { '.': { asset: 'floor' } }, tiles: ['...', '...'],
@@ -132,8 +132,9 @@ test('sample world has no broken references, and mistakes are found', () => {
   data.scenes.hello.push({ t: 'give', item: 'nope' });
   data.maps.hut.entities[0].id = 'pal';
   data.maps.field.wild[0].when.flags = ['typo'];
+  data.maps.field.legend['.'].rate = 0;
   const text = checkData(data).join('\n');
-  for (const part of ['not in the legend', '10 wide', '"nope"', 'used twice', '"typo"']) assert.ok(text.includes(part), part);
+  for (const part of ['not in the legend', '10 wide', '"nope"', 'used twice', '"typo"', 'invalid encounter rate']) assert.ok(text.includes(part), part);
 });
 
 test('routes go around walls, stop beside things and avoid exits on the way', () => {
@@ -191,6 +192,25 @@ test('routing minimizes distance even when that takes more steps', () => {
     { x: 1, y: 1 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 },
     { x: 4, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 1 },
   ]);
+});
+
+test('road routing chooses the cheaper detour, shortest goes straight, and both pay actual terrain rates', () => {
+  for (const preference of ['roads', 'shortest']) {
+    const game = make((s, data) => {
+      s.at.x = 0;
+      s.flags = ['met'];
+      data.maps.field.legend.r = { asset: 'track', rate: 0.5 };
+      data.maps.field.tiles = ['rrrrrrr', '.......'];
+      data.maps.field.entities = [];
+    });
+    const route = game.route(6, 1, preference);
+    const roads = preference === 'roads';
+    assert.deepEqual(route.steps.map(p => p.y), roads ? [0, 0, 0, 0, 0, 1] : [1, 1, 1, 1, 1, 1]);
+    assert.equal(game.state.danger, 0);
+    for (const to of route.steps) ok(game, { t: 'step', to });
+    assert.ok(Math.abs(game.state.danger - (roads ? 2 + 1.5 * Math.SQRT2 : 6)) < 1e-10);
+    assert.equal(loadSave(game.save(), game.data).danger, game.state.danger);
+  }
 });
 
 test('a quest runs through find, deliver, reach and battle, then pays out', () => {
@@ -293,7 +313,7 @@ test('items used in a lost battle come back, and saves never hold a fight in pro
 });
 
 test('losing practice is harmless', () => {
-  const game = make((s) => { s.at.x = 5; s.at.y = 2; });
+  const game = make((s) => { s.at.x = 5; s.at.y = 2; s.danger = 27; s.flags = ['met']; });
   go(game, 5, 3);
   fightOn(game);
   assert.equal(game.view().mode, 'results');
@@ -301,23 +321,49 @@ test('losing practice is harmless', () => {
   ok(game, { t: 'closeResults' });
   assert.equal(game.view().say.text, 'Good try');
   assert.equal(game.view().party[0].hp, 1);
+  assert.equal(game.state.danger, 27);
 });
 
-test('wild battles wait for the story, a wild tile and a quiet spell', () => {
+test('danger only grows after the story enables encounters; a diagonal can cross two checks', () => {
   const calm = make((s) => { s.at.x = 5; });
   go(calm, 6, 2);
   go(calm, 6, 3);
-  assert.equal(calm.view().mode, 'explore');
+  assert.equal(calm.view().danger, null);
+  assert.equal(calm.state.danger, 0);
 
-  const game = make((s) => { s.at.x = 5; s.flags = ['met']; s.quiet = 1; });
+  const rolls = [0.99, 0.01, 0.5];
+  const game = make((s) => { s.at.x = 5; s.flags = ['met']; s.danger = 31.75; }, () => rolls.shift());
   go(game, 6, 2);
-  assert.equal(game.view().mode, 'explore');
-  ok(game, { t: 'step', to: { x: 6, y: 3 } });
+  assert.equal(rolls.length, 0);
   assert.deepEqual(game.view().battle.fighters.map((f) => f.name), ['Hero', 'Crab 1', 'Crab 2']);
+  assert.equal(game.save().state.danger, 0);
+});
+
+test('road-only walking still triggers battles, with an uncertain step and a warning before the first chance', () => {
+  for (const [roll, steps] of [[0, 64], [0.999, 96]]) {
+    const game = make((s, data) => { s.flags = ['met']; data.maps.field.legend['.'].rate = 0.5; }, () => roll);
+    for (let i = 0; i < steps; i++) {
+      const level = i < 32 ? 'calm' : i < 48 ? 'rising' : 'near';
+      assert.deepEqual(game.view().danger, { level, rate: 0.5 });
+      ok(game, { t: 'step', to: { x: i % 2 ? 1 : 2, y: 1 } });
+    }
+    assert.equal(game.state.battle.encounter, 'crabs');
+    assert.equal(game.state.danger, 0);
+  }
+});
+
+test('danger carries through travel, safe walking, rest and Continue', () => {
+  const game = make(s => { s.at.x = 6; s.flags = ['met']; s.danger = 30.5; });
+  go(game, 7, 1);
+  assert.equal(game.state.at.map, 'hut');
+  assert.deepEqual(game.view().danger, { level: 'near', rate: 0 });
+  go(game, 0, 0);
+  assert.equal(game.state.gold, 5);
+  assert.equal(loadSave(game.save(), game.data).danger, 30.5);
 });
 
 test('battle turns, targets, skills, items and guarding', () => {
-  const game = make((s) => { s.at.x = 6; s.at.y = 2; s.flags = ['met']; s.party[0].hp = 12; }, () => 0.5);
+  const game = make((s) => { s.at.x = 6; s.at.y = 2; s.flags = ['met']; s.danger = 47; s.party[0].hp = 12; }, () => 0.5);
   ok(game, { t: 'step', to: { x: 6, y: 3 } });
   refused(game, { t: 'command', command: { kind: 'defend' } });
   ok(game, { t: 'begin' });
@@ -469,7 +515,11 @@ test('saves round-trip, convert old versions, survive removed content and refuse
   go(game, 3, 3);
   const file = JSON.parse(JSON.stringify(game.save('2026-01-01T00:00:00.000Z')));
   assert.deepEqual(loadSave(file, world()), game.state);
-  assert.deepEqual(loadSave({ ...file, version: 1 }, world()), game.state);
+  for (const version of [1, 2]) {
+    const old = { ...file.state, quiet: 4 };
+    delete old.danger;
+    assert.deepEqual(loadSave({ ...file, version, state: old }, world()), game.state);
+  }
   assert.throws(() => loadSave({ ...file, state: { ...file.state, at: { ...file.state.at, dir: 'sideways' } } }, world()), /location/);
 
   const { gold, ...old } = file.state;
@@ -486,7 +536,7 @@ test('saves round-trip, convert old versions, survive removed content and refuse
   assert.throws(() => loadSave(changed, world()), /story/);
 
   for (const bad of [null, {}, { ...file, version: 0 }, ...[
-    { gold: -1 }, { bag: { bun: 'x' } }, { party: [] }, { at: null }, { queue: [{ t: 'choice', text: '' }] }, { flags: 'met' },
+    { gold: -1 }, { danger: -1 }, { danger: 48 }, { danger: '2' }, { bag: { bun: 'x' } }, { party: [] }, { at: null }, { queue: [{ t: 'choice', text: '' }] }, { flags: 'met' },
   ].map((part) => ({ ...file, state: { ...file.state, ...part } }))]) {
     assert.throws(() => loadSave(bad, world()), /cannot be read/);
   }
@@ -508,7 +558,7 @@ test('seeded dice repeat from the same save', () => {
   const play = () => {
     const data = world();
     const state = newGame(data, 42);
-    Object.assign(state, { flags: ['met'], at: { map: 'field', x: 6, y: 2, dir: 'down' } });
+    Object.assign(state, { flags: ['met'], danger: 47, at: { map: 'field', x: 6, y: 2, dir: 'down' } });
     const game = new Game(data, { state });
     ok(game, { t: 'step', to: { x: 6, y: 3 } });
     ok(game, { t: 'begin' });

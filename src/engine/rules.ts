@@ -94,6 +94,10 @@ export const present = (map: MapDef, s: GameState) => map.entities.filter((e) =>
 
 export const tileAt = (map: MapDef, x: number, y: number) => map.legend[map.tiles[y]?.[x]];
 
+export const terrainRate = (map: MapDef, x: number, y: number) => tileAt(map, x, y).rate ?? 1;
+
+export const stepCost = (dx: number, dy: number, rate: number) => (dx && dy ? Math.SQRT2 : 1) * rate;
+
 export function walkable(map: MapDef, s: GameState, x: number, y: number): boolean {
   const tile = tileAt(map, x, y);
   return !!tile && !tile.solid && !map.entities.some((e) => isSolid(e) && covers(e, x, y) && holds(e.when, s));
@@ -118,3 +122,14 @@ export function distanceTo(e: Point & { w?: number; h?: number }, x: number, y: 
 }
 
 export const wildZone = (map: MapDef, s: GameState): WildZone | undefined => map.wild?.find((z) => holds(z.when, s));
+
+export const FIRST_ENCOUNTER = 32;
+export const LAST_ENCOUNTER = 48;
+
+/** Each remaining whole unit is equally likely. Crossing two in a diagonal gets both checks. */
+export function encounterDue(before: number, after: number, random: () => number): boolean {
+  for (let unit = Math.max(FIRST_ENCOUNTER, Math.floor(before) + 1); unit <= after; unit++) {
+    if (unit >= LAST_ENCOUNTER || random() < 1 / (LAST_ENCOUNTER + 1 - unit)) return true;
+  }
+  return false;
+}

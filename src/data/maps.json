@@ -24,9 +24,9 @@
     "legend": {
       "~": { "asset": "tile.water", "solid": true },
       ".": { "asset": "tile.sand" },
-      ",": { "asset": "tile.grass", "wild": true },
-      "p": { "asset": "tile.path" },
-      "d": { "asset": "tile.dock" },
+      ",": { "asset": "tile.grass" },
+      "p": { "asset": "tile.path", "rate": 0.5 },
+      "d": { "asset": "tile.dock", "rate": 0.5 },
       "^": { "asset": "tile.cliff", "solid": true },
       "T": { "asset": "tile.tree", "solid": true },
       "P": { "asset": "tile.palm", "solid": true },
@@ -36,7 +36,6 @@
     "wild": [
       {
         "when": { "flags": ["met_nori"], "notFlags": ["lotus_defeated"] },
-        "chance": 0.12, "quiet": 6,
         "encounters": ["wild_cove_tv", "wild_meadow_crab"]
       }
     ],
@@ -208,10 +207,10 @@
       "TTTTTTTTTTTTppppTTTTTTTTTTTT"
     ],
     "legend": {
-      ",": { "asset": "tile.grass", "wild": true },
-      "p": { "asset": "tile.path" },
+      ",": { "asset": "tile.grass" },
+      "p": { "asset": "tile.path", "rate": 0.5 },
       "w": { "asset": "tile.water", "solid": true },
-      "=": { "asset": "tile.bridge" },
+      "=": { "asset": "tile.bridge", "rate": 0.5 },
       "^": { "asset": "tile.cliff", "solid": true },
       "T": { "asset": "tile.tree", "solid": true },
       "P": { "asset": "tile.palm", "solid": true },
@@ -224,7 +223,6 @@
     "wild": [
       {
         "when": { "flags": ["met_nori"], "notFlags": ["lotus_defeated"] },
-        "chance": 0.12, "quiet": 6,
         "encounters": ["wild_village_tv", "wild_village_game", "wild_village_ad"]
       }
     ],
@@ -654,10 +652,10 @@
     ],
     "legend": {
       ",": { "asset": "tile.grass" },
-      ";": { "asset": "tile.clover", "wild": true },
-      "p": { "asset": "tile.path" },
+      ";": { "asset": "tile.clover" },
+      "p": { "asset": "tile.path", "rate": 0.5 },
       "w": { "asset": "tile.water", "solid": true },
-      "=": { "asset": "tile.bridge" },
+      "=": { "asset": "tile.bridge", "rate": 0.5 },
       "^": { "asset": "tile.cliff", "solid": true },
       "T": { "asset": "tile.tree", "solid": true },
       "R": { "asset": "tile.rock", "solid": true },
@@ -666,8 +664,6 @@
     "wild": [
       {
         "when": { "flags": ["met_nori"], "notFlags": ["lotus_defeated"] },
-        "chance": 0.14,
-        "quiet": 6,
         "encounters": [
           "wild_meadow_puff",
           "wild_meadow_hopper",
@@ -941,10 +937,10 @@
     ],
     "legend": {
       ",": { "asset": "tile.grass" },
-      "m": { "asset": "tile.marble" },
-      "*": { "asset": "tile.petals", "wild": true },
+      "m": { "asset": "tile.marble", "rate": 0.5 },
+      "*": { "asset": "tile.petals" },
       "w": { "asset": "tile.water", "solid": true },
-      "=": { "asset": "tile.bridge" },
+      "=": { "asset": "tile.bridge", "rate": 0.5 },
       "^": { "asset": "tile.cliff", "solid": true },
       "T": { "asset": "tile.tree", "solid": true },
       "f": { "asset": "tile.flowers" }
@@ -952,8 +948,6 @@
     "wild": [
       {
         "when": { "flags": ["lotus_refused"], "notFlags": ["lotus_defeated"] },
-        "chance": 0.22,
-        "quiet": 7,
         "encounters": [
           "wild_grove_dew",
           "wild_grove_vine",
