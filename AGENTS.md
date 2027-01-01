@@ -19,6 +19,8 @@ Use YouTrack project `SSA` for tasks and decisions. Check for an existing issue 
 - Use only cleared public exports. Keep source packs and reference material outside the repository. Do not upload them to external services or commit them, even temporarily.
 - Before adding any creative file, check its terms and update the asset register. An unresolved asset can be replaced with an original placeholder. Do not make clean builds depend on local files.
 - Ask the owner before introducing data collection, external services, paid tools or changes to licensing or publication scope.
+- **All agents** must get the owner's explicit approval for the cost before spending PixelLab generation credits. Follow [SPRITES.md](SPRITES.md) for input clearance and [ASSETS.md](ASSETS.md) for public exports.
+- **On `chatgpt.com` only**, use the private PixelLab MCP plugin for pixel art, animation and asset management. Check existing assets before generating replacements.
 
 ## Implementation
 
