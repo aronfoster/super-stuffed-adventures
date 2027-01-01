@@ -20,6 +20,13 @@ Use YouTrack project `SSA` for tasks and decisions. Check for an existing issue 
 - Before adding any creative file, check its terms and update the asset register. An unresolved asset can be replaced with an original placeholder. Do not make clean builds depend on local files.
 - Ask the owner before introducing data collection, external services, paid tools or changes to licensing or publication scope.
 
+## PixelLab on chatgpt.com only
+
+This section applies only to ChatGPT running on `chatgpt.com`. Skip it on `claude.com`, in all CLIs (including Codex CLI), and in other clients.
+
+- Use the private PixelLab MCP plugin for pixel art generation, animation and asset management. Check existing project assets in PixelLab before generating replacements.
+- Get the owner's explicit approval for the cost before spending any generation credits. Follow [SPRITES.md](SPRITES.md) for input clearance and [ASSETS.md](ASSETS.md) for public exports.
+
 ## Implementation
 
 - Keep the first version local and single-player. Represent durable state with serializable data. Keep the engine, UI and map renderer reusable with different game data, gear slots and art. Keep rules independent of Phaser, browser storage and input. Defer networking.
