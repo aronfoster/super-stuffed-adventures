@@ -12,7 +12,7 @@ export const data: GameData = {
   characters: { square: { name: 'Red Square', portrait: 'square' } },
   heroes: {
     square: {
-      asset: 'square', skills: [],
+      asset: 'square', battleAsset: 'battleSquare', skills: [],
       base: { hp: 7, mp: 0, attack: 9, defense: 1, speed: 2 },
       growth: { hp: 0, mp: 0, attack: 0, defense: 0, speed: 0 },
     },
@@ -37,7 +37,7 @@ export const data: GameData = {
 }
 
 export const colors: Record<string, string> = {
-  title: '#102030', wall: '#405060', floor: '#d0c0b0', square: '#e01020', circle: '#1040f0',
+  title: '#102030', wall: '#405060', floor: '#d0c0b0', square: '#e01020', battleSquare: '#ff2020', circle: '#1040f0',
 }
 
 export const picture = (asset: string) => `data:image/svg+xml,${encodeURIComponent(
@@ -46,7 +46,10 @@ export const picture = (asset: string) => `data:image/svg+xml,${encodeURICompone
 export const art: GameArt = {
   getBattleBackdrop: picture,
   getPortrait: picture,
-  getBattleSprite: picture,
+  getBattleSprite(asset) {
+    if (asset !== 'battleSquare' && asset !== 'circle') throw new Error(`Unknown battle sprite: ${asset}`)
+    return picture(asset)
+  },
   loadMapArt: async () => ({
     createTitle: (width, height) => ({ box }) => box(colors.title, 0, 0, width, height),
     createMap: map => ({ box, canvas }, { player, entities }, origin) => {

@@ -7,6 +7,7 @@ import { pickTile, type HitMask } from './picking.ts'
 export type { Pixels, HitMask }
 
 type Tile = Point
+type TapHandler = (tile: Tile, client: Point) => void
 type Insets = { top: number; right: number; bottom: number; left: number }
 export type BattlePose = 'idle' | 'attack' | 'hurt' | 'down'
 export type MapView = Pick<GameView, 'map' | 'player' | 'entities'>
@@ -15,6 +16,8 @@ export interface GameArt {
   getBattleBackdrop(asset: string): string
   getPortrait(asset: string): string
   getBattleSprite(asset: string, pose?: BattlePose): string
+  /** Picture for an item that names its own art. The menu draws a plain icon otherwise. */
+  getItemIcon?(asset: string): string | undefined
   loadMapArt(): Promise<MapArt>
 }
 
@@ -28,7 +31,7 @@ export interface MapArt {
 export interface MapRenderer {
   showTitle(): void
   showMap(view: GameView): void
-  onTap(cb: (tile: Tile) => void): () => void
+  onTap(cb: TapHandler): () => void
   walk(path: Tile[], onStep?: (tile: Tile, index: number) => boolean | void): Promise<Tile>
   setInputEnabled(on: boolean): void
   setReducedMotion(on: boolean): void
@@ -59,7 +62,7 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
   let enabled = true
   let paused = false
   let insets = { top: 0, bottom: 0, left: 0, right: 0 }
-  const taps = new Set<(tile: Tile) => void>()
+  const taps = new Set<TapHandler>()
   let view: MapView | undefined
   let last = { x: 0, y: 0 }
   let advance: ((delta: number) => void) | undefined
@@ -108,8 +111,13 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
             if (!enabled || paused || !view || pointer.getDistance() > 12) return
             const { x, y } = pickTile(view.entities, pointer.x + camera.scrollX, pointer.y + camera.scrollY,
               entity => art.hitMask?.(entity, drawnFrame))
-            if (x >= 0 && y >= 0 && x < view.map.width && y < view.map.height)
-              taps.forEach(cb => cb({ x, y }))
+            if (x < 0 || y < 0 || x >= view.map.width || y >= view.map.height) return
+            // The UI compares taps in viewport pixels, independent of camera scroll and canvas scale.
+            const event = pointer.event
+            const source = 'changedTouches' in event
+              ? Array.from(event.changedTouches).find(touch => touch.identifier === pointer.identifier)!
+              : event
+            taps.forEach(cb => cb({ x, y }, { x: source.clientX, y: source.clientY }))
           })
           resolve({
             showTitle() {

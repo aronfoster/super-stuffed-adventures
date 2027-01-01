@@ -22,12 +22,12 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 - **Walk:** Tap a tile. Baba walks in eight directions and finds a route around obstacles. Tap a person, sign, or chest to walk over and use it. On a desktop, press two arrow keys together to walk diagonally.
 - **Choose a route:** In **Settings › Tap to walk**, **Prefer roads** (the default) can take a longer path to reduce danger. **Shortest route** chooses the least walking distance regardless of danger. Both use the same encounter rules.
 - **Watch for battles:** After meeting Nori, look for the swords. More swords mean a battle is closer. One arrow means danger grows at half speed on a road, two mean full speed off road. Roads can still lead to battles. A pause sign means you're safe here. See the examples in Settings.
-- **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's Health, Magic, and the **Menu** button are at the top.
+- **Read:** Tap **Next** to continue a conversation. While exploring, the goal bar at the bottom shows the place and the next goal. Baba's HP, MP, and the **Menu** button are at the top.
 - **Playground:** Open the chest across the north bridge for Legos. The three signs in the meadow mark broken equipment. Tap each sign and choose **Repair**. Each fix saves immediately. Each sign disappears as the equipment is repaired.
 - **Battle:** Pick a command, then tap a target if asked. The strip at the top shows the turn order. Watch for a shield and a gold **Defend** button when an enemy winds up a big hit. Defend halves incoming damage until Baba's next turn. The outline shows who is guarding.
-- **Menu:** Use **Menu**, or Escape on a desktop, to open Group, Bag, Gear, Save, and Settings. The title screen is on the Save page.
-- **Recovery:** Use a Sm Healing Potion for Health, a Small Mana Potion for Magic, or a Small Elixir for both. A Phoenix Feather works automatically if Baba is knocked out. Look for these in **Bag** or at Pip's shop.
-- **If Baba loses:** In practice, including screen encounters in the cove, village and meadow, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills Health and Magic, and gives Baba a little experience.
+- **Menu:** Use **Menu**, or Escape on a desktop. **Party** shows how everyone is doing. Tap Baba for his stats, skills, and gear, and tap any number to see the math. **Items** holds supplies, spare gear, and treasures. **Adventure** shows the goal and journal. **System** has Save, Load, Settings, and the title screen. Menu also works during battle, for looking only.
+- **Recovery:** Use a Sm Healing Potion for HP, a Small Mana Potion for MP, or a Small Elixir for both. Healing skills also work between battles: open Baba's Status and tap the skill. A Phoenix Feather works automatically if Baba is knocked out. Look for supplies in **Items** or at Pip's shop.
+- **If Baba loses:** In practice, including screen encounters in the cove, village and meadow, Baba carries on with 1 HP and no rewards. Items used stay spent. After a normal defeat, choose **Try again** or **Go somewhere safe**. Either choice restores items used in that fight, refills HP and MP, and gives Baba a little experience.
 
 | Command | Purpose |
 | --- | --- |
@@ -35,6 +35,7 @@ Open the local URL that Vite prints and choose **New Game**. To play from the be
 | `npm test` | Run the rules, data, save, and storage tests without a browser. These include whole-story playthroughs |
 | `npm run build` | Run the checks and tests, then produce the static site, credits, and offline worker in `dist/` |
 | `npm run test:browser` | After building, run the Playwright suite in a touch-enabled browser |
+| `npm run dev:menu` | Open the development-only menu preview with a sample party |
 | `npm run dev:battle` | Open the development-only battle lab for manual testing |
 | `npm run dev:editor` | Open the development-only [room editor](#edit-rooms-and-dialogue) |
 | `npm run preview` | Serve the last production build on localhost |
@@ -86,10 +87,14 @@ Run `npm run dev:battle`, choose an encounter, then choose **Start battle**. You
 
 **Restart** repeats the same setup; **Change setup** returns to the form. Every run starts with fresh, isolated in-memory storage for saves and settings. The lab is development-only and is excluded from the production build.
 
+### Manual menu testing
+
+Run `npm run dev:menu` to play the real engine and menu with one to three sample heroes, six stats, and Gem and Ribbon slots. Use it for the [walkthroughs](PLANNING.md#try-the-decisions). Choose the party size, the world, field or battle, and whether there is any spare gear. **Reset demo** starts over. Saves and settings stay in memory until the page reloads. Gem and Ribbon effects are text only, because their rules are undecided. The sample numbers belong to [`tools/menu-data.mjs`](tools/menu-data.mjs), not the game, and the production build leaves the page out.
+
 ## Speech, saves, and offline play
 
 - **No speech in this version.** By owner decision, V1 uses on-screen text only. Narration for beginning readers remains a goal for a later version. **Text size**, **Movement** and **Tap to walk** can be changed under Settings.
-- **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden while Baba is exploring and standing still. For now, manual saves are available only during exploration: Menu › Save › **Save now**. There is no saving during battle. **Continue** from the pre-battle checkpoint starts the fight over. The browser keeps an older save as a backup. If a story scene can't resume after an update, **Continue** can use a working backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
+- **One save on this device.** The game saves automatically when you travel, before battles, and after important moments. It also saves when the app is hidden while Baba is exploring and standing still. For now, manual saves are available only during exploration: Menu › System › **Save now**. There is no saving during battle. **Continue** from the pre-battle checkpoint starts the fight over. The browser keeps an older save as a backup. If a story scene can't resume after an update, **Continue** can use a working backup. There are no accounts, cloud copies, or export. Clearing the site's data, uninstalling the app, or switching browsers or devices loses the game. Private browsing may block saving. The game shows a message when that happens.
 - **If another tab saves while you're playing.** This tab's next save is blocked. Choose **Reload save** to pick up the saved progress and leave this tab's unsaved progress behind. If there's no save you can load, the game offers **Go to title** instead. **Keep playing** lets you carry on without saving. You can check again for a save to reload with **Save now**.
 - **If the game asks you to update.** Your save is from a newer version. Update the game to continue.
 - **Starting over.** **New Game** asks before it replaces the saved game.
@@ -110,7 +115,7 @@ The engine, UI, and map renderer can run a different game with its own data, art
 
 To run another game, call `launch` from [`src/launch.ts`](src/launch.ts) on a page with `#world`, `#ui`, and `#notices`. Pass `data` (`GameData`), `art` (`GameArt`), `storageKeys`, and a `storage` function. An optional `state` starts directly in play. [`src/main.ts`](src/main.ts) supplies the Lotus data and art, uses browser storage, and registers the production service worker. The [independence test](tests/browser/independence.test.mjs) builds and plays a separate game without Lotus content.
 
-Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the Gear menu reads the slots and labels from the game data.
+Data refers to art by descriptive keys. Gear slots are data too: define slot IDs and display labels in `slots` (see [`src/data/items.json`](src/data/items.json)) and reference the IDs from equipment items. The rules validate those IDs and the menu reads the slots and labels from the game data. Optional fields add plural slot names (`slotPlurals`), a Magic stat, effect text for gear, and item pictures (`asset`, drawn by `GameArt.getItemIcon`). The Lotus game has five stats and three slots. Menu previews run the same rules as the real action on a copy of the game state (`Game.preview`).
 
 A save is a small JSON file with a format version. It holds the game state, such as position, bag, gear, coins, levels, quest stages, story flags, and opened chests, and it refers to game content by ID. Loading can drop removed items from the bag or gear. If a pending story scene no longer works with the current game data, the checkpoint is rejected so the game can try the backup. This build writes format 3 with diagonal facing and accumulated danger. Format 1 and 2 saves load with zero danger. Earlier builds require an update to open new saves. The pre-battle autosave stores the checkpoint rather than the fight in progress. `npm test` checks that every reference in the data resolves and that the story can be finished.
 
@@ -128,7 +133,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 ## Design direction
 
-For the approved menu design, see [the decisions and walkthroughs](PLANNING.md#party-combat-and-equipment). Open [SSA-Fine-Gold.html](docs/SSA-Fine-Gold.html) directly in a browser to try it offline. This standalone example is separate from the V1 game.
+The menu and every other player-facing screen follow the approved Fine gold design. See [the decisions and walkthroughs](PLANNING.md#party-combat-and-equipment). Open [SSA-Fine-Gold.html](docs/SSA-Fine-Gold.html) directly in a browser to try it offline. This standalone example is the visual reference, separate from the game's own menu.
 
 - **Touch first.** Android tablets are the target, with desktop browsers for development. The look draws on late 16-bit pixel art. The resolution and artwork are provisional.
 - **Play before fluent reading.** Spoken guidance with visible text is still the goal. It is deferred from V1 by owner decision.

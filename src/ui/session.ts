@@ -1,5 +1,5 @@
 // Connects engine actions to saving and walking. No DOM and no game rules here.
-import type { Action, GameEvent, GameView, Route, RoutePreference, SaveFile } from '../engine/types.ts'
+import type { Action, MenuAction, ActionPreview, GameEvent, GameView, Route, RoutePreference, SaveFile } from '../engine/types.ts'
 import type { MapRenderer } from '../map/index.ts'
 import { debug, debugOn, describeAction } from './debug.ts'
 import type { SaveBaseline, SaveResult, Store } from './storage.ts'
@@ -7,6 +7,8 @@ import type { SaveBaseline, SaveResult, Store } from './storage.ts'
 export interface GameLike {
   view(): GameView
   dispatch(action: Action): GameEvent[]
+  /** What a menu action would do. Changes nothing, and also works during battle. */
+  preview(action: MenuAction): ActionPreview
   route(x: number, y: number, preference: RoutePreference): Route | null
   save(): SaveFile
 }

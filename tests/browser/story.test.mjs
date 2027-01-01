@@ -29,7 +29,7 @@ test('the crew lands for repairs and Baba goes to find the missing sailors', asy
   assert.match(await page.locator('.goal').innerText(), /Honeyblossom Village/)
 })
 
-test('Pip and the Gear menu use the new names for items in an existing save', async t => {
+test('Pip and the party menu use the new names for items in an existing save', async t => {
   const state = lotusState({
     bag: { pearl_pebble: 1, clover_ribbon: 1 },
     gear: { hat: 'star_bonnet', tool: 'sunbeam_bell_staff', charm: 'patchwork_charm' },
@@ -50,13 +50,15 @@ test('Pip and the Gear menu use the new names for items in an existing save', as
   await button('Buy Spare Oar for 36 coins').tap()
   await button('Leave').tap()
   await button('Menu').tap()
-  await button('Gear').tap()
-  for (const name of ["Captain's Hat", 'The Lost Remote', 'Lego Heart']) {
-    assert.ok(await button(`Take off ${name}`).isVisible(), name)
+  await page.locator('.fg-row', { hasText: 'Baba Bunny' }).tap()
+  for (const name of ["Hat: Captain's Hat", 'Tool: The Lost Remote', 'Charm: Lego Heart']) {
+    assert.ok(await button(new RegExp(`^${name}`)).isVisible(), name)
   }
-  await button('Put on First Prize Ribbon').tap()
-  assert.ok(await button('Take off First Prize Ribbon').isVisible())
-  assert.ok(await button('Put on Spare Oar').isVisible())
+  await button(/^Charm/).tap()
+  await button('Equip First Prize Ribbon').tap()
+  assert.ok(await button(/^Charm: First Prize Ribbon/).isVisible())
+  await button(/^Tool/).tap()
+  assert.ok(await button('Equip Spare Oar').isVisible())
 })
 
 test('Bee-Bee puts down the screen after Baba delivers the Legos', async t => {
@@ -71,13 +73,19 @@ test('Bee-Bee puts down the screen after Baba delivers the Legos', async t => {
   const lines = await readScene(page)
   assert.match(lines, /drawbridge/)
   assert.match(lines, /his screen face down/)
-  assert.match(lines, /leftover bricks! A Lego Heart/)
+  assert.match(lines, /leftover bricks! A Lego Heart\. To put it on, tap Menu, then Items, then Charms\./)
   assert.match(lines, /You found\.\.\.\s+Lego Heart/)
   assert.match(await page.locator('.goal').innerText(), /playground/)
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).state, storageKeys.save)
   assert.ok(saved.flags.includes('bee_rescued'))
   assert.equal(saved.bag.legos, undefined)
   assert.equal(saved.bag.patchwork_charm, 1)
+  const tap = name => page.getByRole('button', { name, exact: true }).tap()
+  for (const name of ['Menu', 'Items', 'Charms', 'Lego Heart']) await tap(name)
+  await page.locator('.fg-target', { hasText: 'Baba Bunny' }).tap()
+  await tap('Equip Lego Heart')
+  await tap('Party')
+  assert.match(await page.locator('.fg-row').innerText(), /Lego Heart/)
 })
 
 test('the last playground repair saves immediately and Green Dragon joins in after reload', async t => {

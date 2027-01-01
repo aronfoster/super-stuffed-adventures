@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:menu": "vite --host 127.0.0.1 --open /tools/menu.html",
     "dev:battle": "vite --host 127.0.0.1 --open /tools/battle.html",
     "dev:editor": "vite --config tools/editor/vite.config.mjs",
     "check": "tsc --noEmit && node tools/check-assets.mjs",

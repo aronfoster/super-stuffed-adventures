@@ -1,3 +1,5 @@
+@import './fonts.css';
+
 /* Impact, wind, recovery and digital interference, in that order. */
 .spark:is(.spark-hit, .spark-thump, .spark-spark, .spark-wind, .spark-heal, .spark-glitch, .spark-vine, .spark-petal) {
   background: url('/lotus-effects.png') no-repeat 0 0 / 400% 100%;

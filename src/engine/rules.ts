@@ -1,7 +1,6 @@
 import { ARROW_DIRECTIONS, DIRECTIONS, type ArrowDir, type Point } from './types.ts';
 import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, Step, WildZone } from './types.ts';
-
-const STAT_NAMES: StatName[] = ['hp', 'mp', 'attack', 'defense', 'speed'];
+import type { SkillDef, StatBreakdown, StatBreakdowns, StatContribution } from './types.ts';
 
 export function holds(when: Condition | undefined, s: GameState): boolean {
   if (!when) return true;
@@ -27,19 +26,53 @@ export function wornItem(data: GameData, gear: Record<string, unknown>, slot: Sl
   if (typeof id === 'string' && Object.hasOwn(data.items, id) && data.items[id].gear?.slot === slot) return id;
 }
 
-/** Level growth plus gear. `hp` and `mp` are the maximums. */
-export function heroStats(data: GameData, hero: HeroState): Stats {
+/** Level growth plus non-zero worn gear contributions. `magic` appears only when declared in `base`. */
+export function heroBreakdown(data: GameData, hero: HeroState): StatBreakdowns {
   const def = data.heroes[hero.id];
-  const total = { ...def.base };
-  for (const name of STAT_NAMES) total[name] += def.growth[name] * (hero.level - 1);
-  for (const slot of Object.keys(hero.gear)) {
-    const id = wornItem(data, hero.gear, slot);
-    if (id === undefined) continue;
-    const bonus = data.items[id].gear!.bonus;
-    for (const name of STAT_NAMES) total[name] += bonus[name] ?? 0;
-  }
+  const levels = hero.level - 1;
+  const part = (stat: StatName, start: number): StatBreakdown => {
+    const base = start + (def.growth[stat] ?? 0) * levels;
+    const gear: StatContribution[] = [];
+    for (const slot of Object.keys(data.slots)) {
+      const id = wornItem(data, hero.gear, slot);
+      if (id === undefined) continue;
+      const item = data.items[id];
+      const amount = item.gear!.bonus[stat] ?? 0;
+      if (amount !== 0) gear.push({ slot, item: id, name: item.name, amount });
+    }
+    return { base, gear };
+  };
+  const breakdown: StatBreakdowns = {
+    hp: part('hp', def.base.hp),
+    mp: part('mp', def.base.mp),
+    attack: part('attack', def.base.attack),
+    defense: part('defense', def.base.defense),
+    speed: part('speed', def.base.speed),
+  };
+  if (def.base.magic !== undefined) breakdown.magic = part('magic', def.base.magic);
+  return breakdown;
+}
+
+export function statsFromBreakdown(breakdown: StatBreakdowns): Stats {
+  const sum = (entry: StatBreakdown) => entry.base + entry.gear.reduce((total, g) => total + g.amount, 0);
+  const total: Stats = {
+    hp: sum(breakdown.hp),
+    mp: sum(breakdown.mp),
+    attack: sum(breakdown.attack),
+    defense: sum(breakdown.defense),
+    speed: sum(breakdown.speed),
+  };
+  if (breakdown.magic !== undefined) total.magic = sum(breakdown.magic);
   return total;
 }
+
+/** Level growth plus gear. `hp` and `mp` are the maximums. */
+export function heroStats(data: GameData, hero: HeroState): Stats {
+  return statsFromBreakdown(heroBreakdown(data, hero));
+}
+
+export const isFieldSkill = (skill: SkillDef): boolean =>
+  (skill.heal ?? 0) > 0 && (skill.power ?? 0) <= 0 && (skill.target === 'self' || skill.target === 'ally');
 
 export function clampHero(data: GameData, hero: HeroState) {
   const max = heroStats(data, hero);
@@ -81,7 +114,7 @@ export function addItem(s: GameState, id: Id, count: number) {
 }
 
 export const sellPrice = (item: ItemDef) =>
-  item.price === undefined ? null : item.sell ?? Math.floor(item.price / 2);
+  item.sell ?? (item.price === undefined ? null : Math.floor(item.price / 2));
 
 export function isArrowDir(value: unknown): value is ArrowDir {
   return typeof value === 'string' && (ARROW_DIRECTIONS as readonly string[]).includes(value);

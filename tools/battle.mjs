@@ -3,6 +3,7 @@ import { data, storageKeys } from '../src/data/index.ts'
 import { heroSkills } from '../src/engine/rules.ts'
 import { launch } from '../src/launch.ts'
 import { lotusState } from '../tests/helpers/lotus.mjs'
+import { memoryStorage } from './memory-storage.mjs'
 
 const form = document.querySelector('#setup form')
 const { encounter, level, hp, mp } = form.elements
@@ -100,11 +101,6 @@ if (!params.size || error) {
     hp: hp.value ? hp.valueAsNumber : undefined,
     mp: mp.value ? mp.valueAsNumber : undefined,
   })
-  const memory = new Map()
-  const storage = {
-    getItem: key => memory.get(key) ?? null,
-    setItem: (key, value) => memory.set(key, value),
-    removeItem: key => memory.delete(key),
-  }
+  const storage = memoryStorage()
   await launch({ data, art: lotusArt, storageKeys, storage: () => storage, state })
 }

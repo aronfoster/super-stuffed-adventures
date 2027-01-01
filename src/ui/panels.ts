@@ -3,12 +3,22 @@ import type { CardView, GameView } from '../engine/types.ts'
 import type { GameArt } from '../map/index.ts'
 import { button, h, meter, picture } from './dom.ts'
 import { icon, type IconName } from './icons.ts'
+import { menuIcon } from './menu-icons.ts'
 import { pixelText } from './pixel-text.ts'
 import type { Settings } from './storage.ts'
 
 export function nextButton(onclick: () => void, label = 'Next'): HTMLButtonElement {
   return button([h('span', {}, label), h('span', { class: 'next-arrow', 'aria-hidden': 'true' })], onclick, { class: 'button primary next' })
 }
+
+/** A whole page over the dimmed world: a header, then one scrolling body. Belongs inside .menu-root.fg. */
+export function screen(label: string, head: Node[], body: Node): HTMLElement {
+  return h('div', { class: 'fg-screen', role: 'dialog', 'aria-label': label },
+    h('header', { class: 'fg-head' }, ...head), h('div', { class: 'fg-body fg-scroll', tabindex: '-1' }, body))
+}
+
+export const coinTotal = (gold: number) =>
+  h('div', { class: 'fg-coins' }, menuIcon('coin'), h('span', {}, 'Coins'), h('strong', {}, gold.toLocaleString('en-US')))
 
 /** Repeat the battle icon as danger rises. The arrows show terrain speed, not time left. */
 export function dangerPanel({ level, rate }: NonNullable<GameView['danger']>): HTMLElement {
@@ -35,7 +45,7 @@ export function hud(view: GameView, art: GameArt, openMenu: () => void): HTMLEle
           h('div', { class: 'hero-chip-meters' },
             meter('HP', hero.hp, hero.stats.hp, 'hp'), meter('MP', hero.mp, hero.stats.mp, 'mp')))),
       view.danger && dangerPanel(view.danger),
-      button([icon('menu'), h('span', {}, 'Menu')], openMenu, { class: 'button primary menu-button' })),
+      button([icon('menu'), h('span', {}, 'Menu')], openMenu, { class: 'button menu-button' })),
     h('section', { class: 'panel goal', 'aria-label': 'What to do' },
       icon('flag'),
       h('p', {}, h('span', { class: 'goal-place' }, view.map.name),
@@ -56,7 +66,7 @@ export function dialogue(view: GameView, art: GameArt, next: () => void, choose:
         h('p', { class: 'speech-text', 'aria-live': 'polite' }, text),
         choosing
           ? h('div', { class: 'choices' }, ...view.choices.map((choice, index) =>
-            button(choice, () => choose(index), { class: 'button choice' })))
+            button(choice, () => choose(index), { class: 'tile choice' })))
           : h('div', { class: 'speech-next' }, nextButton(next)))))
 }
 
@@ -108,11 +118,14 @@ export function ask(title: string, text: string, yes: string, no: string): Promi
   return new Promise(resolve => {
     const finish = (answer: boolean) => { dialog.close(); dialog.remove(); resolve(answer) }
     const dialog = h('dialog', { class: 'panel ask', 'aria-label': title, oncancel: (event: Event) => { event.preventDefault(); finish(false) } },
-      h('h2', {}, title), h('p', {}, text),
-      h('div', { class: 'row' },
-        button(no, () => finish(false), { class: 'button', autofocus: true }),
-        button(yes, () => finish(true), { class: 'button primary' })))
+      h('div', { class: 'fg-popup-body fg-scroll' },
+        h('h2', {}, title), h('p', {}, text),
+        h('div', { class: 'row' },
+          button(no, () => finish(false), { class: 'button', autofocus: true }),
+          button(yes, () => finish(true), { class: 'button primary' }))))
     document.body.append(dialog)
     dialog.showModal()
+    // Focus starts on the safe answer. A long question still starts at its first line.
+    dialog.firstElementChild!.scrollTop = 0
   })
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build, preview } from 'vite'
 import { colors, data, picture } from '../fixtures/shapes/game.ts'
-import { openPage } from './game.mjs'
+import { closeMenu, openPage } from './game.mjs'
 
 const repo = fileURLToPath(new URL('../..', import.meta.url))
 const fixture = 'tests/fixtures/shapes/'
@@ -97,17 +97,20 @@ test('the same runtime plays a different game with no Lotus content', async t =>
   assert.match(await page.locator('.goal').innerText(), /Plain Room/)
 
   await button('Menu').tap()
-  await button('Gear').tap()
-  const lens = page.getByRole('region', { name: 'Lens' })
-  assert.equal(await page.locator('.gear-slot').count(), 1)
-  await lens.getByRole('button', { name: 'Put on Glass Prism' }).tap()
-  await lens.getByRole('button', { name: 'Take off Glass Prism' }).waitFor()
-  await button('Back').tap()
+  assert.equal(await page.locator('.fg-row .fg-art').getAttribute('src'), picture('battleSquare'))
+  await page.locator('.fg-row', { hasText: 'Red Square' }).tap()
+  assert.equal(await page.locator('.fg-gearlink').count(), 1)
+  // This game has no Magic stat.
+  assert.deepEqual(await page.locator('.fg-stat > span:not(.fg-info)').allInnerTexts(), ['Max HP', 'Max MP', 'Attack', 'Defense', 'Speed'])
+  await button('Lens: empty').tap()
+  await button('Equip Glass Prism').tap()
+  await button(/^Lens: Glass Prism/).waitFor()
+  await closeMenu(page)
 
   const foe = (await drawn('wall', 'floor', 'square', 'circle'))[colors.circle]
   await page.touchscreen.tap(foe.x, foe.y)
   await button('Ready').tap()
-  for (const [side, asset] of [['hero', 'square'], ['enemy', 'circle']]) {
+  for (const [side, asset] of [['hero', 'battleSquare'], ['enemy', 'circle']]) {
     assert.equal(await page.locator(`.figure-${side} .sprite`).getAttribute('src'), picture(asset))
   }
   await button('Attack').tap()

@@ -5,7 +5,7 @@ import { lotusGame } from '../helpers/lotus.mjs'
 import { openGame } from './game.mjs'
 
 async function savedPosition(page) {
-  for (const name of ['Menu', 'Save', 'Save now']) await page.getByRole('button', { name, exact: true }).tap()
+  for (const name of ['Menu', 'System', 'Save now']) await page.getByRole('button', { name, exact: true }).tap()
   return page.evaluate(key => JSON.parse(localStorage.getItem(key)).state.at, storageKeys.save)
 }
 
@@ -203,21 +203,40 @@ test('a new tap during the warning replaces the rest of the walk', async t => {
   assert.deepEqual(await savedPosition(page), { map: 'harbor_cove', x: 11, y: 1, dir: 'up-right' })
 })
 
-test('an encounter at the Boathouse door resumes offline and finishes the walk inside', async t => {
-  const save = lotusGame({ level: 4, gear: { tool: 'sunbeam_bell_staff' } }).save()
+test('field healing survives reload and the Boathouse encounter still resumes offline and leads inside', async t => {
+  const save = lotusGame({ level: 4, gear: { tool: 'sunbeam_bell_staff' }, hp: 19, mp: 10 }).save()
   save.state.at = { map: 'lotus_village', x: 8, y: 7, dir: 'up' }
   save.state.flags = ['met_nori']
   save.state.danger = 47
   const page = await openGame(t, { save })
   const button = name => page.getByRole('button', { name, exact: true })
+  const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKeys.save)
+  await button(/^Continue/).tap()
+  await button('Menu').tap()
+  await page.locator('.fg-row', { hasText: 'Baba Bunny' }).tap()
+  await page.locator('.fg-skill', { hasText: 'Cozy Breath' }).tap()
+  await button('Use on Baba Bunny').tap()
+  await button('System').tap()
+  await button('Save now').tap()
+  const healed = await saved()
+  assert.equal(healed.version, 3)
+  assert.deepEqual(healed.state, { ...save.state, party: [{ ...save.state.party[0], hp: 35, mp: 6 }] },
+    'only HP and MP change, including no change to danger, seed or queued events')
+  await page.reload()
   await button(/^Continue/).tap()
   await page.getByText('Battle soon!').waitFor()
+  assert.deepEqual(await page.locator('.hud .meter-value').allInnerTexts(), ['35/65', '6/29'])
   await page.keyboard.press('ArrowUp')
   await button('Ready').waitFor()
+  const checkpoint = await saved()
+  assert.deepEqual(checkpoint.state.queue[0], { t: 'battle', encounter: 'wild_village_game' })
+  assert.deepEqual(checkpoint.state.party, healed.state.party)
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.context().setOffline(true)
   assert.ok((await page.reload()).fromServiceWorker())
   await button(/^Continue/).tap()
+  await button('Ready').waitFor()
+  assert.deepEqual(await page.locator('.battle-status .meter-value').allInnerTexts(), ['35/65', '6/29'])
   await button('Ready').tap()
   await button('Attack').tap()
   await page.locator('.figure-enemy').tap()
@@ -273,7 +292,7 @@ for (const input of ['Menu', 'Escape']) {
   test(`${input} during a wild encounter step leaves only the automatic checkpoint`, async t => {
     const { page, button, save } = await interruptStep(t, 'ArrowRight', input)
     await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).state.queue[0]?.t === 'battle', storageKeys.save)
-    assert.equal(await button('Save').isVisible(), false)
+    assert.equal(await page.locator('.fg').count(), 0)
     await button('Ready').waitFor()
     const slots = () => page.evaluate(key => [
       JSON.parse(localStorage.getItem(key)), JSON.parse(localStorage.getItem(key + '.backup')),
@@ -293,7 +312,7 @@ for (const input of ['Menu', 'Escape']) {
 test('Menu during an ordinary step opens at the new tile', async t => {
   const { page, button, save, stillWalking } = await interruptStep(t, 'ArrowLeft', 'Menu')
   assert.ok(stillWalking, 'Keep the HUD until the step finishes')
-  await button('Save').tap()
+  await button('System').tap()
   await button('Save now').tap()
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKeys.save)
   assert.deepEqual(saved.state.at, { ...save.state.at, x: 17, dir: 'left' })
@@ -319,7 +338,7 @@ test('Escape leaves the shop, opens the menu and cancels a confirmation before c
   await page.keyboard.press('Escape')
   assert.ok(await button('Menu').isVisible())
   await page.keyboard.press('Escape')
-  await button('Save').tap()
+  await button('System').tap()
   await button('Title screen').tap()
   await button('Keep playing').waitFor()
   await page.keyboard.press('Escape')

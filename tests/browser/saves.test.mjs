@@ -3,7 +3,7 @@ import test from 'node:test'
 import { storageKeys } from '../../src/data/index.ts'
 import { SAVE_VERSION } from '../../src/engine/index.ts'
 import { lotusGame } from '../helpers/lotus.mjs'
-import { openGame } from './game.mjs'
+import { closeMenu, openGame } from './game.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const slots = page => page.evaluate(key => [
@@ -33,7 +33,7 @@ async function hide(page) {
 }
 
 async function saveNow(page) {
-  await button(page, 'Save').tap()
+  await button(page, 'System').tap()
   await button(page, 'Save now').tap()
 }
 
@@ -42,8 +42,8 @@ async function healInOtherTab(page) {
   const other = await otherTab(page)
   await button(other, /^Continue/).tap()
   await button(other, 'Menu').tap()
-  await button(other, 'Bag').tap()
-  await button(other, /^Use Sm Healing Potion/).tap()
+  await button(other, 'Items').tap()
+  await button(other, 'Use on Baba Bunny').tap()
   await saveNow(other)
   const saved = await slots(other)
   assert.deepEqual(saved.map(text => JSON.parse(text).state.party[0].hp), [38, 20])
@@ -170,7 +170,7 @@ for (const action of ['Save now', 'Keep playing']) {
     await setFull(true)
     await autosaveFails({ warns: true })
     await button(page, 'Menu').tap()
-    await button(page, 'Back').tap()
+    await closeMenu(page)
     await autosaveFails({ warns: false })
 
     await setFull(false)
@@ -180,13 +180,13 @@ for (const action of ['Save now', 'Keep playing']) {
       await saveNow(page)
       await page.getByRole('status').filter({ hasText: /^Saved in / }).waitFor()
     } else {
-      await button(page, 'Save').tap()
+      await button(page, 'System').tap()
       await button(page, 'Title screen').tap()
       await page.getByText('Your game is saved.', { exact: true }).waitFor()
       await button(page, 'Keep playing').tap()
     }
     assert.notDeepEqual(await slots(page), before)
-    await button(page, 'Back').tap()
+    await closeMenu(page)
 
     await setFull(true)
     await autosaveFails({ warns: true })

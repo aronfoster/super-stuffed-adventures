@@ -1,6 +1,6 @@
 # Creative assets and credits
 
-The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The project uses provisional PNGs for characters, scenery, terrain, effects and illustrated scenes. The story is an original retelling of the ancient Lotus Eaters episode in Book 9 of Homer's *Odyssey*. No modern translation, other third-party text, commercial art pack, family reference image or recording is included.
+The [MIT license](LICENSE) covers the software and technical documentation. Consult the [asset register](assets/manifest.json) for each creative file's terms. The starter heart icon is explicitly MIT-licensed. The project uses provisional PNGs for characters, scenery, terrain, effects and illustrated scenes. The story is an original retelling of the ancient Lotus Eaters episode in Book 9 of Homer's *Odyssey*. The menu uses two open-licensed font families, listed under [Menu fonts](#menu-fonts). No modern translation, other third-party text, commercial art pack, family reference image or recording is included.
 
 This policy grants no blanket license to future artwork, writing, characters, fonts, music, sound effects or voices. Rights remain with the respective holders except as specified in each grant. Missing or unclear terms mean the file stays out of this public project.
 
@@ -28,6 +28,23 @@ Run `npm run check` to catch missing fields, duplicate records, missing files an
 The SSA-12 script was written in the game data with OpenAI GPT assistance from the owner's screen-time premise, character direction and activity list. Lego is referenced by name.
 
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.
+
+## Menu fonts
+
+The game's menus and screens use three font files. They are byte-for-byte the files embedded in the [menu reference](docs/SSA-Fine-Gold.html), with no subsetting, renaming or conversion.
+
+| File | Source | Size |
+| --- | --- | --- |
+| `fonts/Fraunces-Bold.ttf` | [The Fraunces Project Authors](https://github.com/undercasetype/Fraunces), 2018. Version 1.000 | 72 KB |
+| `fonts/Nunito-Regular.ttf` and `fonts/Nunito-Bold.ttf` | [The Nunito Project Authors](https://github.com/googlefonts/nunito), 2014. Version 3.602 | 132 KB each |
+
+Both families use the SIL Open Font License 1.1. It allows distributing the unmodified files in this repository and bundling them with the game and its offline copies. They can't be sold on their own, and they stay under the OFL; the software MIT license does not extend to them. Every copy must carry the copyright notice and license, so [Fraunces-OFL.txt](assets/files/fonts/Fraunces-OFL.txt) and [Nunito-OFL.txt](assets/files/fonts/Nunito-OFL.txt) ship beside the fonts and are cached for offline play. Keep each text with its fonts. Neither notice declares a Reserved Font Name.
+
+The fonts load from [`src/art/lotus/fonts.css`](src/art/lotus/fonts.css). A game with different art uses its own fonts or the fallbacks in `src/ui/fine-gold.css`.
+
+## Menu icons and frames
+
+The icons in `src/ui/menu-icons.ts`, the development fixture's art in `tools/menu-art.mjs` and the gold bevels, selector and arrows in `src/ui/fine-gold.css` come from the [menu reference](docs/SSA-Fine-Gold.html). They are original SVG and CSS drawings by Super Stuffed Adventures contributors. Their terms are unchanged from the reference: the project reserves its rights in the artwork, attribution is optional and the software MIT license does not extend to it. They ship inside the game's scripts and styles, so they have no separate asset register entries.
 
 ## Menu reference credits
 

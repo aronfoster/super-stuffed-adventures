@@ -53,7 +53,7 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 - Play is turn-based, with no real-time mechanics.
 - Maps are built from tiles, and the player taps to walk. *Final Fantasy VI* is a style reference for maps.
 - The game begins with one playable character. Plan for up to three active heroes.
-- [Party, combat and equipment](PLANNING.md#party-combat-and-equipment) records the six stats, Gem and Ribbon slots, field skills and menu decisions for future work. The picks below still describe their original release scopes.
+- [Party, combat and equipment](PLANNING.md#party-combat-and-equipment) records the six stats, Gem and Ribbon slots, field skills and menu decisions. V1 uses the new menu with its own five stats and three slots. The picks below still describe their original release scopes.
 
 **Project goals and requirements**
 
@@ -110,7 +110,7 @@ Companion rows apply only if more characters join later.
 | CHR01 | V1 | Name and short description for each playable character | |
 | CHR02 | V1 | Individual stats | V1 has HP, MP, Attack, Defense and Speed. The [six-stat design](PLANNING.md#six-character-stats) adds Magic as magical attack power. |
 | CHR03 | V1 | Health points | |
-| CHR04 | V1 | Spend MP on abilities | V1 labels MP as Magic. The new design distinguishes them. |
+| CHR04 | V1 | Spend MP on abilities | The menu keeps MP separate from the Magic stat, which V1 doesn't have. |
 | CHR05 | V1 | Unique skills for each character | |
 | CHR06 | V1 | Combat strengths and weaknesses for each character | |
 | CHR07 | Maybe | Each character grows in their own way (related: [GRO02](#growth-and-rewards)) | |
@@ -315,7 +315,7 @@ These rows apply if the story includes battles.
 
 The [approved menu](PLANNING.md#menu-navigation) uses Party, Items, Adventure and System with the [Fine gold style](PLANNING.md#fine-gold-menu-style) in both orientations. During battle, Menu is for inspection only. Battle commands remain separate.
 
-The Group, Bag and Equipment pages below describe V1. In the new menu, Treasures are a category under Items. Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
+The ideas below keep their original names. Group is now Party, and Bag is Items with Treasures as a category. Equipment opens from Status or Items instead of its own page. Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
 
 | ID | Pick | Idea | Notes |
 | --- | --- | --- | --- |
