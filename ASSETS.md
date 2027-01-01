@@ -29,6 +29,17 @@ The SSA-12 script was written in the game data with OpenAI GPT assistance from t
 
 The build copies the register into `dist/credits.txt` alongside the software license and dependency notices. Check the result with `npm run build`. If terms require a separate license file, visible in-game acknowledgment or other conditions, satisfy those before including the asset. Use a self-made substitute while any permission is unresolved.
 
+## Menu reference credits
+
+[SSA-Fine-Gold.html](docs/SSA-Fine-Gold.html) is a standalone design document. Its embedded resources are listed here because they stay outside the game download and its [asset register](assets/manifest.json).
+
+| Embedded resource | Source and terms |
+| --- | --- |
+| Party and meadow PNGs and six world views | The two PNGs are `lotus-party.png` and `lotus-meadow.png`. The world views are portrait and landscape captures of the game's public map canvas. The [Lotus Screens terms](#lotus-screens-exports) apply. |
+| Inline menu icons and frames, including the coin, empty slot and Sea Glass | Original SVG drawn in the example code by Super Stuffed Adventures contributors. The project reserves its rights in the artwork. Attribution optional. |
+| Fraunces Bold | [The Fraunces Project Authors](https://github.com/undercasetype/Fraunces), 2018. Unmodified TrueType font under SIL Open Font License 1.1. Copyright and full terms are embedded in the HTML under `fraunces-license`. |
+| Nunito Regular and Bold | [The Nunito Project Authors](https://github.com/googlefonts/nunito), 2014. Unmodified TrueType fonts under SIL Open Font License 1.1. Copyright and full terms are embedded in the HTML under `nunito-license`. |
+
 ## Lotus Screens exports
 
 The [art guide](LOTUS-ART.md) covers the provisional Lotus Screens exports. These project illustrations were created with OpenAI image generation from project descriptions. They were cropped, resized and stripped of metadata. The map sheets include packed sprites, texture swatches and masked edges. Only the public game exports belong here. The console and toy bricks are unbranded. No commercial sprite packs were used.

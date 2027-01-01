@@ -94,6 +94,8 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 ## Design direction
 
+For the approved menu design, see [the decisions and walkthroughs](PLANNING.md#party-combat-and-equipment). Open [SSA-Fine-Gold.html](docs/SSA-Fine-Gold.html) directly in a browser to try it offline. This standalone example is separate from the V1 game.
+
 - **Touch first.** Android tablets are the target, with desktop browsers for development. The look draws on late 16-bit pixel art. The resolution and artwork are provisional.
 - **Play before fluent reading.** Spoken guidance with visible text is still the goal. It is deferred from V1 by owner decision.
 - **Single player first.** Game state is independent of Phaser and input devices. That leaves room for future multiplayer without accounts or a server now.
