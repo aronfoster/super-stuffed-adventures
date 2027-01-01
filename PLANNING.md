@@ -17,12 +17,45 @@ What is decided, what needs a choice, and earlier ideas worth keeping. Listing a
 
 ## Confirmed decisions
 
-- **Story:** The game retells Western literature, mythology, fables and similar sources. The first story is open.
+- **Story:** Play the adventure straight. Draw on Western history, mythology, literature and fables. The Island of Lotus Eaters is the first preview. The heroes need no explanation for being alive.
 - **Play:** Play is turn-based, with no real-time mechanics.
 - **Maps:** Maps are built from tiles, and the player taps to walk. *Final Fantasy VI* is a style reference for maps only.
-- **Start:** The game begins with one playable character, still to be chosen. A later party is an option.
+- **Start:** Begin with one playable character (Baba Bunny in the preview). Support up to three active heroes.
 - **Saving (SAV04, locked):** No saving during battle. The pre-battle autosave (SAV05) stays; **Continue** from it starts the fight over.
 - **Friendly practice losses (SAV06):** In friendly bouts, including meadow fights, Baba carries on with 1 HP. Normal defeats offer a retry or a return to safety.
+
+## Party, combat and equipment
+
+These are design decisions for future work (SSA-17 and SSA-18). [V1](V1.md) still has one playable hero, five stats and three equipment slots. Its interface calls MP “Magic” and its damaging skills use Attack. The decisions below carry no release date.
+
+### Six character stats
+
+| Stat | Meaning |
+| --- | --- |
+| HP | Current and maximum health |
+| MP | Current and maximum magic points available to spend on skills |
+| Attack | Physical attack power |
+| Magic | Magical attack power, independent of remaining MP |
+| Defense | Protection against both physical and magical damage |
+| Speed | Determines turn order |
+
+A skill's MP cost and its source of power are separate choices. A physical skill can cost MP and still use Attack. Make healing and applicable utility skills available outside battle.
+
+### Equipment choices
+
+Each hero has **one Gem** for Attack and maximum MP bonuses and **one Ribbon** for Defense. Both types can have special effects. A Fire Gem that adds burning to basic attacks is an example. Reserve room for both the effect and the item’s flavor text.
+
+Show both equipped items together. Tap either slot to open the same inventory picker filtered to that type. Allow long inventories to scroll while keeping the current item and candidate easy to compare. Preview gains, losses and changes in special effects before committing. Confirm or cancel to return to the same hero.
+
+### Party and status
+
+- Use the same interface across adventures. Keep Menu visible, including in battles with multiple enemies. The existing ban on saving during battle still applies.
+- Let the player check the whole active party and open an individual hero's details. Distinguish MP from Magic wherever both appear.
+- Always show numeric values. For changes, show the old and new numbers and a signed difference alongside green/up or red/down indicators. Color alone cannot convey direction.
+- Tap or click a stat to see what it does and how its value was calculated. Keep the arithmetic in that explanation. For example, show Attack rising from 13 to 16 with ↑ +3 in a comparison. The explanation can show 11 base + 5 from the Gem = 16.
+- A beginning reader needs to identify each hero, recognize low HP or MP, understand an item's effects and hear a stat explanation again offline. Keep the words visible. V1 has no narration.
+
+**Still open.** Compare Party layouts and navigation in both orientations before choosing one. The enemy limit, reserve party rules, stat growth, skill classifications, exact damage and healing formulas, item balance and migration of existing equipment are separate decisions.
 
 ## Existing constraints
 
@@ -76,7 +109,7 @@ These were optional estimates for scope:
 | Side quests | 5–8 |
 | Levels | About 10–15 |
 
-The first character starts alone. If a party forms later, three active characters was an early suggestion.
+The first character starts alone. See the confirmed party size above.
 
 ### Flavor
 

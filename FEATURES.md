@@ -49,10 +49,11 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 
 **Decisions**
 
-- Stories retell Western literature, mythology, fables and similar sources. The first story is open.
+- Adventures draw on Western history, mythology, literature and fables. The first preview is The Island of Lotus Eaters.
 - Play is turn-based, with no real-time mechanics.
 - Maps are built from tiles, and the player taps to walk. *Final Fantasy VI* is a style reference for maps.
-- The game begins with one playable character.
+- The game begins with one playable character. Plan for up to three active heroes.
+- [Party, combat and equipment](PLANNING.md#party-combat-and-equipment) records the six stats, Gem and Ribbon slots, field skills and menu decisions for future work. The picks below still describe their original release scopes.
 
 **Project goals and requirements**
 
@@ -107,9 +108,9 @@ Companion rows apply only if more characters join later.
 | ID | Pick | Idea | Notes |
 | --- | --- | --- | --- |
 | CHR01 | V1 | Name and short description for each playable character | |
-| CHR02 | V1 | Individual stats, such as strength and speed | |
+| CHR02 | V1 | Individual stats | V1 has HP, MP, Attack, Defense and Speed. The [six-stat design](PLANNING.md#six-character-stats) adds Magic as magical attack power. |
 | CHR03 | V1 | Health points | |
-| CHR04 | V1 | A resource spent on abilities, such as magic points | |
+| CHR04 | V1 | Spend MP on abilities | V1 labels MP as Magic. The new design distinguishes them. |
 | CHR05 | V1 | Unique skills for each character | |
 | CHR06 | V1 | Combat strengths and weaknesses for each character | |
 | CHR07 | Maybe | Each character grows in their own way (related: [GRO02](#growth-and-rewards)) | |
@@ -205,9 +206,9 @@ These rows apply if the story includes battles.
 | ITM04 | V2 | Special story items that cannot be lost or sold | |
 | ITM05 | V1 | Gear to wear or hold, such as hats and shields | No graphics in V1 |
 | ITM06 | V1 | Accessories with small bonuses | |
-| ITM07 | V1 | Equipment slots, such as one hat and one tool | |
+| ITM07 | V1 | Equipment slots | V1 uses Hat, Tool and Charm. See [equipment choices](PLANNING.md#equipment-choices) for the two-slot design. |
 | ITM08 | V1 | Put gear on and take it off | |
-| ITM09 | V2 | Compare gear before changing it | |
+| ITM09 | V2 | Compare gear before changing it | Compare numbers and effects in one picker shared by both slots. |
 | ITM10 | V1 | Carry several of the same item, with a count | |
 | ITM11 | V1 | Item descriptions | |
 | ITM12 | V1 | Use items outside battle (related: [ACT04](#battle-actions-and-effects)) | |
