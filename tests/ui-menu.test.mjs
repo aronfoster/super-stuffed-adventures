@@ -17,6 +17,9 @@ test('conditions name each resource that is running low', () => {
   assert.deepEqual([[32, 16], [7, 16], [32, 4], [8, 0], [0, 16]].map(([hp, mp]) => condition({ hp, mp, stats }).text),
     ['Ready', 'Low HP', 'Low MP', 'Low HP & MP', 'Knocked out'])
   assert.equal(isLow(0, 0), false, 'a hero without MP is never short of it')
+  assert.equal(condition({ hp: 32, mp: 0, stats: { ...stats, mp: 0 } }).text, 'Ready')
+  assert.deepEqual([0, 24, 25, 26, 30].map(value => isLow(value, 100)), [true, true, true, false, false])
+  assert.equal(condition({ hp: 9, mp: 5, stats }).text, 'Ready', 'one point above each quarter')
 })
 
 test('the game keeps five stats and three gear categories', () => {

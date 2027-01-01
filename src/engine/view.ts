@@ -44,7 +44,7 @@ export function heroView(data: GameData, s: GameState, h: HeroState): HeroView {
   }));
   return {
     id: h.id, name: character.name, description: character.description ?? '', portrait: character.portrait ?? null,
-    asset: def.asset, level: h.level, xp: h.xp, nextXp: data.levels[h.level] ?? null, hp, mp,
+    asset: def.asset, battleAsset: def.battleAsset, level: h.level, xp: h.xp, nextXp: data.levels[h.level] ?? null, hp, mp,
     stats: statsFromBreakdown(breakdown), breakdown, skills: heroSkills(data, h).map((id) => skillView(data, id, mp)),
     gear,
     strengths: def.strengths ?? '', weaknesses: def.weaknesses ?? '',

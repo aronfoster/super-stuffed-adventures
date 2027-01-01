@@ -241,6 +241,27 @@ for (const [name, { save, show }] of Object.entries(screens)) {
   })
 }
 
+test('keyboard focus follows the active shop tab, then the trade or Leave when it becomes unavailable', async t => {
+  const page = await openGame(t, { save: shop({ pearl_pebble: 2 }) })
+  const focused = name => named(page, name).evaluate(button => button === document.activeElement)
+  const sell = 'Sell Sea Glass for 15 coins'
+  await named(page, /^Continue/).tap()
+  await named(page, 'Sell').press('Enter')
+  assert.ok(await focused('Sell'))
+  assert.equal(await named(page, 'Sell').getAttribute('aria-current'), 'page')
+  await named(page, sell).press('Enter')
+  assert.ok(await focused(sell), 'one piece left')
+  await page.keyboard.press('Enter')
+  assert.equal(await named(page, sell).count(), 0)
+  assert.ok(await focused('Leave'))
+  await named(page, 'Buy').press('Space')
+  assert.ok(await focused('Buy'))
+  assert.equal(await named(page, 'Buy').getAttribute('aria-current'), 'page')
+  await named(page, 'Buy Spare Oar for 36 coins').press('Enter')
+  assert.ok(await named(page, 'Buy Spare Oar for 36 coins').isDisabled())
+  assert.ok(await focused('Leave'))
+})
+
 test('a long question about a changed save scrolls to its first line and both answers', async t => {
   const page = await openOffline(t, { save: village(), settings: largest, viewport: { width: 800, height: 1280 } })
   await named(page, /^Continue/).tap()
@@ -274,6 +295,34 @@ test('a long question about a changed save scrolls to its first line and both an
   await page.locator('.hud').waitFor()
   assert.match(await page.locator('.hud .meter-hp').innerText(), /20\//)
 })
+
+for (const battle of [false, true]) {
+  test(`${battle ? 'battle' : 'map'} and Party agree on HP and MP colors and warnings at one quarter`, async t => {
+    const save = lotusGame({
+      gear: { charm: 'clover_ribbon' }, hp: battle ? 11 : 12, mp: 4,
+      encounter: battle ? 'practice_sparring' : undefined,
+    }).save()
+    const page = await openGame(t, { save })
+    const meters = selector => page.locator(`${selector} .meter`).evaluateAll(bars => bars.map(bar => ({
+      value: bar.querySelector('.meter-value').textContent,
+      low: bar.classList.contains('is-low'),
+      color: getComputedStyle(bar.querySelector('.meter-value')).color,
+    })))
+    await named(page, /^Continue/).tap()
+    await named(page, 'Menu').waitFor()
+    const visible = await meters(battle ? '.battle-status' : '.hud')
+    await named(page, 'Menu').tap()
+    assert.deepEqual(await meters('.fg-row'), visible)
+    const low = 'rgb(255, 160, 132)'
+    assert.deepEqual(visible, [
+      { value: battle ? '11/44' : '12/44', low: battle, color: battle ? low : 'rgb(255, 246, 223)' },
+      { value: '4/16', low: true, color: low },
+    ])
+    assert.equal(await page.locator('.fg-tag').innerText(), battle ? 'Low HP & MP' : 'Low MP')
+    await page.locator('.fg-row').tap()
+    assert.equal(await page.locator('.meter-xp.is-low').count(), 0, 'zero XP is never a warning')
+  })
+}
 
 test('other screens use the same frames, buttons, meters and lettering as the menu', async t => {
   const page = await openGame(t, { save: village() })

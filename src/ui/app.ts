@@ -3,7 +3,7 @@ import type { Action, GameEvent, GameState, GameView, Point } from '../engine/ty
 import type { GameArt, MapRenderer } from '../map/index.ts'
 import { BattleScreen } from './battle.ts'
 import { button, h, picture } from './dom.ts'
-import { createMenu, type Menu } from './menu.ts'
+import { createMenu, guardMenuTaps, type Menu } from './menu.ts'
 import { menuIcon } from './menu-icons.ts'
 import { ask, card, dangerPanel, dialogue, hud, screen, settingsPanel } from './panels.ts'
 import { pixelText, titleWords } from './pixel-text.ts'
@@ -56,7 +56,9 @@ export class App {
   constructor(parts: AppParts, state?: GameState) {
     this.parts = parts
     this.settings = parts.settings
-    parts.renderer.onTap(tile => {
+    const repeatsMenuTap = guardMenuTaps(parts.ui)
+    parts.renderer.onTap((tile, client) => {
+      if (repeatsMenuTap(client)) return
       this.clearArrows()
       void this.tap(tile)
     })

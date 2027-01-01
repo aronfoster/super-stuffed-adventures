@@ -91,7 +91,7 @@ export interface ItemDef {
   description: string;
   /** Optional icon asset key. */
   asset?: AssetKey;
-  /** Buying price. Leave out for things that cannot be bought or sold. */
+  /** Buying price. Omit for items that cannot be bought. Set only `sell` for sell-only items. */
   price?: number;
   /** Selling price. Defaults to half the price, rounded down. */
   sell?: number;
@@ -415,7 +415,7 @@ export interface StatContribution { slot: Slot; item: Id; name: string; amount: 
 export interface StatBreakdown { base: number; gear: StatContribution[] }
 export type StatBreakdowns = Record<Exclude<StatName, 'magic'>, StatBreakdown> & { magic?: StatBreakdown };
 export interface HeroView {
-  id: Id; name: string; description: string; asset: AssetKey; portrait: AssetKey | null;
+  id: Id; name: string; description: string; asset: AssetKey; battleAsset?: AssetKey; portrait: AssetKey | null;
   level: number; xp: number; nextXp: number | null;
   hp: number; mp: number; stats: Stats; breakdown: StatBreakdowns;
   skills: SkillView[]; gear: Record<Slot, ItemView | null>;

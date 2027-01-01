@@ -42,6 +42,17 @@ async function openPreview(t, { viewport, query = '' } = {}) {
   return page
 }
 
+/** Tap the same spot again after the control has been replaced. */
+async function doubleTap(page, control, offsetX) {
+  await control.scrollIntoViewIfNeeded()
+  const { x, y, width, height } = await control.boundingBox()
+  const tap = () => page.touchscreen.tap(x + (offsetX ?? width / 2), y + height / 2)
+  await tap()
+  await page.waitForTimeout(100)
+  await tap()
+  return tap
+}
+
 /** Nothing spills sideways, and each control is large enough to tap. At standard sizes only lists scroll. */
 async function assertFits(page, label, { fixed = true } = {}) {
   const problems = await page.evaluate(fixed => {
@@ -64,6 +75,55 @@ async function assertFits(page, label, { fixed = true } = {}) {
 }
 
 for (const viewport of sizes) {
+  for (const mode of ['field', 'battle']) {
+    test(`double tap on Close Menu returns to ${mode} at ${describe(viewport)}`, async t => {
+      const page = await openPreview(t, { viewport, query: `?mode=${mode}` })
+      await page.setViewportSize(viewport) // Include the preview toolbar, as in the reported taps.
+      const { button, tap } = menu(page)
+      if (mode === 'battle') await tap('Ready')
+      await tap('Menu')
+      await page.waitForTimeout(300)
+      const again = await doubleTap(page, button('Close Menu'))
+      assert.equal(await page.locator('.menu-root').count(), 0, 'the second tap did not reopen Menu')
+      assert.ok(await button('Menu').isVisible())
+      if (mode === 'battle') assert.ok(await button('Attack').isVisible())
+      await page.waitForTimeout(300)
+      await again()
+      assert.ok(await button('Party').isVisible(), 'the same spot really does open Menu')
+      await button('Close Menu').press('Enter')
+      assert.ok(await button('Menu').isVisible(), 'keyboard activation is immediate')
+    })
+  }
+
+  for (const action of ['Equip Fire Gem', 'Use Honey Drop']) {
+    test(`double tap on ${action} stays on Status at ${describe(viewport)}`, async t => {
+      const page = await openPreview(t, { viewport })
+      await page.setViewportSize(viewport)
+      const { button, tap, row, gem, choice, target, popup, text } = menu(page)
+      const equip = action === 'Equip Fire Gem'
+      await tap('Menu')
+      if (equip) {
+        await row('Baba Bunny').tap()
+        await gem.tap()
+        await choice('Fire Gem').tap()
+      } else {
+        await row('Bee-Bee').tap()
+        await page.locator('.fg-skill', { hasText: 'Honey Drop' }).tap()
+        await target('Bee-Bee').tap()
+      }
+      const again = await doubleTap(page, button(equip ? action : 'Use on Bee-Bee'))
+      assert.deepEqual(await popup.locator('h2').allInnerTexts(), [], 'no accidental stat or skill explanation')
+      if (equip) assert.match(await gem.innerText(), /Fire Gem/)
+      else {
+        assert.match(await text('.fg-vital .meter-hp'), /19\/32/)
+        assert.match(await text('.fg-vital .meter-mp'), /9\/16/)
+      }
+      await page.waitForTimeout(400)
+      await again()
+      assert.ok(await popup.isVisible(), 'a later tap can inspect the control underneath')
+    })
+  }
+
   test(`walkthrough 1: help Bee-Bee at ${describe(viewport)}`, async t => {
     const page = await openPreview(t, { viewport })
     const { button, tap, row, target, text } = menu(page)
@@ -141,6 +201,67 @@ for (const viewport of sizes) {
     assert.ok(await button('Back to Party').isVisible())
   })
 }
+
+for (const tab of ['System', 'Adventure']) {
+  test(`double tap on ${tab} → Back to battle leaves Baba's turn untouched`, async t => {
+    const page = await openGame(t, { save: lotusGame({ encounter: 'practice_sparring' }).save() })
+    const { button, tap, text } = menu(page)
+    await tap(/^Continue/, 'Ready')
+    await button('Attack').waitFor()
+    const before = await text('.battle-panel')
+    await tap('Menu', tab)
+    const again = await doubleTap(page, button('Back to battle'))
+    assert.equal(await page.locator('.menu-root, .battle[inert]').count(), 0)
+    assert.equal(await text('.battle-panel'), before, 'the second tap must not choose Defend')
+    if (tab === 'System') {
+      await page.waitForTimeout(300)
+      await again()
+      assert.match(await text('.battle-message'), /ready to block/, 'Defend is under the footer and still works')
+    } else {
+      await tap('Attack')
+      assert.ok(await page.locator('.figure-enemy.is-target').isVisible(), 'another command works immediately')
+    }
+  })
+}
+
+for (const exit of ['Back to game', 'Close Menu']) {
+  test(`double tap on ${exit} over a walkable map tile leaves Baba in place`, async t => {
+    const save = lotusGame().save()
+    save.state.at = { map: 'lotus_village', x: 13, y: 12, dir: 'down' }
+    const page = await openGame(t, { save })
+    const { button, tap } = menu(page)
+    const position = async () => {
+      await tap('Menu', 'System', 'Save now')
+      const at = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).state.at, storageKeys.save)
+      await page.keyboard.press('Escape')
+      return at
+    }
+    await tap(/^Continue/, 'Menu', 'Adventure')
+    // The left edge of Close extends beyond the HUD button onto the canvas.
+    const again = await doubleTap(page, button(exit), exit === 'Close Menu' ? 12 : undefined)
+    await page.waitForTimeout(300)
+    assert.deepEqual(await position(), save.state.at)
+    const hud = await page.locator('.hud').elementHandle()
+    await again()
+    await page.waitForFunction(el => !el.isConnected, hud, { timeout: 3000 })
+    assert.notDeepEqual(await position(), save.state.at, 'a deliberate tap at the same spot walks')
+  })
+}
+
+test('double taps open Menu once and spend just one potion; a separate choice works immediately', async t => {
+  const page = await openGame(t, { save: lotusGame({ hp: 1, mp: 1 }).save() })
+  const { button, tap, choice, text } = menu(page)
+  await tap(/^Continue/)
+  await doubleTap(page, button('Menu'))
+  assert.ok(await button('Party').isVisible())
+  await tap('Items')
+  await doubleTap(page, button('Use on Baba Bunny'))
+  assert.match(await text('.fg-choice[aria-pressed=true]'), /Sm Healing Potion × 1/)
+  assert.match(await text('.fg-preview'), /HP 19 → 37/)
+  await choice('Small Mana Potion').tap()
+  await tap('Use on Baba Bunny')
+  assert.equal(await choice('Small Mana Potion').count(), 0)
+})
 
 test('walkthrough 5: treasures show their price and leave the coins alone', async t => {
   const page = await openPreview(t)
@@ -234,6 +355,30 @@ test('field healing costs MP, previews the real result and never helps somebody 
   await tap('Use on Green Dragon')
   await page.locator('.fg-hero', { hasText: 'Green Dragon' }).tap()
   assert.match(await text('.fg-vital .meter-hp'), /44\/44/)
+})
+
+test('Honey Drop explains insufficient MP for wounded allies and still identifies full HP', async t => {
+  const page = await openPreview(t)
+  const { button, tap, row, target, text } = menu(page)
+  await tap('Menu')
+  await row('Bee-Bee').tap()
+  const honey = page.locator('.fg-skill', { hasText: 'Honey Drop' })
+  for (const name of ['Green Dragon', 'Baba Bunny', 'Bee-Bee']) {
+    await honey.tap()
+    await target(name).tap()
+    await tap(`Use on ${name}`)
+  }
+  assert.match(await text('.fg-vital .meter-mp'), /1\/16/)
+  await honey.tap()
+  for (const name of ['Baba Bunny', 'Bee-Bee', 'Green Dragon']) {
+    const full = name === 'Green Dragon'
+    assert.equal(await target(name).locator('.fg-change').textContent(), full ? 'Full' : 'Not enough MP.')
+    await target(name).tap()
+    assert.equal(await text('.fg-preview'), full ? 'Full HP' : 'Not enough MP.')
+    assert.ok(await button(`Use on ${name}`).isDisabled())
+  }
+  await tap('Close')
+  assert.match(await text('.fg-vital .meter-mp'), /1\/16/)
 })
 
 test('the ally healing preview stays readable and reachable with the Largest text', async t => {

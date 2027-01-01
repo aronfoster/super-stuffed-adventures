@@ -28,7 +28,7 @@ export function createShop(host: ShopHost, done: () => void): HTMLElement {
     const view = host.view()
     if (!view.shop) return
     const scroll = root.querySelector('.fg-list')?.scrollTop ?? 0
-    const focused = document.activeElement?.getAttribute('aria-label')
+    const focused = root.querySelector<HTMLButtonElement>('button:focus')?.dataset.key
     const items = selling ? view.shop.sellable : view.shop.stock
     const list = items.length
       ? h('ul', { class: 'list' }, ...items.map(item => h('li', { class: 'entry' },
@@ -40,12 +40,12 @@ export function createShop(host: ShopHost, done: () => void): HTMLElement {
         h('div', { class: 'deal' },
           h('span', { class: 'price' }, menuIcon('coin'), h('strong', {}, String((selling ? item.sell : item.buy) ?? 0))),
           button(selling ? 'Sell' : 'Buy', () => trade(item), {
-            class: 'button', disabled: !selling && !item.canBuy,
+            class: 'button', 'data-key': `trade:${item.id}`, disabled: !selling && !item.canBuy,
             'aria-label': `${selling ? 'Sell' : 'Buy'} ${item.name} for ${(selling ? item.sell : item.buy) ?? 0} coins`,
           })))))
       : h('p', { class: 'fg-mut' }, selling ? 'Nothing in the bag to sell.' : 'Nothing for sale today.')
     const tab = (label: string, sell: boolean) => button(label, () => { selling = sell; draw() },
-      { class: 'fg-tab', 'aria-current': selling === sell && 'page' })
+      { class: 'fg-tab', 'data-key': label, 'aria-current': selling === sell && 'page' })
     root.replaceChildren(screen(view.shop.name, [
       h('h1', { class: 'page-title' }, view.shop.name),
       h('nav', { class: 'fg-tabs is-pair', 'aria-label': 'Buy or sell' }, tab('Buy', false), tab('Sell', true)),
@@ -53,8 +53,8 @@ export function createShop(host: ShopHost, done: () => void): HTMLElement {
       button([menuIcon('close'), h('span', {}, 'Leave')], done, { class: 'button fg-close back' }),
     ], h('section', { class: 'fg-pane fg-frame' }, h('div', { class: 'fg-list fg-scroll' }, list))))
     root.querySelector('.fg-list')!.scrollTop = scroll
-    ;([...root.querySelectorAll<HTMLButtonElement>('button:enabled')].find(button => button.getAttribute('aria-label') === focused)
-      ?? root.querySelector<HTMLElement>('.back'))?.focus({ preventScroll: true })
+    const same = focused && root.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]:enabled`)
+    ;(same || root.querySelector<HTMLElement>('.back'))?.focus({ preventScroll: true })
   }
   draw()
   return root

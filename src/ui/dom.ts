@@ -1,3 +1,5 @@
+import { isLow } from './view-model.ts'
+
 type Child = Node | string | number | false | null | undefined
 type Props = Record<string, unknown>
 
@@ -41,7 +43,7 @@ export function meter(label: string, value: number, max: number, kind: 'hp' | 'm
 export function setMeter(element: HTMLElement, value: number, max: number): void {
   const fill = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0
   element.style.setProperty('--fill', String(fill))
-  element.classList.toggle('is-low', element.classList.contains('meter-hp') && fill <= 0.3)
+  element.classList.toggle('is-low', !element.classList.contains('meter-xp') && isLow(value, max))
   element.querySelector('.meter-value')!.textContent = `${value}/${max}`
 }
 

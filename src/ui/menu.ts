@@ -1,12 +1,12 @@
 // The party menu. Exploring and battle share it, but battle can only look.
-import type { Action, MenuAction, ActionPreview, GameEvent, GameView, HeroView, ItemView, SkillView, Slot, StatName } from '../engine/types.ts'
+import type { Action, MenuAction, ActionPreview, GameEvent, GameView, HeroView, ItemView, Point, SkillView, Slot, StatName } from '../engine/types.ts'
 import type { GameArt } from '../map/index.ts'
 import { button, h, meter, picture } from './dom.ts'
 import { icon } from './icons.ts'
 import { itemIcon as itemPicture, menuIcon, type MenuIcon } from './menu-icons.ts'
 import { coinTotal, screen, settingsPanel } from './panels.ts'
 import type { SaveResult, Settings } from './storage.ts'
-import { bonusText, comparedStats, condition, gearFor, isLow, itemCategories, levelProgress, signed, statHint, statNames, statsOf } from './view-model.ts'
+import { bonusText, comparedStats, condition, gearFor, itemCategories, levelProgress, signed, statHint, statNames, statsOf } from './view-model.ts'
 
 const tabs = { party: 'Party', items: 'Items', adventure: 'Adventure', system: 'System' } as const satisfies Partial<Record<MenuIcon, string>>
 type Tab = keyof typeof tabs
@@ -52,9 +52,37 @@ const plain = (content: Child | Child[], onclick: () => void, key: string, props
 const framed = (content: Child | Child[], onclick: () => void, key: string, props: Record<string, unknown> = {}) =>
   plain(content, onclick, key, { ...props, class: `fg-btn fg-frame ${props.class ?? ''}`.trim() })
 
+/** A menu tap can uncover another control or a map tile. Both input paths check the same spot. */
+export function guardMenuTaps(ui: HTMLElement) {
+  let last: { key: string; x: number; y: number; until: number } | undefined
+  function repeats({ x, y }: Point, key?: string) {
+    const now = performance.now()
+    // A single hero's Use button can stay enabled in place. Protect the whole button from a second spend.
+    if (last && now < last.until && ((last.key === 'use' && key === 'use') || Math.hypot(x - last.x, y - last.y) <= 16)) return true
+    // Allow a little finger movement, but a tap elsewhere starts a new choice immediately.
+    const delay = key === 'use' || key === 'use-skill' ? 400
+      : key === 'commit' || key === 'open' || key === 'close' || key === 'return' ? 250 : 0
+    last = key && delay ? { key, x, y, until: now + delay } : undefined
+    return false
+  }
+  ui.addEventListener('click', event => {
+    // Keyboard and assistive clicks have no tap count.
+    if (!event.detail) {
+      last = undefined
+      return
+    }
+    const button = event.target instanceof Element ? event.target.closest('button') : null
+    const key = button?.matches('.menu-button, .battle-menu') ? 'open' : button?.dataset.key
+    if (repeats({ x: event.clientX, y: event.clientY }, key)) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }, true)
+  return repeats
+}
+
 export function createMenu(host: MenuHost): Menu {
   const root = h('div', { class: `menu-root fg${host.readOnly ? ' is-battle' : ''}` })
-  const openedAt = performance.now()
   const scrolls = new Map<string, number>()
   let tab: Tab = 'party'
   let heroId: string | null = null
@@ -65,7 +93,6 @@ export function createMenu(host: MenuHost): Menu {
   let journal: string | null = null
   let system: SystemPage = 'save'
   let saveNote = ''
-  let usedAt = -Infinity
 
   const act = (action: Action): boolean => {
     const refusal = host.send(action).find(event => event.t === 'rejected')
@@ -88,7 +115,7 @@ export function createMenu(host: MenuHost): Menu {
   // ---------------------------------------------------------------- shared pieces
 
   /** The whole figure, so long ears and wings stay recognizable. */
-  const portrait = (hero: HeroView) => picture(host.art.getBattleSprite(hero.asset, hero.hp > 0 ? 'idle' : 'down'), 'fg-art')
+  const portrait = (hero: HeroView) => picture(host.art.getBattleSprite(hero.battleAsset ?? hero.asset, hero.hp > 0 ? 'idle' : 'down'), 'fg-art')
 
   const itemIcon = (item: ItemView) => itemPicture(host.art, item)
 
@@ -100,9 +127,7 @@ export function createMenu(host: MenuHost): Menu {
   }
 
   function vital(hero: Pick<HeroView, 'hp' | 'mp' | 'stats'>, kind: 'hp' | 'mp') {
-    const element = meter(kind.toUpperCase(), hero[kind], hero.stats[kind], kind)
-    element.classList.toggle('is-low', isLow(hero[kind], hero.stats[kind]))
-    return element
+    return meter(kind.toUpperCase(), hero[kind], hero.stats[kind], kind)
   }
 
   function tag(hero: HeroView) {
@@ -209,9 +234,11 @@ export function createMenu(host: MenuHost): Menu {
             redraw()
             root.querySelector<HTMLElement>(`dialog [data-key="${CSS.escape(`target:${other.id}`)}"]`)?.focus()
           }))),
-        preview && h('p', { class: 'fg-preview' }, ...recovery(preview, ['hp'])),
+        preview && h('p', { class: 'fg-preview' }, ...(preview.reason
+          ? [preview.before.hp >= preview.before.stats.hp ? 'Full HP' : preview.reason]
+          : recovery(preview, ['hp']))),
         closing(close, canUse && framed(target ? `Use on ${heroOf(host.view(), target).name}` : 'Use skill', () => {
-          if (!target || !once()) return
+          if (!target) return
           const on = target
           if (!act({ t: 'useSkill', hero: hero.id, skill: skill.id, target: on })) return
           close()
@@ -289,20 +316,13 @@ export function createMenu(host: MenuHost): Menu {
     host.notify(`${name}: ${before.name} ${changes.join(', ')}`)
   }
 
-  /** The second half of a double tap must not spend another potion. */
-  function once() {
-    if (performance.now() - usedAt < 400) return false
-    usedAt = performance.now()
-    return true
-  }
-
-  function targetButton(hero: HeroView, pressed: boolean, { before, after }: ActionPreview, kinds: ('hp' | 'mp')[], onclick: () => void) {
+  function targetButton(hero: HeroView, pressed: boolean, { before, after, reason }: ActionPreview, kinds: ('hp' | 'mp')[], onclick: () => void) {
     const gains = kinds.filter(kind => after[kind] !== before[kind])
     const full = kinds.every(kind => before[kind] >= before.stats[kind])
     return plain([portrait(hero), h('span', { class: 'fg-name' }, hero.name),
       h('span', { class: 'fg-vitals' }, ...kinds.map(kind => vital(before, kind))),
       h('span', { class: 'fg-changes' }, ...(gains.length ? gains.map(kind => change(after[kind] - before[kind], kind.toUpperCase()))
-        : [h('b', { class: 'fg-change is-same' }, full ? 'Full' : 'No effect')]))],
+        : [h('b', { class: 'fg-change is-same' }, full ? 'Full' : reason ?? 'No effect')]))],
     onclick, `target:${hero.id}`, { class: 'fg-target', 'aria-pressed': String(pressed) })
   }
 
@@ -320,7 +340,7 @@ export function createMenu(host: MenuHost): Menu {
       h('div', { class: 'fg-end' },
         h('p', { class: 'fg-preview' }, ...(preview ? recovery(preview, kinds) : ['Select a hero'])),
         host.readOnly ? readOnlyNote() : framed(target ? `Use on ${heroOf(view, target).name}` : 'Use item', () => {
-          if (!target || !once() || !act({ t: 'useItem', item: item.id, hero: target })) return
+          if (!target || !act({ t: 'useItem', item: item.id, hero: target })) return
           announce(preview!, item.name)
           targetId = null
           draw(`target:${target}`)
@@ -537,10 +557,7 @@ export function createMenu(host: MenuHost): Menu {
       h('nav', { class: 'fg-tabs', 'aria-label': 'Menu sections' }, ...(Object.keys(tabs) as Tab[]).map(id =>
         plain([menuIcon(id), h('span', {}, tabs[id])], () => open(id), `tab:${id}`, { class: 'fg-tab', 'aria-current': id === tab && 'page' }))),
       coinTotal(view.gold),
-      framed([menuIcon('close'), h('span', {}, 'Menu')], () => {
-        // This sits where the Menu button was, so a double tap would open and close it at once.
-        if (performance.now() - openedAt > 250) host.close()
-      }, 'close', { class: 'fg-close', 'aria-label': 'Close Menu' }),
+      framed([menuIcon('close'), h('span', {}, 'Menu')], host.close, 'close', { class: 'fg-close', 'aria-label': 'Close Menu' }),
     ], page))
     for (const list of root.querySelectorAll<HTMLElement>('[data-scroll]')) {
       list.scrollTop = scrolls.get(list.dataset.scroll!) ?? 0

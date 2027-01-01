@@ -97,6 +97,7 @@ test('the same runtime plays a different game with no Lotus content', async t =>
   assert.match(await page.locator('.goal').innerText(), /Plain Room/)
 
   await button('Menu').tap()
+  assert.equal(await page.locator('.fg-row .fg-art').getAttribute('src'), picture('battleSquare'))
   await page.locator('.fg-row', { hasText: 'Red Square' }).tap()
   assert.equal(await page.locator('.fg-gearlink').count(), 1)
   // This game has no Magic stat.
@@ -109,7 +110,7 @@ test('the same runtime plays a different game with no Lotus content', async t =>
   const foe = (await drawn('wall', 'floor', 'square', 'circle'))[colors.circle]
   await page.touchscreen.tap(foe.x, foe.y)
   await button('Ready').tap()
-  for (const [side, asset] of [['hero', 'square'], ['enemy', 'circle']]) {
+  for (const [side, asset] of [['hero', 'battleSquare'], ['enemy', 'circle']]) {
     assert.equal(await page.locator(`.figure-${side} .sprite`).getAttribute('src'), picture(asset))
   }
   await button('Attack').tap()
