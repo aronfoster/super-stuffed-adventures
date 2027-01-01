@@ -35,6 +35,7 @@ raw/
 *.aup3
 
 # Local editor and OS state
+.ssa-backups/
 .idea/
 .vscode/
 .DS_Store

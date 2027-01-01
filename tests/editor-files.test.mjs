@@ -1,0 +1,445 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { backupDirName, inspectFolder, maxBackups } from '../tools/editor/files.mjs'
+import { patchJson } from '../tools/editor/json.mjs'
+
+const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
+
+function edited(text, change) {
+  const value = JSON.parse(text)
+  change(value)
+  return patchJson(text, value)
+}
+
+const mapNamed = name => edited(shipped.maps, maps => { maps.sunlit_meadow.name = name })
+const storyNamed = name => edited(shipped.story, story => { story.quests.lotus_island.name = name })
+
+function domError(name, message = name) {
+  const error = new Error(message)
+  error.name = name
+  return error
+}
+
+/**
+ * In-memory FileSystemDirectoryHandle / FileSystemFileHandle mock.
+ * Strictly forbids `{ recursive: true }` on `removeEntry` and forbids removing non-empty directories,
+ * so any accidental recursive deletion immediately fails the test.
+ */
+function createMemoryFs(name = 'root', tree = {}, hooks = {}) {
+  const entries = new Map()
+  let permission = hooks.permission ?? 'granted'
+  let requestResult = hooks.requestPermission ?? 'granted'
+  let requestCount = 0
+
+  function makeFile(fileName, initialText, path) {
+    let content = initialText
+    const handle = {
+      kind: 'file',
+      name: fileName,
+      async getFile() {
+        await hooks.onRead?.(path, handle)
+        return { async text() { return content } }
+      },
+      async createWritable() {
+        let next = ''
+        let closed = false
+        return {
+          async write(data) {
+            await hooks.onWrite?.(path, String(data), handle)
+            next += String(data)
+          },
+          async close() {
+            await hooks.onClose?.(path, next, handle)
+            content = hooks.corruptReadback?.(path, next) ?? next
+            closed = true
+          },
+          async abort() {
+            if (!closed) next = ''
+          },
+        }
+      },
+      setRaw(text) { content = text },
+      getRaw() { return content },
+    }
+    return handle
+  }
+
+  function makeDir(dirName, map, pathPrefix) {
+    const dir = {
+      kind: 'directory',
+      name: dirName,
+      async queryPermission() { return permission },
+      async requestPermission() {
+        requestCount++
+        permission = requestResult
+        return permission
+      },
+      async isSameEntry(other) { return other === dir },
+      async getDirectoryHandle(child, { create = false } = {}) {
+        const existing = map.get(child)
+        if (existing) {
+          if (existing.kind !== 'directory') throw domError('TypeMismatchError', `${child} is not a directory`)
+          return existing
+        }
+        if (!create) throw domError('NotFoundError', `${child} not found`)
+        const childPath = pathPrefix ? `${pathPrefix}/${child}` : child
+        await hooks.onMkdir?.(childPath)
+        const sub = makeDir(child, new Map(), childPath)
+        map.set(child, sub)
+        return sub
+      },
+      async getFileHandle(child, { create = false } = {}) {
+        const existing = map.get(child)
+        if (existing) {
+          if (existing.kind !== 'file') throw domError('TypeMismatchError', `${child} is not a file`)
+          return existing
+        }
+        if (!create) throw domError('NotFoundError', `${child} not found`)
+        const childPath = pathPrefix ? `${pathPrefix}/${child}` : child
+        await hooks.onCreateFile?.(childPath)
+        const file = makeFile(child, '', childPath)
+        map.set(child, file)
+        return file
+      },
+      async removeEntry(child, options = {}) {
+        if (options?.recursive) {
+          throw new Error(`Forbidden recursive removeEntry(${child})`)
+        }
+        const existing = map.get(child)
+        if (!existing) throw domError('NotFoundError', `${child} not found`)
+        if (existing.kind === 'directory' && existing._entries.size > 0) {
+          throw domError('InvalidModificationError', `${child} is not empty`)
+        }
+        const childPath = pathPrefix ? `${pathPrefix}/${child}` : child
+        await hooks.onRemove?.(childPath)
+        map.delete(child)
+      },
+      async *entries() {
+        for (const entry of map.entries()) yield entry
+      },
+      _entries: map,
+      _requestCount: () => requestCount,
+    }
+    return dir
+  }
+
+  function populate(dir, obj, prefix) {
+    for (const [key, value] of Object.entries(obj)) {
+      const path = prefix ? `${prefix}/${key}` : key
+      if (typeof value === 'string') {
+        dir._entries.set(key, makeFile(key, value, path))
+      } else {
+        const sub = makeDir(key, new Map(), path)
+        dir._entries.set(key, sub)
+        populate(sub, value, path)
+      }
+    }
+  }
+
+  const root = makeDir(name, entries, '')
+  populate(root, tree, '')
+  return root
+}
+
+async function listNames(dir) {
+  const out = []
+  for await (const [name] of dir.entries()) out.push(name)
+  return out.sort()
+}
+
+test('inspectFolder classifies existing project/data folders, plain folders, partial pairs and foreign files', async () => {
+  const direct = await inspectFolder(createMemoryFs('my-data', { 'maps.json': shipped.maps, 'story.json': shipped.story }))
+  assert.equal(direct.status, 'existing')
+  assert.equal(direct.label, 'my-data')
+
+  const checkout = createMemoryFs('super-stuffed-adventures', {
+    'package.json': '{}',
+    src: { data: { 'maps.json': shipped.maps, 'story.json': shipped.story } },
+  })
+  const fromRoot = await inspectFolder(checkout)
+  assert.equal(fromRoot.status, 'existing')
+  assert.equal(fromRoot.label, 'super-stuffed-adventures/src/data')
+  const srcDataHandle = await (await checkout.getDirectoryHandle('src')).getDirectoryHandle('data')
+  const fromSub = await inspectFolder(srcDataHandle)
+  assert.equal(await fromRoot.folder.isSame(fromSub.folder), true, 'checkout root and src/data point to the same target directory')
+
+  const viaData = await inspectFolder(createMemoryFs('pack', { data: { 'maps.json': shipped.maps, 'story.json': shipped.story } }))
+  assert.equal(viaData.status, 'existing')
+  assert.equal(viaData.label, 'pack/data')
+
+  const empty = await inspectFolder(createMemoryFs('brand-new', {}))
+  assert.equal(empty.status, 'plain')
+  assert.equal(empty.hasOtherFiles, false)
+  assert.equal(empty.label, 'brand-new')
+
+  const unnamedPlain = await inspectFolder(createMemoryFs('', {}))
+  assert.equal(unnamedPlain.label, 'chosen folder')
+
+  const unnamedCheckout = await inspectFolder(createMemoryFs('', { src: { data: { 'maps.json': shipped.maps, 'story.json': shipped.story } } }))
+  assert.equal(unnamedCheckout.label, 'src/data')
+
+  const plainWithOther = await inspectFolder(createMemoryFs('notes-dir', { 'notes.txt': 'hi', src: 'not-a-dir' }))
+  assert.equal(plainWithOther.status, 'plain')
+  assert.equal(plainWithOther.hasOtherFiles, true)
+
+  const partialMaps = await inspectFolder(createMemoryFs('half', { 'maps.json': shipped.maps }))
+  assert.deepEqual([partialMaps.status, partialMaps.present, partialMaps.missing], ['partial', 'maps', 'story'])
+
+  const partialInSrc = await inspectFolder(createMemoryFs('half-checkout', { src: { data: { 'story.json': shipped.story } } }))
+  assert.deepEqual([partialInSrc.status, partialInSrc.present, partialInSrc.missing, partialInSrc.label],
+    ['partial', 'story', 'maps', 'half-checkout/src/data'])
+
+  const foreignJson = await inspectFolder(createMemoryFs('foreign', { 'maps.json': '{"hello":1}', 'story.json': shipped.story }))
+  assert.equal(foreignJson.status, 'foreign')
+  assert.match(foreignJson.reason, /maps\.json/)
+
+  const swapped = await inspectFolder(createMemoryFs('swapped', { 'maps.json': shipped.story, 'story.json': shipped.maps }))
+  assert.equal(swapped.status, 'foreign')
+  assert.match(swapped.reason, /holds story\.json data/)
+
+  const dirNamedJson = await inspectFolder(createMemoryFs('weird', { 'maps.json': { 'nested.txt': 'x' } }))
+  assert.equal(dirNamedJson.status, 'invalid')
+  assert.match(dirNamedJson.reason, /folder, not a file/)
+})
+
+test('allow requests write permission only when needed and fails cleanly when denied', async () => {
+  const granted = createMemoryFs('ok', { 'maps.json': shipped.maps, 'story.json': shipped.story }, { permission: 'granted' })
+  await (await inspectFolder(granted)).folder.allow()
+  assert.equal(granted._requestCount(), 0)
+
+  const prompted = createMemoryFs('ask', { 'maps.json': shipped.maps, 'story.json': shipped.story }, { permission: 'prompt', requestPermission: 'granted' })
+  await (await inspectFolder(prompted)).folder.allow()
+  assert.equal(prompted._requestCount(), 1)
+
+  const denied = createMemoryFs('no', { 'maps.json': shipped.maps, 'story.json': shipped.story }, { permission: 'prompt', requestPermission: 'denied' })
+  await assert.rejects(() => inspectFolder(denied).then(r => r.folder.allow()), /not allowed to write/)
+})
+
+test('saveNewPair creates a complete pair in a plain folder with no backup, and catches races and partial writes', async () => {
+  const root = createMemoryFs('exports', { 'readme.txt': 'keep me' })
+  const inspected = await inspectFolder(root)
+  assert.equal(inspected.status, 'plain')
+  const created = await inspected.folder.saveNewPair({ maps: shipped.maps, story: shipped.story })
+  assert.equal(created.ok, true)
+  assert.deepEqual(created.written, ['maps', 'story'])
+  assert.deepEqual(await listNames(root), ['maps.json', 'readme.txt', 'story.json'], 'no .ssa-backups created on initial write, other files kept')
+  assert.deepEqual(await created.folder.read(), shipped)
+
+  // Race before first write: maps.json appears while waiting for confirmation.
+  const raceRoot = createMemoryFs('race', {})
+  const racePlain = await inspectFolder(raceRoot)
+  await (await raceRoot.getFileHandle('maps.json', { create: true })).createWritable().then(async s => { await s.write('foreign'); await s.close() })
+  const raceResult = await racePlain.folder.saveNewPair({ maps: shipped.maps, story: shipped.story })
+  assert.deepEqual(raceResult, { ok: false, stale: ['maps'], written: [] })
+  assert.equal(raceRoot._entries.get('maps.json').getRaw(), 'foreign')
+
+  // Partial write: maps.json succeeds, story.json fails.
+  const partialRoot = createMemoryFs('partial', {}, {
+    onWrite(path) { if (path === 'story.json') throw new Error('disk full') },
+  })
+  const partialResult = await (await inspectFolder(partialRoot)).folder.saveNewPair({ maps: shipped.maps, story: shipped.story })
+  assert.equal(partialResult.ok, false)
+  assert.deepEqual(partialResult.written, ['maps'])
+  assert.equal(partialResult.failed, 'story')
+  assert.match(partialResult.error.message, /disk full/)
+})
+
+test('saveExisting creates one verified snapshot of both previous originals, leaves root clean and skips backup on no-op', async () => {
+  const root = createMemoryFs('game', { 'maps.json': shipped.maps, 'story.json': shipped.story })
+  const { folder } = await inspectFolder(root)
+
+  const noop = await folder.saveExisting({}, shipped)
+  assert.deepEqual(noop, { ok: true, written: [], backup: null })
+  assert.deepEqual(await listNames(root), ['maps.json', 'story.json'], 'no backup directory on no-op')
+
+  const maps2 = mapNamed('Meadow Two')
+  const first = await folder.saveExisting({ maps: maps2 }, shipped)
+  assert.equal(first.ok, true)
+  assert.deepEqual(first.written, ['maps'])
+  assert.match(first.backup, /^ssa-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-\d{2}$/)
+  assert.deepEqual(await listNames(root), [backupDirName, 'maps.json', 'story.json'], 'no root clutter')
+  assert.deepEqual(await folder.read(), { maps: maps2, story: shipped.story })
+
+  // The snapshot itself holds BOTH previous originals and opens directly as a valid game folder.
+  const backupsDir = await root.getDirectoryHandle(backupDirName)
+  const snapDir = await backupsDir.getDirectoryHandle(first.backup)
+  assert.deepEqual(await listNames(snapDir), ['maps.json', 'story.json'])
+  const snapInspected = await inspectFolder(snapDir)
+  assert.equal(snapInspected.status, 'existing')
+  assert.deepEqual(await snapInspected.folder.read(), shipped)
+
+  // Updating both files in one save creates only ONE additional snapshot.
+  const maps3 = mapNamed('Meadow Three')
+  const story2 = storyNamed('Quest Two')
+  const second = await folder.saveExisting({ maps: maps3, story: story2 }, { maps: maps2, story: shipped.story })
+  assert.equal(second.ok, true)
+  assert.deepEqual(second.written, ['maps', 'story'])
+  assert.equal((await listNames(backupsDir)).length, 2)
+  const snap2 = await inspectFolder(await backupsDir.getDirectoryHandle(second.backup))
+  assert.deepEqual(await snap2.folder.read(), { maps: maps2, story: shipped.story })
+})
+
+test('saveExisting fails closed when backup creation or verification fails', async () => {
+  // .ssa-backups exists as a regular file.
+  const blocked = createMemoryFs('blocked', { 'maps.json': shipped.maps, 'story.json': shipped.story, [backupDirName]: 'not a dir' })
+  const { folder: blockedFolder } = await inspectFolder(blocked)
+  await assert.rejects(
+    () => blockedFolder.saveExisting({ maps: mapNamed('Should Not Write') }, shipped),
+    /Nothing was overwritten/,
+  )
+  assert.deepEqual(await blockedFolder.read(), shipped)
+
+  // Mid-backup write failure cleans up partial snapshot without recursive delete and leaves originals untouched.
+  const failing = createMemoryFs('failing', { 'maps.json': shipped.maps, 'story.json': shipped.story }, {
+    onWrite(path) {
+      if (path.startsWith(`${backupDirName}/`) && path.endsWith('/story.json')) throw new Error('quota exceeded')
+    },
+  })
+  const { folder: failingFolder } = await inspectFolder(failing)
+  await assert.rejects(
+    () => failingFolder.saveExisting({ maps: mapNamed('Should Not Write') }, shipped),
+    /Nothing was overwritten/,
+  )
+  assert.deepEqual(await failingFolder.read(), shipped)
+  assert.deepEqual(await listNames(await failing.getDirectoryHandle(backupDirName)), [], 'partial snapshot cleaned up')
+
+  // Backup read-back mismatch fails closed too.
+  const corrupt = createMemoryFs('corrupt', { 'maps.json': shipped.maps, 'story.json': shipped.story }, {
+    corruptReadback(path, text) {
+      if (path.startsWith(`${backupDirName}/`) && path.endsWith('/maps.json')) return text.slice(0, 10)
+      return text
+    },
+  })
+  const { folder: corruptFolder } = await inspectFolder(corrupt)
+  await assert.rejects(
+    () => corruptFolder.saveExisting({ maps: mapNamed('Should Not Write') }, shipped),
+    /Nothing was overwritten/,
+  )
+  assert.deepEqual(await corruptFolder.read(), shipped)
+})
+
+test('archive keeps latest ten successful generations and never deletes arbitrary or modified entries', async () => {
+  const root = createMemoryFs('archive', {
+    'maps.json': shipped.maps,
+    'story.json': shipped.story,
+    [backupDirName]: {
+      'keep-me.txt': 'user note',
+      'manual-backup': { 'maps.json': shipped.maps, 'story.json': shipped.story },
+      'ssa-2020-01-01T00-00-00-000Z-00': { 'maps.json': shipped.maps, 'story.json': shipped.story, 'notes.txt': 'keep' },
+      'ssa-2020-01-01T00-00-00-001Z-00': { 'maps.json': shipped.maps, 'story.json': shipped.story, extra: { 'a.txt': 'keep' } },
+      'ssa-2020-01-01T00-00-00-002Z-00': { 'maps.json': shipped.maps },
+      'ssa-2020-01-01T00-00-00-003Z-00': { 'maps.json': '{"unrelated":1}', 'story.json': shipped.story },
+    },
+  })
+  const { folder } = await inspectFolder(root)
+  const expected = { ...shipped }
+  const created = []
+
+  for (let i = 1; i <= 13; i++) {
+    const nextMaps = mapNamed(`Meadow ${i}`)
+    const result = await folder.saveExisting({ maps: nextMaps }, expected)
+    assert.equal(result.ok, true)
+    assert.equal(result.pruneError, null)
+    created.push(result.backup)
+    expected.maps = nextMaps
+  }
+
+  const backupsDir = await root.getDirectoryHandle(backupDirName)
+  const namesInArchive = await listNames(backupsDir)
+  const adversarial = [
+    'keep-me.txt',
+    'manual-backup',
+    'ssa-2020-01-01T00-00-00-000Z-00',
+    'ssa-2020-01-01T00-00-00-001Z-00',
+    'ssa-2020-01-01T00-00-00-002Z-00',
+    'ssa-2020-01-01T00-00-00-003Z-00',
+  ]
+  for (const keep of adversarial) assert.ok(namesInArchive.includes(keep), `${keep} must never be pruned`)
+
+  const ownRemaining = namesInArchive.filter(n => !adversarial.includes(n))
+  assert.equal(ownRemaining.length, maxBackups)
+  assert.deepEqual(ownRemaining, created.slice(-maxBackups))
+
+  // Even if existing snapshots have future timestamps (clock skew), the just-created snapshot is protected.
+  const futureRoot = createMemoryFs('skew', {
+    'maps.json': shipped.maps,
+    'story.json': shipped.story,
+    [backupDirName]: Object.fromEntries(Array.from({ length: maxBackups }, (_, i) => [
+      `ssa-2099-01-01T00-00-${String(i).padStart(2, '0')}-000Z-00`,
+      { 'maps.json': shipped.maps, 'story.json': shipped.story },
+    ])),
+  })
+  const { folder: futureFolder } = await inspectFolder(futureRoot)
+  const skewed = await futureFolder.saveExisting({ maps: mapNamed('Skewed') }, shipped)
+  assert.equal(skewed.ok, true)
+  const afterSkew = await listNames(await futureRoot.getDirectoryHandle(backupDirName))
+  assert.equal(afterSkew.length, maxBackups)
+  assert.ok(afterSkew.includes(skewed.backup), 'newly created snapshot survives backwards clock skew')
+})
+
+test('saveExisting checks clean counterpart, catches races during backup and reports partial writes honestly', async () => {
+  // Stale clean counterpart (story.json) before backup blocks writing maps.json and creates no backup.
+  const staleRoot = createMemoryFs('stale', { 'maps.json': shipped.maps, 'story.json': shipped.story })
+  const { folder: staleFolder } = await inspectFolder(staleRoot)
+  staleRoot._entries.get('story.json').setRaw(storyNamed('External'))
+  const staleResult = await staleFolder.saveExisting({ maps: mapNamed('Mine') }, shipped)
+  assert.deepEqual(staleResult, { ok: false, stale: ['story'], written: [], backup: null })
+  assert.equal(staleRoot._entries.get('maps.json').getRaw(), shipped.maps)
+  assert.equal(staleRoot._entries.has(backupDirName), false)
+
+  // Race during backup on clean counterpart cleans up the unused backup and writes nothing.
+  let raceTriggered = false
+  const raceRoot = createMemoryFs('race', { 'maps.json': shipped.maps, 'story.json': shipped.story }, {
+    onClose(path) {
+      if (!raceTriggered && path.startsWith(`${backupDirName}/`) && path.endsWith('/story.json')) {
+        raceTriggered = true
+        raceRoot._entries.get('story.json').setRaw(storyNamed('Raced During Backup'))
+      }
+    },
+  })
+  const { folder: raceFolder } = await inspectFolder(raceRoot)
+  const raceResult = await raceFolder.saveExisting({ maps: mapNamed('Mine') }, shipped)
+  assert.deepEqual(raceResult, { ok: false, stale: ['story'], written: [], backup: null })
+  assert.equal(raceRoot._entries.get('maps.json').getRaw(), shipped.maps)
+  assert.deepEqual(await listNames(await raceRoot.getDirectoryHandle(backupDirName)), [], 'unused backup cleaned up on pre-write race')
+
+  // Partial write race: maps.json writes, then story.json changes before it is written.
+  let betweenTriggered = false
+  const betweenRoot = createMemoryFs('between', { 'maps.json': shipped.maps, 'story.json': shipped.story }, {
+    onClose(path) {
+      if (!betweenTriggered && path === 'maps.json') {
+        betweenTriggered = true
+        betweenRoot._entries.get('story.json').setRaw(storyNamed('Raced Between Writes'))
+      }
+    },
+  })
+  const { folder: betweenFolder } = await inspectFolder(betweenRoot)
+  const mapsNext = mapNamed('Written First')
+  const betweenResult = await betweenFolder.saveExisting({ maps: mapsNext, story: storyNamed('Mine') }, shipped)
+  assert.equal(betweenResult.ok, false)
+  assert.deepEqual(betweenResult.written, ['maps'])
+  assert.equal(betweenResult.failed, 'story')
+  assert.deepEqual(betweenResult.stale, ['story'])
+  assert.ok(betweenResult.backup, 'backup is preserved after partial write')
+  assert.equal(betweenRoot._entries.get('maps.json').getRaw(), mapsNext)
+  assert.equal(betweenRoot._entries.get('story.json').getRaw(), storyNamed('Raced Between Writes'))
+
+  // Partial write I/O error: maps.json writes, story.json fails to write.
+  const ioRoot = createMemoryFs('io', { 'maps.json': shipped.maps, 'story.json': shipped.story }, {
+    onWrite(path) { if (path === 'story.json') throw new Error('write failed') },
+  })
+  const { folder: ioFolder } = await inspectFolder(ioRoot)
+  const ioResult = await ioFolder.saveExisting({ maps: mapsNext, story: storyNamed('Mine') }, shipped)
+  assert.equal(ioResult.ok, false)
+  assert.deepEqual(ioResult.written, ['maps'])
+  assert.equal(ioResult.failed, 'story')
+  assert.ok(ioResult.backup)
+  assert.match(ioResult.error.message, /write failed/)
+
+  // Externally deleted file produces a clear message instead of a raw NotFoundError.
+  const missingRoot = createMemoryFs('missing', { 'maps.json': shipped.maps, 'story.json': shipped.story })
+  const { folder: missingFolder } = await inspectFolder(missingRoot)
+  await missingRoot.removeEntry('maps.json')
+  await assert.rejects(() => missingFolder.read(), /maps\.json is missing from missing.*Save As/)
+})

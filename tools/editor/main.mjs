@@ -3,7 +3,7 @@ import {
 } from './document.mjs'
 import { groundOf, legendOf, paletteOf, tilesetOf, tilesets, withOutside, withTileset } from './tilesets.mjs'
 import { LOTUS_OUTSIDES } from '../../src/art/lotus/lotusEnvironment.ts'
-import { canWriteFolders, chooseFolder, download } from './files.mjs'
+import { backupDirName, canWriteFolders, download, inspectFolder, pickFolder } from './files.mjs'
 
 const $ = selector => document.querySelector(selector)
 const workspace = $('#workspace')
@@ -18,6 +18,7 @@ let lastEntity // Going between Objects and Dialogue stays on the same object.
 let mounted
 let modules
 let folder
+let draftDestination = null // Remembered label only (no persisted handle) after reloading a draft.
 let busy = false
 let keepDrafts = false
 let typing
@@ -162,9 +163,27 @@ function update() {
   if (settings.matches(':popover-open')) showSettings()
   $('#connect-room').hidden = connectedRooms(maps).has(roomId)
   const dirty = doc.dirty()
+  if (!dirty.length) draftDestination = null
   $('#saved').textContent = dirty.length ? `Unsaved: ${fileList(dirty)}` : 'No unsaved changes'
   $('#saved').classList.toggle('dirty', dirty.length > 0)
+  const dest = $('#destination')
+  if (folder) {
+    dest.hidden = false
+    dest.textContent = `Folder: ${folder.label}`
+    dest.title = `Saving to ${folder.label}`
+  } else if (draftDestination) {
+    dest.hidden = false
+    dest.textContent = `Not connected (draft from ${draftDestination})`
+    dest.title = `No folder is connected after reload. Draft was last targeting ${draftDestination}.`
+  } else {
+    dest.hidden = true
+    dest.textContent = ''
+    dest.title = ''
+  }
   $('#save').disabled = busy
+  $('#save').title = folder ? `Save to ${folder.label}` : ''
+  $('#save-as').disabled = busy
+  $('#open-folder').disabled = busy
   clearTimeout(checkTimer)
   checkTimer = setTimeout(check, 200)
   clearTimeout(draftTimer)
@@ -207,8 +226,12 @@ function showChecks() {
 function storeDraft() {
   if (!keepDrafts) return
   try {
-    if (!doc.dirty().length) return localStorage.removeItem(draftKey)
-    localStorage.setItem(draftKey, JSON.stringify({ base: doc.base, live: doc.live, roomId }))
+    if (!doc.dirty().length) {
+      draftDestination = null
+      return localStorage.removeItem(draftKey)
+    }
+    const destination = folder?.label ?? draftDestination ?? null
+    localStorage.setItem(draftKey, JSON.stringify({ base: doc.base, live: doc.live, roomId, ...(destination && { destination }) }))
   } catch {
     keepDrafts = false
     message('This browser cannot keep a copy of unsaved work. Save or download often.', true)
@@ -243,19 +266,28 @@ async function restoreDraft() {
   }
   const changed = doc.edit('Restore unsaved work', live => { for (const name of edited) live[name] = draft.live[name] }, { roomId: draft.roomId })
   if (!changed) return
+  const from = typeof draft.destination === 'string' && draft.destination ? draft.destination : null
   const stale = edited.filter(name => draft.base[name] !== doc.base[name])
   if (stale.length) {
-    const choice = await ask('Use your unsaved work?', paragraphs(
-      `You have unsaved work from last time, but ${fileList(stale)} changed since then.`,
-      'Saving your work would replace those newer changes.',
-    ), { draft: 'Use my unsaved work', files: 'Use the newer files' })
+    const lines = [
+      from
+        ? `You have unsaved work from last time (last folder: ${from}), and ${fileList(stale)} changed since then.`
+        : `You have unsaved work from last time, but ${fileList(stale)} changed since then.`,
+      from
+        ? 'No folder is connected after reload. Saving will ask you to choose a folder first.'
+        : 'Saving your work would replace those newer changes.',
+    ]
+    const choice = await ask('Use your unsaved work?', paragraphs(...lines), { draft: 'Use my unsaved work', files: 'Use the newer files' })
     if (choice !== 'draft') {
       doc.undo()
       return message('Using the newer files. Redo brings your unsaved work back.')
     }
   }
+  draftDestination = from
   if (typeof draft.roomId === 'string') roomId = draft.roomId
-  message('Your unsaved work is back. Undo returns to the saved files.')
+  message(from
+    ? `Your unsaved work is back (last folder: ${from}). No folder is connected yet — Save will ask where to save. Undo returns to the saved files.`
+    : 'Your unsaved work is back. Undo returns to the saved files.')
 }
 
 // ---------------------------------------------------------------- files
@@ -265,17 +297,20 @@ function downloadFiles(list) {
   message(`Downloaded ${fileList(list)}. To keep the changes, put the download in the game's src/data folder.`)
 }
 
-/** Bring in anything that changed on disk. Returns false if the person needs to look first. */
-async function reconcile() {
-  const disk = await folder.read()
+/**
+ * Bring in anything that changed on disk for a project folder.
+ * Returns 'ok' (ready to continue), 'loaded' (user loaded newer files), or 'cancelled'.
+ */
+async function reconcile(targetFolder) {
+  const disk = await targetFolder.read()
   const changed = names.filter(name => disk[name] !== doc.base[name])
-  if (!changed.length) return true
+  if (!changed.length) return 'ok'
   const next = Object.fromEntries(changed.map(name => [name, disk[name]]))
   const clash = changed.filter(name => doc.dirty().includes(name))
   if (!clash.length) {
     doc.adopt(next)
     refresh()
-    return true
+    return 'ok'
   }
   const choice = await ask('The file changed on disk', paragraphs(
     `Something else changed ${fileList(clash)} after you opened it. Nothing has been saved.`,
@@ -286,8 +321,9 @@ async function reconcile() {
     doc.adopt(next)
     refresh()
     message(`Loaded the newer ${fileList(changed)}. Undo brings your version back.`)
+    return 'loaded'
   }
-  return false
+  return 'cancelled'
 }
 
 /** Run one file operation at a time and report how it ended. */
@@ -310,39 +346,218 @@ async function withFiles(run) {
   }
 }
 
-const save = () => withFiles(async () => {
-  if (!doc.dirty().length) return message('Everything is saved.')
+async function confirmReadyToSave() {
   check()
-  if (problems.length || notes.length) {
-    const choice = await ask('This is not ready for the project', close => [
-      ...issues(close), el('p', { textContent: 'Your work is kept in this browser while you finish it.' }),
-    ], { save: 'Save anyway', cancel: 'Keep editing' })
-    if (choice !== 'save') return
+  if (!problems.length && !notes.length) return true
+  const choice = await ask('This is not ready for the project', close => [
+    ...issues(close), el('p', { textContent: 'Your work is kept in this browser while you finish it.' }),
+  ], { save: 'Save anyway', cancel: 'Keep editing' })
+  return choice === 'save'
+}
+
+function describeRejectedTarget(target, { allowPlain = false } = {}) {
+  if (target.status === 'partial') {
+    return `${target.label} has ${target.present}.json without ${target.missing}.json. Choose a complete game data folder or a different empty folder so nothing is overwritten by mistake.`
   }
-  if (!canWriteFolders) return downloadFiles(doc.dirty())
-  if (!folder) {
-    message('Choose the game folder or its src/data folder.')
-    folder = await chooseFolder()
+  if (target.status === 'foreign' || target.status === 'invalid') {
+    return `${target.label}: ${target.reason} Nothing was opened or overwritten.`
   }
-  await folder.allow()
-  if (!await reconcile()) return
-  const written = []
-  for (const name of doc.dirty()) {
-    const file = doc.serialize(name)
-    if (!await folder.write(name, file.text, doc.base[name])) {
-      await reconcile()
+  if (!allowPlain && target.status === 'plain') {
+    return 'That folder has no maps.json and story.json. Choose the game folder or its src/data folder, or use Files › Save As… to save a new copy.'
+  }
+  return null
+}
+
+function setFolder(next) {
+  folder = next
+  draftDestination = null
+}
+
+async function createInPlainFolder(target) {
+  const otherNote = target.hasOtherFiles
+    ? 'Other files already in that folder will be left alone.'
+    : 'Both files will be created there.'
+  const choice = await ask(`Create files in ${target.label}?`, paragraphs(
+    `${target.label} does not have maps.json and story.json yet. Saving here creates a complete maps.json and story.json copy of your current work.`,
+    otherNote,
+  ), { cancel: 'Cancel', create: 'Create files' })
+  if (choice !== 'create') {
+    message('Cancelled. Your changes are still here.')
+    return
+  }
+  await target.folder.allow()
+  const serialized = Object.fromEntries(names.map(name => [name, doc.serialize(name)]))
+  const texts = Object.fromEntries(names.map(name => [name, serialized[name].text]))
+  const result = await target.folder.saveNewPair(texts)
+  if (!result.ok) {
+    if (result.written.length) {
+      const reason = result.stale
+        ? `${result.failed}.json appeared on disk before it could be written`
+        : result.error.message
+      message(`Only ${fileList(result.written)} was written to ${target.label}; ${result.failed}.json could not be saved (${reason}). Your active folder did not change and your work is still here.`, true)
       return
     }
-    doc.markSaved(name, file)
-    written.push(name)
+    if (result.stale) {
+      message(`${fileList(result.stale)} appeared in ${target.label} before saving. Nothing was written, and your work is still here.`, true)
+      return
+    }
+    message(`Could not save ${result.failed}.json to ${target.label}: ${result.error.message} Your work is still here.`, true)
+    return
   }
+  setFolder(result.folder)
+  for (const name of names) doc.markSaved(name, serialized[name])
   storeDraft()
-  message(`Saved ${fileList(written)}.`)
+  message(`Saved ${fileList(result.written)}. Folder: ${folder.label}.`)
+}
+
+async function saveToExistingFolder(targetFolder, toWrite, { expected, isProjectSave, switchFolder = false }) {
+  const serialized = Object.fromEntries(names.map(name => [name, doc.serialize(name)]))
+  const payload = Object.fromEntries(toWrite.map(name => [name, serialized[name].text]))
+  const result = await targetFolder.saveExisting(payload, expected)
+
+  if (result.ok) {
+    if (switchFolder) setFolder(targetFolder)
+    for (const name of switchFolder ? names : result.written) doc.markSaved(name, serialized[name])
+    storeDraft()
+    const folderNote = switchFolder ? ` Folder: ${targetFolder.label}.` : ''
+    const backupNote = result.backup ? ` Backup saved in ${backupDirName}/.` : ''
+    const pruneNote = result.pruneError ? ' Old backups could not be pruned.' : ''
+    message(`Saved ${fileList(result.written)}.${folderNote}${backupNote}${pruneNote}`)
+    return true
+  }
+
+  if (result.written.length) {
+    const backupNote = result.backup ? ` Previous files were backed up in ${backupDirName}/${result.backup}.` : ''
+    if (isProjectSave) {
+      if (!folder) setFolder(targetFolder)
+      for (const name of result.written) doc.markSaved(name, serialized[name])
+      storeDraft()
+    }
+    const why = result.stale
+      ? `${result.failed}.json changed on disk before it could be written`
+      : result.error.message
+    const lead = isProjectSave
+      ? `Saved ${fileList(result.written)}, but ${result.failed}.json could not be saved: ${why}.`
+      : `Only ${fileList(result.written)} was written to ${targetFolder.label}; ${result.failed}.json could not be saved: ${why}. Your active folder did not change.`
+    message(`${lead}${backupNote} Your unsaved changes are still here.`, true)
+    return false
+  }
+
+  if (result.stale) {
+    if (isProjectSave) {
+      const status = await reconcile(targetFolder)
+      if (status !== 'cancelled' && !folder) setFolder(targetFolder)
+      if (status === 'ok') {
+        message(`${fileList(result.stale)} changed on disk during save and has been loaded. Review and click Save again.`)
+      }
+    } else {
+      message(`${fileList(result.stale)} changed in ${targetFolder.label} before saving. Nothing was overwritten, and your changes are still here.`, true)
+    }
+    return false
+  }
+
+  const backupNote = result.backup ? ` Previous files were backed up in ${backupDirName}/${result.backup}.` : ''
+  message(`Could not save ${result.failed}.json: ${result.error.message}${backupNote} Your changes are still here.`, true)
+  return false
+}
+
+const save = () => withFiles(async () => {
+  if (!doc.dirty().length) return message('Everything is saved.')
+  if (!await confirmReadyToSave()) return
+  if (!canWriteFolders) return downloadFiles(doc.dirty())
+
+  if (folder) {
+    await folder.allow()
+    if (await reconcile(folder) !== 'ok') return
+    const dirty = doc.dirty()
+    if (!dirty.length) return message('Everything is saved.')
+    await saveToExistingFolder(folder, dirty, { expected: doc.base, isProjectSave: true })
+    return
+  }
+
+  message(draftDestination
+    ? `Last folder was ${draftDestination}. Choose where to save maps.json and story.json.`
+    : 'Choose where to save maps.json and story.json.')
+  const target = await inspectFolder(await pickFolder())
+  const rejected = describeRejectedTarget(target, { allowPlain: true })
+  if (rejected) throw new Error(rejected)
+
+  if (target.status === 'plain') {
+    await createInPlainFolder(target)
+    return
+  }
+
+  await target.folder.allow()
+  if (draftDestination) {
+    const choice = await ask(`Save recovered draft to ${target.label}?`, paragraphs(
+      `This recovered draft was last targeting ${draftDestination}. No folder was kept after reload.`,
+      `Saving here writes your changes to ${target.label} (with a backup in ${backupDirName}/).`,
+    ), { cancel: 'Cancel', save: `Save to ${target.label}` })
+    if (choice !== 'save') return message('Cancelled. Your changes are still here.')
+  }
+
+  const status = await reconcile(target.folder)
+  if (status === 'loaded') {
+    setFolder(target.folder)
+    return
+  }
+  if (status !== 'ok') return
+  const dirty = doc.dirty()
+  if (!dirty.length) {
+    setFolder(target.folder)
+    return message(`Already up to date in ${folder.label}.`)
+  }
+  await saveToExistingFolder(target.folder, dirty, { expected: doc.base, isProjectSave: true, switchFolder: true })
+})
+
+const saveAs = () => withFiles(async () => {
+  if (!canWriteFolders) return downloadFiles(names)
+  if (!await confirmReadyToSave()) return
+
+  message('Choose a folder to save maps.json and story.json.')
+  const target = await inspectFolder(await pickFolder())
+  const rejected = describeRejectedTarget(target, { allowPlain: true })
+  if (rejected) throw new Error(rejected)
+
+  if (target.status === 'plain') {
+    await createInPlainFolder(target)
+    return
+  }
+
+  await target.folder.allow()
+  const disk = await target.folder.read()
+  const serialized = Object.fromEntries(names.map(name => [name, doc.serialize(name)]))
+  const toWrite = names.filter(name => disk[name] !== serialized[name].text)
+  if (!toWrite.length) {
+    setFolder(target.folder)
+    for (const name of names) doc.markSaved(name, serialized[name])
+    storeDraft()
+    return message(`Already up to date in ${folder.label}. No files changed.`)
+  }
+
+  const sameAsCurrent = !!folder && await folder.isSame(target.folder)
+  if (sameAsCurrent && names.every(name => disk[name] === doc.base[name])) {
+    await saveToExistingFolder(target.folder, toWrite, { expected: doc.base, isProjectSave: true })
+    return
+  }
+
+  const choice = await ask(`Replace files in ${target.label}?`, paragraphs(
+    `${target.label} already has maps.json and story.json. Saving here replaces ${fileList(toWrite)} with your current editor files.`,
+    `A backup of both previous files will be saved in ${backupDirName}/.`,
+  ), { cancel: 'Cancel', replace: 'Replace files' })
+  if (choice !== 'replace') return message('Cancelled. Your changes are still here.')
+
+  await saveToExistingFolder(target.folder, toWrite, { expected: disk, isProjectSave: false, switchFolder: true })
 })
 
 const openFolder = () => withFiles(async () => {
-  folder = await chooseFolder()
-  if (await reconcile()) message(doc.dirty().length ? 'Folder opened. Your unsaved changes are still here.' : 'Folder opened.')
+  const target = await inspectFolder(await pickFolder())
+  const rejected = describeRejectedTarget(target, { allowPlain: false })
+  if (rejected) throw new Error(rejected)
+  const status = await reconcile(target.folder)
+  if (status === 'cancelled') return
+  setFolder(target.folder)
+  if (status === 'ok') message(doc.dirty().length ? `Opened ${folder.label}. Your unsaved changes are still here.` : `Opened ${folder.label}.`)
 })
 
 const openFiles = list => withFiles(async () => {
@@ -638,6 +853,8 @@ for (const button of document.querySelectorAll('[data-tab]')) button.onclick = (
 for (const button of document.querySelectorAll('[data-download]')) {
   button.onclick = () => { flush(); downloadFiles([button.dataset.download]) }
 }
+$('#save-as').hidden = !canWriteFolders
+$('#save-as').onclick = saveAs
 $('#open-folder').hidden = !canWriteFolders
 $('#open-folder').onclick = openFolder
 $('#open-files').onclick = () => $('#file-input').click()

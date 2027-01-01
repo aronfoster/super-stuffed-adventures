@@ -66,6 +66,7 @@ button.primary { background: var(--accent); border-color: var(--ink); color: var
 #editor > footer { display: flex; align-items: center; gap: .5rem 1.25rem; min-height: 52px; padding: .2rem 1rem; border-top: 2px solid var(--line); }
 #message { flex: 1; min-width: 0; }
 #message.error, .error { color: var(--danger); font-weight: 700; }
+#destination { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18rem; min-width: 0; }
 #saved { color: var(--muted); white-space: nowrap; }
 #saved.dirty { color: var(--ink); font-weight: 700; }
 #saved.dirty::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: .5rem; background: var(--accent); border: 2px solid var(--ink); }
@@ -110,4 +111,5 @@ dialog li button { flex: none; }
   #editor > footer { flex-wrap: wrap; }
   /* On its own line. Beside the other two it would shrink to a tall sliver over the map. */
   #message { flex: 1 1 100%; }
+  #destination { max-width: 100%; }
 }

@@ -599,4 +599,326 @@ describe('room editor', { concurrency: 2 }, () => {
     await button('Undo').tap()
     assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
   })
+
+  test('Save and Save As support plain folders, show destination, refuse partial or foreign folders and keep Open separate', async t => {
+    const { page, button, message, addRoom } = await editor(t)
+
+    // Prepare isolated OPFS subdirectories and a controllable directory picker.
+    await page.evaluate(async ({ maps, story, otherMaps }) => {
+      const root = await navigator.storage.getDirectory()
+      const put = async (dir, fileName, text) => {
+        const stream = await (await dir.getFileHandle(fileName, { create: true })).createWritable()
+        await stream.write(text)
+        await stream.close()
+      }
+      const plain = await root.getDirectoryHandle('plain-new', { create: true })
+      await put(plain, 'notes.txt', 'keep me')
+      const partial = await root.getDirectoryHandle('partial-dir', { create: true })
+      await put(partial, 'maps.json', maps)
+      const foreign = await root.getDirectoryHandle('foreign-dir', { create: true })
+      await put(foreign, 'maps.json', '{"unrelated":1}')
+      await put(foreign, 'story.json', story)
+      const other = await root.getDirectoryHandle('other-game', { create: true })
+      await put(other, 'maps.json', otherMaps)
+      await put(other, 'story.json', story)
+
+      window.__pickTarget = null
+      window.showDirectoryPicker = async () => {
+        if (window.__pickTarget === 'CANCEL') {
+          const error = new Error('cancelled')
+          error.name = 'AbortError'
+          throw error
+        }
+        return (await navigator.storage.getDirectory()).getDirectoryHandle(window.__pickTarget)
+      }
+    }, { maps: project.maps, story: project.story, otherMaps: renamed('Other Copy') })
+
+    const setPick = name => page.evaluate(target => { window.__pickTarget = target }, name)
+    const listSubdir = name => page.evaluate(async target => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(target)
+      const out = []
+      for await (const [entry] of dir.entries()) out.push(entry)
+      return out.sort()
+    }, name)
+    const readSubdir = name => page.evaluate(async target => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(target)
+      const read = async file => (await (await dir.getFileHandle(file)).getFile()).text()
+      return { maps: await read('maps.json'), story: await read('story.json') }
+    }, name)
+
+    // Open game folder stays separate: refuses plain, partial and foreign folders.
+    assert.ok(await page.locator('#destination').isHidden())
+    for (const [folderName, expected] of [
+      ['plain-new', 'no maps.json and story.json'],
+      ['partial-dir', 'without story.json'],
+      ['foreign-dir', 'not a maps.json or story.json'],
+    ]) {
+      await setPick(folderName)
+      await button('Files').tap()
+      await button('Open game folder…').tap()
+      await message(expected)
+      assert.ok(await page.locator('#destination').isHidden())
+    }
+    assert.deepEqual(await listSubdir('plain-new'), ['notes.txt'])
+    assert.deepEqual(await listSubdir('partial-dir'), ['maps.json'])
+
+    // Save As works even when clean: cancelling leaves destination unset and folder untouched.
+    await setPick('plain-new')
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await page.getByRole('heading', { name: 'Create files in plain-new?' }).waitFor()
+    await button('Cancel').tap()
+    await message('Cancelled.')
+    assert.ok(await page.locator('#destination').isHidden())
+    assert.deepEqual(await listSubdir('plain-new'), ['notes.txt'])
+
+    // Confirming creates a complete pair in the plain folder with no backup and shows destination.
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await button('Create files').tap()
+    await message('Saved maps.json and story.json.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: plain-new')
+    assert.deepEqual(await listSubdir('plain-new'), ['maps.json', 'notes.txt', 'story.json'])
+    assert.deepEqual(await readSubdir('plain-new'), project)
+
+    // Save As to the same up-to-date folder is a no-op with no backup created.
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await message('Already up to date in plain-new.')
+    assert.deepEqual(await listSubdir('plain-new'), ['maps.json', 'notes.txt', 'story.json'])
+
+    // Edit, then Save As to an existing folder with different data: never adopts silently, backs up first, keeps undo.
+    await addRoom('Zz Export', { tile: wayIn })
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: maps.json')
+
+    await setPick('CANCEL')
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await message('Cancelled.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: plain-new')
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: maps.json')
+
+    await setPick('other-game')
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await page.getByRole('heading', { name: 'Replace files in other-game?' }).waitFor()
+    await button('Cancel').tap()
+    await message('Cancelled.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: plain-new')
+    assert.equal(JSON.parse((await readSubdir('other-game')).maps).sunlit_meadow.name, 'Other Copy')
+
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await button('Replace files').tap()
+    await message('Saved maps.json.')
+    assert.match(await page.locator('#message').innerText(), /\.ssa-backups\//)
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: other-game')
+    assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
+    assert.ok(await button('Undo').isEnabled(), 'Save As preserves undo history')
+
+    const otherEntries = await listSubdir('other-game')
+    assert.deepEqual(otherEntries, ['.ssa-backups', 'maps.json', 'story.json'])
+    const backupSnapshot = await page.evaluate(async () => {
+      const other = await (await navigator.storage.getDirectory()).getDirectoryHandle('other-game')
+      const backups = await other.getDirectoryHandle('.ssa-backups')
+      const snaps = []
+      for await (const [name, handle] of backups.entries()) {
+        const maps = await (await (await handle.getFileHandle('maps.json')).getFile()).text()
+        const story = await (await (await handle.getFileHandle('story.json')).getFile()).text()
+        snaps.push({ name, maps, story })
+      }
+      return snaps
+    })
+    assert.equal(backupSnapshot.length, 1)
+    assert.equal(JSON.parse(backupSnapshot[0].maps).sunlit_meadow.name, 'Other Copy')
+    assert.equal(backupSnapshot[0].story, project.story)
+
+    // Undo still works after Save As.
+    await button('Undo').tap()
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: maps.json')
+
+    // Partial and foreign folders are also refused by Save As without changing active destination.
+    for (const [folderName, expected] of [['partial-dir', 'without story.json'], ['foreign-dir', 'not a maps.json or story.json']]) {
+      await setPick(folderName)
+      await button('Files').tap()
+      await button('Save As…').tap()
+      await message(expected)
+      assert.equal(await page.locator('#destination').innerText(), 'Folder: other-game')
+    }
+
+    // Aborted Open (clash -> Keep editing) leaves active destination in place.
+    await setPick('plain-new')
+    await button('Files').tap()
+    await button('Open game folder…').tap()
+    await button('Keep editing').tap()
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: other-game')
+  })
+
+  test('Save As followed by edits and reload keeps destination explicit and never writes silently to the project', async t => {
+    const { page, button, message, open, read } = await editor(t)
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      await root.getDirectoryHandle('side-copy', { create: true })
+      window.__pickSideCopy = true
+      window.showDirectoryPicker = async () => {
+        const root = await navigator.storage.getDirectory()
+        return window.__pickSideCopy ? root.getDirectoryHandle('side-copy') : root
+      }
+    })
+
+    // Save As to side-copy while clean, then edit and reload.
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await button('Create files').tap()
+    await message('Saved maps.json and story.json.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: side-copy')
+
+    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    await page.locator('[data-dialogue-entry="entity:sunlit_meadow:test_sign"]').tap()
+    await page.getByLabel('Dialogue text for line 1').fill('Side copy edit')
+    await page.locator('#saved').filter({ hasText: 'Unsaved: maps.json' }).waitFor()
+    await page.waitForTimeout(400)
+
+    // Reload: handle is not persisted; draft explicitly reminds the user of side-copy.
+    await open()
+    await message('Your unsaved work is back (last folder: side-copy).')
+    assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
+
+    // Clicking Save and picking the project root asks explicitly before writing; cancelling keeps project untouched.
+    await button('Save').tap()
+    await page.getByRole('heading', { name: 'Save recovered draft to chosen folder?' }).waitFor()
+    await button('Cancel').tap()
+    await message('Cancelled.')
+    assert.deepEqual(await read(), project, 'project files were not silently overwritten')
+    assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
+
+    // Choosing side-copy explicitly saves there and clears the recovered-draft reminder.
+    await page.evaluate(() => {
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
+    })
+    await button('Save').tap()
+    await page.getByRole('heading', { name: 'Save recovered draft to side-copy?' }).waitFor()
+    await button('Save to side-copy').tap()
+    await message('Saved maps.json.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: side-copy')
+    assert.deepEqual(await read(), project, 'project root is still untouched')
+  })
+
+  test('first Save can create a complete pair in a plain folder, backups keep ten generations, restore works and backup errors fail closed', async t => {
+    const { page, button, message } = await editor(t)
+    await page.evaluate(async ({ maps, story }) => {
+      const root = await navigator.storage.getDirectory()
+      await root.getDirectoryHandle('fresh-folder', { create: true })
+      const blocked = await root.getDirectoryHandle('blocked-backup', { create: true })
+      for (const [fileName, text] of [['maps.json', maps], ['story.json', story], ['.ssa-backups', 'not a folder']]) {
+        const stream = await (await blocked.getFileHandle(fileName, { create: true })).createWritable()
+        await stream.write(text)
+        await stream.close()
+      }
+      window.__pickTarget = 'fresh-folder'
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(window.__pickTarget)
+    }, project)
+
+    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    await page.locator('[data-dialogue-entry="entity:sunlit_meadow:test_sign"]').tap()
+    const line = page.getByLabel('Dialogue text for line 1')
+
+    // First Save into a plain folder asks before creating both files and creates no backup yet.
+    await line.fill('Draft 0')
+    await button('Save').tap()
+    await page.getByRole('heading', { name: 'Create files in fresh-folder?' }).waitFor()
+    await button('Create files').tap()
+    await message('Saved maps.json and story.json.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: fresh-folder')
+
+    // Perform 12 consecutive saves; add an unrelated note inside .ssa-backups/ after the first backup.
+    for (let i = 1; i <= 12; i++) {
+      await line.fill(`Revision ${i}`)
+      await page.locator('#saved').filter({ hasText: 'Unsaved: maps.json' }).waitFor()
+      await page.keyboard.press('Control+s')
+      await page.locator('#saved').filter({ hasText: 'No unsaved changes' }).waitFor()
+      if (i === 1) {
+        await page.evaluate(async () => {
+          const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('fresh-folder')
+          const backups = await dir.getDirectoryHandle('.ssa-backups')
+          const stream = await (await backups.getFileHandle('keep.txt', { create: true })).createWritable()
+          await stream.write('do not touch')
+          await stream.close()
+        })
+      }
+    }
+
+    // Saving again when clean is a no-op and adds no backup.
+    await button('Save').tap()
+    await message('Everything is saved.')
+
+    const archive = await page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('fresh-folder')
+      const rootNames = []
+      for await (const [name] of dir.entries()) rootNames.push(name)
+      const backups = await dir.getDirectoryHandle('.ssa-backups')
+      const entries = []
+      for await (const [name] of backups.entries()) entries.push(name)
+      entries.sort()
+      const snaps = entries.filter(name => name.startsWith('ssa-'))
+      const oldest = await backups.getDirectoryHandle(snaps[0])
+      const maps = await (await (await oldest.getFileHandle('maps.json')).getFile()).text()
+      const story = await (await (await oldest.getFileHandle('story.json')).getFile()).text()
+      return { rootNames: rootNames.sort(), entries, snaps, oldestFiles: { maps, story } }
+    })
+    assert.deepEqual(archive.rootNames, ['.ssa-backups', 'maps.json', 'story.json'])
+    assert.ok(archive.entries.includes('keep.txt'), 'arbitrary files in .ssa-backups/ are preserved')
+    assert.equal(archive.snaps.length, 10, 'only the latest 10 successful snapshots are kept')
+
+    // Restore the oldest remaining snapshot via Files > Open JSON files… as one undoable edit.
+    await page.locator('#file-input').setInputFiles([
+      { name: 'maps.json', mimeType: 'application/json', buffer: Buffer.from(archive.oldestFiles.maps) },
+      { name: 'story.json', mimeType: 'application/json', buffer: Buffer.from(archive.oldestFiles.story) },
+    ])
+    await message('Opened.')
+    assert.equal(await line.inputValue(), 'Revision 2')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: fresh-folder')
+    await button('Undo').tap()
+    assert.equal(await line.inputValue(), 'Revision 12')
+
+    // Fail closed if backup cannot be created (e.g. .ssa-backups is a file): destination stays untouched.
+    await page.evaluate(() => { window.__pickTarget = 'blocked-backup' })
+    await button('Files').tap()
+    await button('Save As…').tap()
+    await button('Replace files').tap()
+    await message('Nothing was overwritten.')
+    assert.equal(await page.locator('#destination').innerText(), 'Folder: fresh-folder')
+    const blockedMaps = await page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('blocked-backup')
+      return (await (await dir.getFileHandle('maps.json')).getFile()).text()
+    })
+    assert.equal(blockedMaps, project.maps)
+  })
+
+  test('download fallback stays available when the browser has no directory picker', async t => {
+    const { page, origin } = await openPage(t, { httpServer: server.httpServer, close() {} })
+    page.setDefaultTimeout(8_000)
+    await page.route(/\/src\/data\/(maps|story)\.json$/, route =>
+      route.fulfill({ contentType: 'application/json', body: project[/(\w+)\.json$/.exec(route.request().url())[1]] }))
+    await page.addInitScript(() => { delete window.showDirectoryPicker })
+    await page.goto(`${origin}/tools/editor.html`)
+    await page.locator('[role=tab][aria-selected=true]').waitFor()
+
+    assert.equal(await page.locator('#save').innerText(), 'Download')
+    assert.ok(await page.locator('#destination').isHidden())
+    await page.getByRole('button', { name: 'Files', exact: true }).tap()
+    assert.ok(await page.locator('#save-as').isHidden())
+    assert.ok(await page.locator('#open-folder').isHidden())
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    await page.locator('[data-dialogue-entry="entity:sunlit_meadow:test_sign"]').tap()
+    await page.getByLabel('Dialogue text for line 1').fill('Downloaded edit')
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download', exact: true }).tap(),
+    ])
+    assert.equal(file.suggestedFilename(), 'maps.json')
+    assert.match(readFileSync(await file.path(), 'utf8'), /Downloaded edit/)
+  })
 })

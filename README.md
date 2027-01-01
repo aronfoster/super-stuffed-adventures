@@ -53,8 +53,10 @@ Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without
 
 1. Choose a **Room**, then **Tiles**, **Objects** or **Dialogue**. **New room** makes one from a tileset and size you pick. It can add a way in from a room you choose, with an exit back. Add people and things to it in **Objects**.
 2. Choose **Playtest** to try unsaved changes in the real game. Baba starts in the current room, just after the opening story. Playtest saves are thrown away. **Back to editor** returns to your work.
-3. Choose **Save**. The first time, pick this checkout or its `src/data` folder and allow changes. Only `maps.json` and `story.json` are written, and unchanged lines stay as they were.
+3. Choose **Save**. The first time, pick this checkout, its `src/data` folder, or another folder and allow changes. Only `maps.json` and `story.json` are written, and unchanged lines stay as they were. Picking a plain folder without `maps.json` and `story.json` asks before creating a complete pair there; folders with only one file or unrelated JSON are refused so nothing is overwritten by mistake.
 4. Look at the checks in the bottom corner, then run `npm test` before sharing.
+
+- **Save As & backups:** Use **Files › Save As…** any time (even with no unsaved changes) to choose a new destination folder; the active folder is shown in the footer. Before replacing existing files, the editor writes a verified backup of both previous files into `.ssa-backups/` inside that folder (gitignored) and keeps the latest 10 generations. To restore a backup, open its `maps.json` and `story.json` with **Files › Open JSON files…** (one undoable step) or open the snapshot folder with **Files › Open game folder…**.
 
 - **Brush sizes** from 1×1 to 7×7 are beside the paint tools. One drag is one undo step.
 - **Room settings** changes the tileset, the terrain outside the room and the size. Each change shows at once and is one undo step.
