@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../../src/engine/index.ts'
-import { data } from '../../src/data/index.ts'
+import { data, storageKeys } from '../../src/data/index.ts'
 import { lotusGame, lotusState } from '../helpers/lotus.mjs'
 import { openGame } from './game.mjs'
 
@@ -39,15 +39,16 @@ async function openOffline(t, options) {
   return page
 }
 
-/** Every control can be scrolled to, is big enough, and is what a finger would hit. No words spill out. */
+/** Every control can be scrolled to, is big enough, and is what a finger would hit. Nothing spills out or overlaps. */
 async function assertReachable(page, label, sizes) {
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     const problems = await page.evaluate(async () => {
       const found = []
+      const seen = el => el.checkVisibility({ visibilityProperty: true })
       const top = document.querySelector('dialog[open]') ?? document.querySelector('.battle-layer > .overlay') ?? document.querySelector('#ui')
-      const controls = [...top.querySelectorAll('button:enabled, .segment')].filter(el => el.checkVisibility({ visibilityProperty: true }))
+      const controls = [...top.querySelectorAll('button:enabled, .segment')].filter(seen)
       if (!controls.length) found.push('there is nothing to tap')
       for (const el of controls) {
         el.scrollIntoView({ block: 'nearest' })
@@ -58,11 +59,36 @@ async function assertReachable(page, label, sizes) {
         if (!el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) found.push(`${name} is covered`)
         if (el.scrollWidth > el.clientWidth + 2) found.push(`${name} is cut off`)
       }
-      for (const el of top.querySelectorAll('.panel, .fg-pane, .fg-head, .entry, .speech-text, .goal strong, .hero-chip strong, .meter')) {
-        if (!el.checkVisibility({ visibilityProperty: true })) continue
+      for (const el of top.querySelectorAll('.panel, .fg-pane, .fg-head, .entry, .speech-text, .goal strong, .hero-chip strong, .meter, .turns, .turn, .figure-plate, .battle-message, .status-body, .fg-popup-body')) {
+        if (!seen(el)) continue
         const box = el.getBoundingClientRect()
         if (box.left < -1 || box.right > innerWidth + 1) found.push(`${el.className} leaves the screen`)
         if (el.scrollWidth > el.clientWidth + 2) found.push(`${el.className} overflows`)
+      }
+      // The map and battle show these side by side, so each must stay whole and clear of the others.
+      if (top.id === 'ui') {
+        const parts = [...top.querySelectorAll('.hero-chip, .hud .danger, .menu-button, .goal, .turn, .battle-menu, .battle-panel, .figure-enemy .figure-plate')]
+          .filter(seen).map(el => ({ name: `${el.className} "${el.textContent.trim().slice(0, 24)}"`, box: el.getBoundingClientRect() }))
+        for (const [i, { name, box }] of parts.entries()) {
+          if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) found.push(`${name} is not all on the screen`)
+          for (const other of parts.slice(i + 1)) {
+            const across = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left)
+            const down = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top)
+            if (across > 1 && down > 1) found.push(`${name} overlaps ${other.name}`)
+          }
+        }
+        const battle = top.querySelector('.battle')
+        if (battle) {
+          if (!seen(battle.querySelector('.turn[aria-current]'))) found.push('nobody has the turn')
+          if (battle.querySelectorAll('.figure-enemy:not(.is-ko) .figure-plate').length !== 2) found.push('an enemy is missing')
+          const roof = battle.querySelector('.battle-top').getBoundingClientRect().bottom
+          const floor = battle.querySelector('.battle-panel').getBoundingClientRect().top
+          for (const el of [...battle.querySelectorAll('.figure .sprite')].filter(seen)) {
+            const box = el.getBoundingClientRect()
+            const shown = Math.min(box.bottom, floor) - Math.max(box.top, roof)
+            if (shown < box.height * 0.8 || box.left < -1 || box.right > innerWidth + 1) found.push(`${el.closest('.figure').textContent} is hidden`)
+          }
+        }
       }
       return found
     })
@@ -214,6 +240,40 @@ for (const [name, { save, show }] of Object.entries(screens)) {
     })
   })
 }
+
+test('a long question about a changed save scrolls to its first line and both answers', async t => {
+  const page = await openOffline(t, { save: village(), settings: largest, viewport: { width: 800, height: 1280 } })
+  await named(page, /^Continue/).tap()
+  await named(page, 'Menu').tap()
+  await named(page, 'System').tap()
+  // Another tab saves first.
+  await page.evaluate(key => {
+    const save = JSON.parse(localStorage.getItem(key))
+    save.state.party[0].hp = 20
+    localStorage.setItem(key, JSON.stringify(save))
+  }, storageKeys.save)
+  await named(page, 'Save now').tap()
+  const question = page.getByRole('dialog', { name: 'Saved game changed' })
+  await question.waitFor()
+  await assertReachable(page, 'Save conflict', [...phones, ...small, ...tablets])
+  for (const [width, height] of phones) {
+    await page.setViewportSize({ width, height })
+    const inside = await question.evaluate(dialog => {
+      const body = dialog.querySelector('.fg-scroll')
+      const view = dialog.getBoundingClientRect()
+      body.scrollTop = 0
+      const title = body.querySelector('h2').getBoundingClientRect()
+      body.scrollTop = body.scrollHeight
+      const answers = body.querySelector('.row').getBoundingClientRect()
+      return view.top >= 0 && view.bottom <= innerHeight && title.top >= view.top && answers.bottom <= view.bottom
+    })
+    assert.ok(inside, `the question stays in its frame at ${width}×${height}`)
+  }
+  await page.setViewportSize({ width: 640, height: 360 })
+  await named(page, 'Reload save').tap()
+  await page.locator('.hud').waitFor()
+  assert.match(await page.locator('.hud .meter-hp').innerText(), /20\//)
+})
 
 test('other screens use the same frames, buttons, meters and lettering as the menu', async t => {
   const page = await openGame(t, { save: village() })

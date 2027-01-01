@@ -315,8 +315,8 @@ p.fg-status { min-height: 1.5em; color: var(--fg-mint); font-size: 1.12rem; }
 .fg-popup p.fg-sum { padding: 0.9rem 1rem; border-block: 1px solid #5e708c; background: #080f30; color: var(--fg-gold); font-size: 1.45rem; font-weight: 700; text-align: center; }
 .fg-popup .fg-sum strong { font-size: 1.75rem; }
 
-.ask { --face: linear-gradient(#182966, #0c1a4a 51%, #091236); padding: 1.9rem 2.1rem; overflow: visible; }
-.ask[open] { position: fixed; display: grid; gap: 1.1rem; }
+.ask { --face: linear-gradient(#182966, #0c1a4a 51%, #091236); padding: 1.3rem; overflow: visible; }
+.ask[open] { position: fixed; display: grid; grid-template-rows: minmax(0, 1fr); }
 .ask h2 { font-size: 1.8rem; }
 .ask p { font-size: 1.25rem; font-weight: 400; line-height: 1.38; }
 

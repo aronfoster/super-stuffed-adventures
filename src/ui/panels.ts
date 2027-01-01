@@ -118,11 +118,14 @@ export function ask(title: string, text: string, yes: string, no: string): Promi
   return new Promise(resolve => {
     const finish = (answer: boolean) => { dialog.close(); dialog.remove(); resolve(answer) }
     const dialog = h('dialog', { class: 'panel ask', 'aria-label': title, oncancel: (event: Event) => { event.preventDefault(); finish(false) } },
-      h('h2', {}, title), h('p', {}, text),
-      h('div', { class: 'row' },
-        button(no, () => finish(false), { class: 'button', autofocus: true }),
-        button(yes, () => finish(true), { class: 'button primary' })))
+      h('div', { class: 'fg-popup-body fg-scroll' },
+        h('h2', {}, title), h('p', {}, text),
+        h('div', { class: 'row' },
+          button(no, () => finish(false), { class: 'button', autofocus: true }),
+          button(yes, () => finish(true), { class: 'button primary' }))))
     document.body.append(dialog)
     dialog.showModal()
+    // Focus starts on the safe answer. A long question still starts at its first line.
+    dialog.firstElementChild!.scrollTop = 0
   })
 }

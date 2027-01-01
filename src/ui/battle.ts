@@ -100,9 +100,11 @@ export class BattleScreen {
     const { clientWidth, clientHeight } = this.field
     if (!clientWidth || !clientHeight) return
     const plate = this.field.querySelector('.figure-plate')?.clientHeight ?? 60
-    // Stack the sides only when the screen is tall enough for this text size.
+    // Stack the sides when the screen is tall enough for this text size, or too narrow for everyone in one row.
+    const names = [...this.field.querySelectorAll<HTMLElement>('.side-enemy .figure-plate')].reduce((sum, plate) => sum + Math.max(64, plate.offsetWidth), 0)
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-    const upright = innerHeight > innerWidth && innerHeight - 26 * rem > innerWidth * 0.8
+    const crowded = names + width(heroes) + 24 > clientWidth * 0.9
+    const upright = innerHeight > innerWidth && (crowded || innerHeight - 26 * rem > innerWidth * 0.8)
     this.field.classList.toggle('is-tall', upright)
     const scale = upright
       ? spriteScale({ width: clientWidth * 0.92, height: clientHeight - plate * 2 - 24 },

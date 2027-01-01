@@ -124,8 +124,20 @@ button { touch-action: manipulation; }
 .danger[data-rate='0'] :is(strong, .danger-swords) { color: var(--fg-soft); }
 .danger-guide { display: flex; flex-wrap: wrap; gap: 0.8rem; padding-bottom: 6px; }
 .danger-guide p { width: 100%; }
-@container (width < 38rem) {
-  .hud-top { display: grid; grid-template-columns: auto auto; }
+/* Less room for the text size: tighten first, then move the danger below. */
+@container (width < 42rem) {
+  .hud-top { gap: 0.75rem; }
+  .hero-chip { gap: 0.6rem; padding: 8px 0.9rem 8px 10px; }
+  .hero-chip .portrait-small { width: 48px; height: 48px; }
+  .hero-chip-name { flex-wrap: wrap; column-gap: 0.7rem; row-gap: 0; }
+  .hero-chip-meters { min-width: 0; }
+  .hud .meter { grid-template-columns: 1.4rem minmax(2.5rem, 1fr) auto; gap: 0.35rem; }
+  .hud .meter-value { min-width: 2.8rem; }
+  .menu-button { min-width: 0; padding-inline: 0.9rem; gap: 0.4rem; font-size: 1.1rem; }
+}
+@container (width < 36rem) {
+  .hud-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .hud-top > .hero-chip { justify-self: start; max-width: 100%; }
   .hud-top .danger { grid-row: 2; justify-self: start; }
 }
 .goal { align-self: center; max-width: min(46rem, 100%); display: flex; align-items: center; gap: 0.8rem; padding: 0.6rem 1.3rem 0.65rem 1.1rem; }
@@ -216,15 +228,21 @@ button { touch-action: manipulation; }
 .battle-menu { min-height: 60px; }
 /* Gone once the fight ends, without moving the turn order. */
 .battle-menu[hidden] { visibility: hidden; }
-.turns { display: flex; align-items: center; justify-content: safe center; gap: 0.5rem; min-height: 60px; }
+.turns { min-width: 0; overflow: clip; overflow-clip-margin: 4px; display: flex; align-items: center; justify-content: safe center; gap: 0.5rem; min-height: 60px; }
 .turn { display: flex; align-items: center; gap: 0.5rem; height: 52px; padding: 0 6px; border-radius: 7px; background: linear-gradient(#5f83c2, #34558f); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px #8ea6d4, inset 0 -5px var(--fg-hot); }
 .turn-hero { box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px #8ea6d4, inset 0 -5px var(--fg-mint); }
 .turn[aria-current] { height: 60px; padding-right: 0.9rem; background: var(--fg-tile-on); color: #ffe5a2; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #edbd68; }
 .turn-picture { width: 40px; height: 40px; object-fit: contain; }
-.turn-label { white-space: nowrap; }
+/* A long name takes a second line before it pushes the next turns away. */
+.turn-label { line-height: 1.1; }
 @media (max-width: 700px) { .turn:nth-child(n + 5) { display: none; } }
 @media (max-width: 700px) { :root[data-text='largest'] .turn:nth-child(n + 4) { display: none; } }
-@media (max-width: 480px) { .turn:nth-child(n + 3) { display: none; } }
+@media (max-width: 480px) {
+  .battle-top { gap: 0.5rem; padding-inline: calc(10px + var(--safe-left)) calc(10px + var(--safe-right)); }
+  .battle-menu { min-width: 0; padding-inline: 0.9rem; gap: 0.4rem; font-size: 1.1rem; }
+  .turn:nth-child(n + 3), :root[data-text='largest'] .turn:nth-child(n + 2) { display: none; }
+  .turn[aria-current] { gap: 0.4rem; padding-right: 0.5rem; font-size: 0.9rem; }
+}
 .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .field { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 5vw 12px; min-height: 0; }
 .field.is-tall { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 16px; }
@@ -240,6 +258,12 @@ button { touch-action: manipulation; }
 @keyframes breathe { 50% { transform: scaleY(0.97); } }
 .figure-plate { position: relative; margin-top: 12px; min-width: 11rem; padding: 0.35rem 0.7rem 0.45rem; border-radius: 7px; background: #12204feb; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px #687ca4; }
 .figure-hero:not(.is-target) .figure-plate { visibility: hidden; width: 0; min-width: 0; padding-inline: 0; white-space: nowrap; }
+/* Two foes share a phone's width. */
+@media (max-width: 480px) {
+  .figure-plate { min-width: 0; width: min(11rem, 42vw); }
+  .figure-plate .meter { grid-template-columns: 1.4rem minmax(0.8rem, 1fr) auto; gap: 0.3rem; }
+  .figure-plate .meter-value { min-width: 0; }
+}
 .is-turn .shadow { background: var(--gold-light); }
 .is-target { cursor: pointer; }
 .is-choosing .figure:not(.is-target) .stage { filter: brightness(0.75); }
@@ -287,7 +311,7 @@ button { touch-action: manipulation; }
 .is-picking .battle-message { min-height: 1.4em; }
 .round-line { display: block; }
 .battle-warning { display: flex; align-items: center; gap: 0.5rem; color: var(--fg-hot); }
-.battle-controls { display: grid; grid-template-columns: minmax(12.5rem, 1fr) minmax(0, 2.6fr); gap: 1.2rem; align-items: center; }
+.battle-controls { display: grid; grid-template-columns: minmax(calc(64px + 11rem), 1fr) minmax(0, 2.6fr); gap: 1.2rem; align-items: center; }
 .status-hero { display: flex; gap: 0.8rem; align-items: center; }
 .status-body { flex: 1; display: grid; gap: 0.2rem; }
 .status-body > strong { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; font: 700 1.2rem/1.2 var(--fg-title); }
@@ -303,7 +327,7 @@ button { touch-action: manipulation; }
 .battle-layer > * { pointer-events: auto; }
 .battle-layer > .victory { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 20vh; pointer-events: none; }
 .victory .banner-text { height: min(128px, 16vw); animation: pop 420ms cubic-bezier(0.2, 1.5, 0.4, 1); }
-@media (orientation: portrait), (max-width: 760px) {
+@media (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
   .battle-controls { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .battle-panel { min-height: 21.5rem; }
   .commands { flex-wrap: wrap; min-height: 10.5rem; align-content: flex-end; }
@@ -315,6 +339,29 @@ button { touch-action: manipulation; }
   .battle-panel { min-height: 0; }
   .battle-message { min-height: 1.4em; }
   .options { max-height: 30vh; }
+}
+/* Phones: a smaller top row and panel leave room for everyone's picture, name and HP. */
+@media (max-height: 500px) and (orientation: landscape), (max-height: 700px) and (orientation: portrait) {
+  .battle-top { padding-top: calc(6px + var(--safe-top)); }
+  .battle-menu, .turns { min-height: 52px; }
+  .turn { height: 46px; }
+  .turn[aria-current] { height: 52px; }
+  .battle-panel { min-height: 0; margin-bottom: calc(6px + var(--safe-bottom)); padding: 0.7rem 1.1rem; gap: 0.4rem; }
+  .battle-message { max-height: 2.8em; }
+  .options { max-height: 26vh; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .battle-controls { grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 2.6fr); gap: 0.8rem; }
+  .battle-status .portrait-small { display: none; }
+  .commands { flex-wrap: wrap; min-height: 60px; }
+  .command { flex: 1 1 4.6rem; flex-direction: column; gap: 0.1rem; min-height: 60px; padding-inline: 0.4rem; font-size: 1.1rem; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .battle-message { min-height: 2.8em; }
+  .battle-controls { gap: 0.5rem; }
+  .commands { min-height: calc(112px + 0.6rem); }
+  .command { min-height: 56px; }
+  .is-picking :is(.battle-status, .side-hero) { display: none; }
 }
 /* Give the list the full width. The prompt shows the acting fighter's HP and MP. */
 @media (orientation: landscape) {
