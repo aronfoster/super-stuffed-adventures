@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { backupDirName, inspectFolder, maxBackups } from '../tools/editor/files.mjs'
+import { createDocument } from '../tools/editor/document.mjs'
+import { backupDirName, inspectFolder, maxBackups, readDraft } from '../tools/editor/files.mjs'
 import { patchJson } from '../tools/editor/json.mjs'
 
 const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
@@ -442,4 +443,113 @@ test('saveExisting checks clean counterpart, catches races during backup and rep
   const { folder: missingFolder } = await inspectFolder(missingRoot)
   await missingRoot.removeEntry('maps.json')
   await assert.rejects(() => missingFolder.read(), /maps\.json is missing from missing.*Save As/)
+})
+
+test('readDraft restores side-copy base and full working pair without false conflicts, mixing, or silent project overwrite', async () => {
+  // Scenario A: add a room, Save As to side-copy, edit again in that room, then reload against unchanged served project.
+  const beforeReload = createDocument(shipped)
+  beforeReload.edit('Add side room', ({ maps }) => {
+    maps.room_side_copy = structuredClone(maps.sunlit_meadow)
+    maps.room_side_copy.name = 'Side Room'
+  })
+  const sideSavedMaps = beforeReload.serialize('maps')
+  const sideSavedStory = beforeReload.serialize('story')
+  beforeReload.markSaved('maps', sideSavedMaps)
+  beforeReload.markSaved('story', sideSavedStory)
+
+  beforeReload.edit('Rename side room', ({ maps }) => { maps.room_side_copy.name = 'Side Room V2' })
+  const draftA = {
+    base: beforeReload.base,
+    live: structuredClone(beforeReload.live),
+    roomId: 'room_side_copy',
+    destination: 'side-copy',
+  }
+
+  // Reload: served project is unchanged (`shipped`), so draftA.base differs from served project.
+  const reloadedA = readDraft(createDocument(shipped), draftA)
+  assert.ok(reloadedA)
+  assert.equal(reloadedA.destination, 'side-copy')
+  assert.equal(reloadedA.roomId, 'room_side_copy')
+  assert.deepEqual(reloadedA.stale, [], 'side-copy saved base must not be marked stale against served project')
+  assert.deepEqual(reloadedA.doc.dirty(), ['maps'])
+  assert.equal(reloadedA.doc.live.maps.room_side_copy.name, 'Side Room V2')
+  assert.equal(reloadedA.doc.base.maps, sideSavedMaps.text)
+
+  // Reconnecting to the unchanged side-copy saves cleanly with zero false conflict.
+  const sideFs = createMemoryFs('side-copy', { 'maps.json': sideSavedMaps.text, 'story.json': sideSavedStory.text })
+  const { folder: sideFolder } = await inspectFolder(sideFs)
+  const v2Text = reloadedA.doc.serialize('maps').text
+  const savedSide = await sideFolder.saveExisting({ maps: v2Text }, reloadedA.doc.base)
+  assert.equal(savedSide.ok, true)
+  assert.deepEqual(savedSide.written, ['maps'])
+  assert.equal(JSON.parse((await sideFolder.read()).maps).room_side_copy.name, 'Side Room V2')
+
+  // Newer external edits on side-copy are still detected against the recovered saved base.
+  const externFs = createMemoryFs('side-copy', { 'maps.json': mapNamed('External Edit'), 'story.json': sideSavedStory.text })
+  const { folder: externFolder } = await inspectFolder(externFs)
+  const externResult = await externFolder.saveExisting({ maps: v2Text }, reloadedA.doc.base)
+  assert.deepEqual(externResult, { ok: false, stale: ['maps'], written: [], backup: null })
+  assert.equal(JSON.parse((await externFolder.read()).maps).sunlit_meadow.name, 'External Edit')
+
+  // Choosing the served project folder detects mismatch vs recovered saved base and does not overwrite project files.
+  const projectFs = createMemoryFs('project', { 'maps.json': shipped.maps, 'story.json': shipped.story })
+  const { folder: projectFolder } = await inspectFolder(projectFs)
+  const projectResult = await projectFolder.saveExisting({ maps: v2Text }, reloadedA.doc.base)
+  assert.deepEqual(projectResult, { ok: false, stale: ['maps'], written: [], backup: null })
+  assert.deepEqual(await projectFolder.read(), shipped)
+
+  // Scenario B: after saving the changed map to side-copy, edit ONLY story, then reload.
+  const beforeStoryReload = createDocument({ maps: sideSavedMaps.text, story: sideSavedStory.text })
+  beforeStoryReload.edit('Edit story', ({ story }) => { story.quests.lotus_island.name = 'Side Quest' })
+  const draftB = {
+    base: beforeStoryReload.base,
+    live: structuredClone(beforeStoryReload.live),
+    roomId: 'room_side_copy',
+    destination: 'side-copy',
+  }
+  const reloadedB = readDraft(createDocument(shipped), draftB)
+  assert.ok(reloadedB)
+  assert.deepEqual(reloadedB.stale, [])
+  assert.deepEqual(reloadedB.doc.dirty(), ['story'])
+  assert.equal(reloadedB.doc.live.maps.room_side_copy.name, 'Side Room', 'side-copy saved map persists instead of mixing served map')
+  assert.equal(reloadedB.doc.live.story.quests.lotus_island.name, 'Side Quest')
+
+  // Saving story to unchanged side-copy succeeds and preserves side-copy maps; choosing served project detects clean-counterpart mismatch.
+  const sideFsB = createMemoryFs('side-copy', { 'maps.json': sideSavedMaps.text, 'story.json': sideSavedStory.text })
+  const { folder: sideFolderB } = await inspectFolder(sideFsB)
+  const storyNext = reloadedB.doc.serialize('story').text
+  const savedStory = await sideFolderB.saveExisting({ story: storyNext }, reloadedB.doc.base)
+  assert.equal(savedStory.ok, true)
+  assert.deepEqual(savedStory.written, ['story'])
+  assert.equal((await sideFolderB.read()).maps, sideSavedMaps.text)
+
+  const projectResultB = await projectFolder.saveExisting({ story: storyNext }, reloadedB.doc.base)
+  assert.deepEqual(projectResultB, { ok: false, stale: ['maps'], written: [], backup: null })
+  assert.deepEqual(await projectFolder.read(), shipped)
+
+  // Undo returns to side-copy's saved pair, still keeping the side-copy room.
+  reloadedB.doc.undo()
+  assert.deepEqual(reloadedB.doc.dirty(), [])
+  assert.equal(reloadedB.doc.live.maps.room_side_copy.name, 'Side Room')
+
+  // Legacy draft without destination keeps legacy behavior: layers onto projectDoc and reports stale project files.
+  const legacyLive = createDocument(shipped)
+  legacyLive.edit('Legacy edit', ({ maps }) => { maps.sunlit_meadow.name = 'Legacy Draft' })
+  const legacyDraft = { base: shipped, live: legacyLive.live, roomId: 'sunlit_meadow' }
+  const newerProject = createDocument({ ...shipped, maps: mapNamed('Newer Project') })
+  const legacyRestored = readDraft(newerProject, legacyDraft)
+  assert.ok(legacyRestored)
+  assert.equal(legacyRestored.destination, null)
+  assert.deepEqual(legacyRestored.stale, ['maps'])
+  assert.equal(legacyRestored.doc, newerProject)
+  assert.equal(newerProject.live.maps.sunlit_meadow.name, 'Legacy Draft')
+  newerProject.undo()
+  assert.equal(newerProject.live.maps.sunlit_meadow.name, 'Newer Project')
+
+  // Swapped or malformed live draft payload is rejected cleanly.
+  assert.throws(() => readDraft(createDocument(shipped), {
+    base: shipped,
+    live: { maps: JSON.parse(shipped.story), story: JSON.parse(shipped.maps) },
+    destination: 'side-copy',
+  }), /holds something else/)
 })

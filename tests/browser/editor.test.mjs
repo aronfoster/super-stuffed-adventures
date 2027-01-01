@@ -754,37 +754,34 @@ describe('room editor', { concurrency: 1 }, () => {
     assert.equal(await page.locator('#destination').innerText(), 'Folder: other-game')
   })
 
-  test('Save As followed by edits and reload keeps destination explicit and never writes silently to the project', async t => {
-    const { page, button, message, open, read } = await editor(t)
+  test('Save As followed by edits and reload preserves side-copy base, detects external edits and never writes silently to the project', async t => {
+    const { page, button, message, open, read, addRoom, tapMap } = await editor(t)
     await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory()
       await root.getDirectoryHandle('side-copy', { create: true })
-      window.__pickSideCopy = true
-      window.showDirectoryPicker = async () => {
-        const root = await navigator.storage.getDirectory()
-        return window.__pickSideCopy ? root.getDirectoryHandle('side-copy') : root
-      }
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
     })
 
-    // Save As to side-copy while clean, then edit and reload.
+    // Add a room, Save As to side-copy, then edit again in that room and reload (served project unchanged).
+    await addRoom('Side Room', { tile: wayIn })
     await button('Files').tap()
     await button('Save As…').tap()
     await button('Create files').tap()
     await message('Saved maps.json and story.json.')
     assert.equal(await page.locator('#destination').innerText(), 'Folder: side-copy')
 
-    await page.getByRole('tab', { name: 'Dialogue' }).tap()
-    await page.locator('[data-dialogue-entry="entity:sunlit_meadow:test_sign"]').tap()
-    await page.getByLabel('Dialogue text for line 1').fill('Side copy edit')
+    await page.locator('[data-tiles-swatch="T"]').tap()
+    await tapMap(2, 2)
     await page.locator('#saved').filter({ hasText: 'Unsaved: maps.json' }).waitFor()
     await page.waitForTimeout(400)
 
-    // Reload: handle is not persisted; draft explicitly reminds the user of side-copy.
+    // Reload: NO false stale dialog against served project; recovered draft keeps Side Room and explicit label.
     await open()
     await message('Your unsaved work is back (last folder: side-copy).')
     assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
+    assert.equal(await page.locator('#room option:checked').innerText(), 'Side Room')
 
-    // Clicking Save and picking the project root asks explicitly before writing; cancelling keeps project untouched.
+    // Clicking Save and picking the project root asks explicitly; cancelling leaves project untouched.
     await button('Save').tap()
     await page.getByRole('heading', { name: 'Save recovered draft to chosen folder?' }).waitFor()
     await button('Cancel').tap()
@@ -792,7 +789,7 @@ describe('room editor', { concurrency: 1 }, () => {
     assert.deepEqual(await read(), project, 'project files were not silently overwritten')
     assert.equal(await page.locator('#destination').innerText(), 'Not connected (draft from side-copy)')
 
-    // Choosing side-copy explicitly saves there and clears the recovered-draft reminder.
+    // Reconnecting to unchanged side-copy saves cleanly with NO false conflict.
     await page.evaluate(() => {
       window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
     })
@@ -802,6 +799,35 @@ describe('room editor', { concurrency: 1 }, () => {
     await message('Saved maps.json.')
     assert.equal(await page.locator('#destination').innerText(), 'Folder: side-copy')
     assert.deepEqual(await read(), project, 'project root is still untouched')
+
+    // Edit ONLY story on top of the saved side-copy map, reload: Side Room persists (no mixing with served project).
+    await page.getByRole('tab', { name: 'Dialogue' }).tap()
+    await page.locator('input[data-dialogue-search]').fill('Row, row.')
+    await page.locator('[data-dialogue-entry="scene:zz_test"]').tap()
+    await page.getByLabel('Dialogue text for line 1').fill('Side story line.')
+    await page.locator('#saved').filter({ hasText: 'Unsaved: story.json' }).waitFor()
+    await page.waitForTimeout(400)
+
+    await open()
+    await message('Your unsaved work is back (last folder: side-copy).')
+    assert.ok((await page.locator('#room option').allTextContents()).includes('Side Room'), 'side-copy saved map persists')
+    assert.equal(await page.locator('#saved').innerText(), 'Unsaved: story.json')
+
+    // External edit on side-copy story before reconnect is still detected on Save.
+    await page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
+      const story = JSON.parse(await (await (await dir.getFileHandle('story.json')).getFile()).text())
+      story.scenes.zz_test[0].text = 'External story edit.'
+      const stream = await (await dir.getFileHandle('story.json')).createWritable()
+      await stream.write(JSON.stringify(story, null, 2))
+      await stream.close()
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('side-copy')
+    })
+    await button('Save').tap()
+    await button('Save to side-copy').tap()
+    await page.getByRole('heading', { name: 'The file changed on disk' }).waitFor()
+    await button('Keep editing').tap()
+    assert.deepEqual(await read(), project, 'project root remains untouched')
   })
 
   test('first Save can create a complete pair in a plain folder, backups keep ten generations, restore works and backup errors fail closed', async t => {

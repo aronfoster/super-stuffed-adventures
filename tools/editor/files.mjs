@@ -1,5 +1,5 @@
 /** Reading and writing the two data files: a chosen folder with bounded backups, or open and download. */
-import { names, readFile } from './document.mjs'
+import { createDocument, names, readFile } from './document.mjs'
 
 export const canWriteFolders = typeof window !== 'undefined' && 'showDirectoryPicker' in window
 export const backupDirName = '.ssa-backups'
@@ -341,4 +341,31 @@ export function download(name, text) {
   link.download = `${name}.json`
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+}
+
+/**
+ * Restore a saved draft against the currently served project document.
+ * Drafts with a remembered destination keep their own saved base and full working pair
+ * (never mixing with served project files or persisting handles). Legacy drafts without
+ * a destination layer edited files onto `projectDoc` and report stale project files.
+ */
+export function readDraft(projectDoc, draft) {
+  if (!draft || typeof draft !== 'object') return null
+  const saved = createDocument(draft.base)
+  const edited = names.filter(name => {
+    const file = readFile(JSON.stringify(draft.live?.[name]))
+    if (file.name !== name) throw new Error(`${name}.json holds something else.`)
+    return JSON.stringify(file.value) !== JSON.stringify(saved.live[name])
+  })
+  if (!edited.length) return null
+  const roomId = typeof draft.roomId === 'string' ? draft.roomId : undefined
+  const destination = typeof draft.destination === 'string' && draft.destination ? draft.destination : null
+  if (destination) {
+    saved.edit('Restore unsaved work', live => { for (const name of edited) live[name] = draft.live[name] }, { roomId })
+    return { doc: saved, destination, roomId, stale: [] }
+  }
+  const changed = projectDoc.edit('Restore unsaved work', live => { for (const name of edited) live[name] = draft.live[name] }, { roomId })
+  if (!changed) return null
+  const stale = edited.filter(name => draft.base[name] !== projectDoc.base[name])
+  return { doc: projectDoc, destination: null, roomId, stale }
 }

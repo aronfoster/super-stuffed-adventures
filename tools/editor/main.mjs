@@ -3,7 +3,7 @@ import {
 } from './document.mjs'
 import { groundOf, legendOf, paletteOf, tilesetOf, tilesets, withOutside, withTileset } from './tilesets.mjs'
 import { LOTUS_OUTSIDES } from '../../src/art/lotus/lotusEnvironment.ts'
-import { backupDirName, canWriteFolders, download, inspectFolder, pickFolder } from './files.mjs'
+import { backupDirName, canWriteFolders, download, inspectFolder, pickFolder, readDraft } from './files.mjs'
 
 const $ = selector => document.querySelector(selector)
 const workspace = $('#workspace')
@@ -250,43 +250,31 @@ function claimDrafts() {
 }
 
 async function restoreDraft() {
-  let draft
-  let edited
+  let restored
   try {
-    draft = JSON.parse(localStorage.getItem(draftKey))
-    if (!draft) return
-    const theirs = createDocument(draft.base)
-    edited = names.filter(name => {
-      const { value } = readFile(JSON.stringify(draft.live[name]))
-      return JSON.stringify(value) !== JSON.stringify(theirs.live[name])
-    })
+    const raw = localStorage.getItem(draftKey)
+    if (!raw) return
+    restored = readDraft(doc, JSON.parse(raw))
   } catch (error) {
     console.warn('Unreadable draft', error)
     return message('Unsaved work from last time could not be read.', true)
   }
-  const changed = doc.edit('Restore unsaved work', live => { for (const name of edited) live[name] = draft.live[name] }, { roomId: draft.roomId })
-  if (!changed) return
-  const from = typeof draft.destination === 'string' && draft.destination ? draft.destination : null
-  const stale = edited.filter(name => draft.base[name] !== doc.base[name])
-  if (stale.length) {
-    const lines = [
-      from
-        ? `You have unsaved work from last time (last folder: ${from}), and ${fileList(stale)} changed since then.`
-        : `You have unsaved work from last time, but ${fileList(stale)} changed since then.`,
-      from
-        ? 'No folder is connected after reload. Saving will ask you to choose a folder first.'
-        : 'Saving your work would replace those newer changes.',
-    ]
-    const choice = await ask('Use your unsaved work?', paragraphs(...lines), { draft: 'Use my unsaved work', files: 'Use the newer files' })
+  if (!restored) return
+  doc = restored.doc
+  if (restored.stale.length) {
+    const choice = await ask('Use your unsaved work?', paragraphs(
+      `You have unsaved work from last time, but ${fileList(restored.stale)} changed since then.`,
+      'Saving your work would replace those newer changes.',
+    ), { draft: 'Use my unsaved work', files: 'Use the newer files' })
     if (choice !== 'draft') {
       doc.undo()
       return message('Using the newer files. Redo brings your unsaved work back.')
     }
   }
-  draftDestination = from
-  if (typeof draft.roomId === 'string') roomId = draft.roomId
-  message(from
-    ? `Your unsaved work is back (last folder: ${from}). No folder is connected yet — Save will ask where to save. Undo returns to the saved files.`
+  draftDestination = restored.destination
+  if (restored.roomId) roomId = restored.roomId
+  message(restored.destination
+    ? `Your unsaved work is back (last folder: ${restored.destination}). No folder is connected yet — Save will ask where to save. Undo returns to the saved files.`
     : 'Your unsaved work is back. Undo returns to the saved files.')
 }
 
@@ -489,10 +477,20 @@ const save = () => withFiles(async () => {
 
   await target.folder.allow()
   if (draftDestination) {
-    const choice = await ask(`Save recovered draft to ${target.label}?`, paragraphs(
-      `This recovered draft was last targeting ${draftDestination}. No folder was kept after reload.`,
-      `Saving here writes your changes to ${target.label} (with a backup in ${backupDirName}/).`,
-    ), { cancel: 'Cancel', save: `Save to ${target.label}` })
+    const sameTarget = target.label === draftDestination
+    const lines = sameTarget
+      ? [
+          `Reconnect to ${target.label} and save your recovered draft? No folder was kept after reload.`,
+          `A backup of both previous files will be saved in ${backupDirName}/.`,
+        ]
+      : [
+          `This recovered draft was last saved in ${draftDestination}, not ${target.label}. No folder was kept after reload.`,
+          `Saving here writes your changes to ${target.label} instead (with a backup in ${backupDirName}/).`,
+        ]
+    const choice = await ask(`Save recovered draft to ${target.label}?`, paragraphs(...lines), {
+      cancel: 'Cancel',
+      save: `Save to ${target.label}`,
+    })
     if (choice !== 'save') return message('Cancelled. Your changes are still here.')
   }
 
