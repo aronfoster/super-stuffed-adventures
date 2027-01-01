@@ -35,6 +35,7 @@ Battle backgrounds and the [title](assets/files/lotus-title.png) are 384×216. B
 ![Enemies](assets/files/lotus-enemies.png)
 
 - **Party** uses `baba`, `beebee` and `green_dragon`. The first two rows show field poses and the tablet. Row three contains portraits and a cheer. Row four holds Baba's idle, attack, hurt and down poses. Only Baba is playable.
+- **Walking** passes `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left` or `down-right` to `drawSprite`. The provisional field sheet uses the corresponding side view for each diagonal until dedicated frames are available.
 - **Enemies** run left to right as `television`, `gaming_system`, `video_tablet` and `interactive_ad`. Rows show idle, attack and hurt. Small enemies fade out on the hurt frame.
 - **Boss** uses `lotus_screen`. Its four frames follow Baba's battle order. Use `prop.screen_off` for the powered-down screen on the map.
 

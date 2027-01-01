@@ -51,6 +51,18 @@ test('Baba walks in profile and faces left by mirroring the right-facing frame',
   ])
 })
 
+test('each diagonal uses the matching side of the placeholder sheet', () => {
+  for (const side of ['left', 'right']) {
+    const expected = surface()
+    drawSprite(expected, { field: 'field' }, 'baba', 10, 16, side, 1)
+    for (const dir of [`up-${side}`, `down-${side}`]) {
+      const p = surface()
+      drawSprite(p, { field: 'field' }, 'baba', 10, 16, dir, 1)
+      assert.deepEqual(p.calls, expected.calls)
+    }
+  }
+})
+
 test('repairs and putting down a screen switch frames without moving the feet', () => {
   function pair(a, b) {
     const [sheet, frame, size] = sprite(a)

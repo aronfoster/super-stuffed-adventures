@@ -1,8 +1,8 @@
-import type { Dir, GameData, GameState, HeroState, Id, Place, SaveFile, Slot, Step } from './types.ts';
-import { clampHero, levelFor, tileAt, wornItem } from './rules.ts';
+import { DIRECTIONS, type Dir, type GameData, type GameState, type HeroState, type Id, type Place, type SaveFile, type Slot, type Step } from './types.ts';
+import { clampHero, LAST_ENCOUNTER, levelFor, tileAt, wornItem } from './rules.ts';
 import { stepsFit } from './check.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 3;
 
 /** A newer save needs an update, so callers must protect it from replacement. */
 export class NewerSaveError extends Error {
@@ -15,7 +15,10 @@ export class NewerSaveError extends Error {
 type Json = Record<string, unknown>;
 /** migrations[n] turns the state of a version n save into version n + 1. */
 export type Migrations = Record<number, (state: Json) => Json>;
-const MIGRATIONS: Migrations = {};
+const MIGRATIONS: Migrations = {
+  1: (state) => state, // All four original directions are still valid.
+  2: (state) => ({ ...state, danger: 0 }), // A map-local grace period had no cumulative distance.
+};
 
 /** During a battle this saves the moment before it began. */
 export function toSave(s: GameState, savedAt: string): SaveFile {
@@ -40,8 +43,9 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
   need(file.version >= 0 && isObject(file.state), 'format');
   let raw: Json = structuredClone(file.state);
   for (let v = file.version; v < SAVE_VERSION; v++) {
-    need(migrations[v], `version ${v}`);
-    raw = migrations[v](raw);
+    const migrate = migrations[v] ?? MIGRATIONS[v];
+    need(migrate, `version ${v}`);
+    raw = migrate(raw);
   }
 
   const strings = (v: unknown, part: string): Id[] => {
@@ -50,13 +54,14 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
   };
   const place = (v: unknown, part: string): Required<Place> | null => {
     need(isObject(v) && typeof v.map === 'string' && isCount(v.x) && isCount(v.y), part);
-    need(['up', 'down', 'left', 'right'].includes(v.dir as string), part);
+    need(DIRECTIONS.some(({ dir }) => dir === v.dir), part);
     const map = Object.hasOwn(data.maps, v.map) ? data.maps[v.map] : undefined;
     const tile = map && tileAt(map, v.x, v.y);
     return tile && !tile.solid ? { map: v.map, x: v.x, y: v.y, dir: v.dir as Dir } : null;
   };
 
-  need(isCount(raw.gold) && isCount(raw.quiet) && isCount(raw.seed), 'numbers');
+  need(isCount(raw.gold) && isCount(raw.seed), 'numbers');
+  need(typeof raw.danger === 'number' && raw.danger >= 0 && raw.danger < LAST_ENCOUNTER, 'danger');
   need(isObject(raw.bag) && Object.values(raw.bag).every(isCount), 'bag');
   need(isObject(raw.quests), 'quests');
   need(raw.backdrop === null || typeof raw.backdrop === 'string', 'backdrop');
@@ -92,7 +97,7 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
   const safe = place(raw.safe, 'safe place') ?? start;
   const state: GameState = {
     at: place(raw.at, 'location') ?? { ...safe }, safe, party, bag, quests, queue,
-    gold: raw.gold, quiet: raw.quiet, seed: raw.seed, backdrop: queue.length ? raw.backdrop : null,
+    gold: raw.gold, danger: raw.danger, seed: raw.seed, backdrop: queue.length ? raw.backdrop : null,
     flags: strings(raw.flags, 'flags'), opened: strings(raw.opened, 'opened'), battle: null, checkpoint: null,
   };
   // Old checkpoints can still be displaying a reward that has since changed.

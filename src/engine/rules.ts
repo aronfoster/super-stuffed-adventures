@@ -1,4 +1,5 @@
-import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, WildZone } from './types.ts';
+import { DIRECTIONS, type Point } from './types.ts';
+import type { Card, Condition, EntityDef, GameData, GameState, HeroState, Id, ItemDef, MapDef, Slot, StatName, Stats, Step, WildZone } from './types.ts';
 
 const STAT_NAMES: StatName[] = ['hp', 'mp', 'attack', 'defense', 'speed'];
 
@@ -91,21 +92,48 @@ export const covers = (e: EntityDef, x: number, y: number) =>
 
 export const present = (map: MapDef, s: GameState) => map.entities.filter((e) => holds(e.when, s));
 
+export const touchSteps = (e: EntityDef, s: GameState) => e.touch?.find((b) => holds(b.when, s))?.steps;
+
+export const hasDirectTravel = (steps: Step[] | undefined) => steps?.some((step) => step.t === 'travel') ?? false;
+
 export const tileAt = (map: MapDef, x: number, y: number) => map.legend[map.tiles[y]?.[x]];
+
+export const terrainRate = (map: MapDef, x: number, y: number) => tileAt(map, x, y).rate ?? 1;
+
+export const stepCost = (dx: number, dy: number, rate: number) => (dx && dy ? Math.SQRT2 : 1) * rate;
 
 export function walkable(map: MapDef, s: GameState, x: number, y: number): boolean {
   const tile = tileAt(map, x, y);
-  return !!tile && !tile.solid && !present(map, s).some((e) => isSolid(e) && covers(e, x, y));
+  return !!tile && !tile.solid && !map.entities.some((e) => isSolid(e) && covers(e, x, y) && holds(e.when, s));
 }
+
+/** Both sides of a diagonal must be clear, including solid characters and props. */
+export function canStep(map: MapDef, s: GameState, from: Point, x: number, y: number): boolean {
+  return Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) === 1 && walkable(map, s, x, y)
+    && (x === from.x || y === from.y || (walkable(map, s, x, from.y) && walkable(map, s, from.x, y)));
+}
+
+export const stepDirection = (dx: number, dy: number) => DIRECTIONS.find((d) => d.dx === dx && d.dy === dy)!.dir;
 
 export const tappable = (e: EntityDef, s: GameState) =>
   (!!e.chest && !s.opened.includes(e.id)) || !!e.use?.some((b) => holds(b.when, s));
 
-/** Beside the footprint, or standing on it. */
-export function within(e: EntityDef, x: number, y: number): boolean {
+/** Shortest eight-way distance to a footprint in open ground. */
+export function distanceTo(e: Point & { w?: number; h?: number }, x: number, y: number): number {
   const dx = Math.max(e.x - x, 0, x - (e.x + (e.w ?? 1) - 1));
   const dy = Math.max(e.y - y, 0, y - (e.y + (e.h ?? 1) - 1));
-  return dx + dy <= 1;
+  return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
 }
 
 export const wildZone = (map: MapDef, s: GameState): WildZone | undefined => map.wild?.find((z) => holds(z.when, s));
+
+export const FIRST_ENCOUNTER = 32;
+export const LAST_ENCOUNTER = 48;
+
+/** Each remaining whole unit is equally likely. Crossing two in a diagonal gets both checks. */
+export function encounterDue(before: number, after: number, random: () => number): boolean {
+  for (let unit = Math.max(FIRST_ENCOUNTER, Math.floor(before) + 1); unit <= after; unit++) {
+    if (unit >= LAST_ENCOUNTER || random() < 1 / (LAST_ENCOUNTER + 1 - unit)) return true;
+  }
+  return false;
+}

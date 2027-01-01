@@ -1,5 +1,6 @@
 import { CANVAS, Game, Scene, type GameObjects, type Input } from 'phaser'
 import { TILE_SIZE as T, type EntityView, type GameView, type Point } from '../engine/types.ts'
+import { stepDirection } from '../engine/rules.ts'
 import { pixels, type Pixels } from './pixels.ts'
 import { pickTile, type HitMask } from './picking.ts'
 
@@ -145,14 +146,15 @@ export async function createMapRenderer(container: HTMLElement, opts: { reducedM
                   elapsed += delta
                   const to = path[index]
                   const dx = to.x - last.x, dy = to.y - last.y
-                  player.dir = dx ? dx < 0 ? 'left' : 'right' : dy < 0 ? 'up' : 'down'
-                  const t = reduced ? 1 : Math.min(1, elapsed / 150)
+                  player.dir = stepDirection(dx, dy)
+                  const duration = 150 * (dx && dy ? Math.SQRT2 : 1)
+                  const t = reduced ? 1 : Math.min(1, elapsed / duration)
                   player.x = last.x + dx * t
                   player.y = last.y + dy * t
                   stride = reduced ? 0 : Math.floor(t * 4) % 4
                   dirty = true
                   if (t < 1) return
-                  elapsed = 0
+                  elapsed = reduced ? 0 : elapsed - duration
                   last = to
                   try {
                     if (step?.(to, index) === false || ++index === path.length) finish?.()

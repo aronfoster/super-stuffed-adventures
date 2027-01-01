@@ -68,10 +68,11 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 | MAP02 | V1 | Walkable and blocked terrain, such as paths, water and cliffs | |
 | MAP03 | V2 | Solid objects and characters that block the way | |
 | MAP04 | V1 | Camera that follows the character | |
-| MAP05 | V1 | Automatic route around obstacles after a tap | |
+| MAP05 | V1 | Automatic eight-direction route around obstacles after a tap | Keep both sides of each diagonal clear. Choose **Prefer roads** or **Shortest route** in Settings. |
 | MAP06 | V1 | Travel from one map to another at edges, stairs and paths | |
 | MAP07 | V1 | Buildings you can enter, with their own indoor maps | |
 | MAP08 | V2 | Map screen that shows where you are and places you have found | |
+| MAP09 | V2 | Paint the floor by terrain class and generate borders where classes meet | Place houses, shops, people and other sprites separately. Changing a shoreline or path should update its edges and corners automatically. |
 
 [Back to sections](#jump-to-a-section)
 
@@ -92,7 +93,7 @@ These come from [PLANNING.md](PLANNING.md) and need no pick here.
 | WLD11 | Maybe | Secret passages and shortcuts between places | |
 | WLD12 | Maybe | World changes that last, such as a repaired bridge staying repaired | |
 | WLD13 | Maybe | Enemies visible on the map before a battle (related: [WLD17](#things-in-the-world)) | |
-| WLD14 | V1 | Random battles while walking | |
+| WLD14 | V1 | Random battles while walking | Roads build danger at half speed. Show rising danger across adventures while keeping the exact battle step uncertain. |
 | WLD15 | Maybe | Safe places where no battles happen | |
 | WLD16 | V2 | Checkpoints to return to | |
 | WLD17 | Maybe | Enemies that roam the map, moving only when you take a turn (related: [WLD13](#things-in-the-world)) | |
@@ -168,7 +169,7 @@ These rows apply if the story includes battles.
 | ACT14 | V2 | Lasting conditions, such as asleep or poisoned | |
 | ACT15 | V1 | Characters can be knocked out | |
 | ACT16 | V1 | Knocked-out characters can be revived (related: [ACT15](#battle-actions-and-effects)) | |
-| ACT17 | V1 | Enemies choose actions that suit the situation | |
+| ACT17 | V1 | Enemies choose actions that suit the situation | Provisional: a shield and a highlighted Defend button warn of charged attacks at the Gate and summit. |
 | ACT18 | Maybe | Boss battles with their own special rules | |
 | ACT19 | Maybe | Combined moves with a companion (related: [CHR09](#characters-and-companions)) | |
 | ACT20 | Maybe | Show what an enemy plans to do next | |
@@ -338,6 +339,7 @@ These rows apply if the story includes battles.
 | MNU23 | V2 | Pause and resume at any time | |
 | MNU24 | Maybe | Layouts for both portrait and landscape | |
 | MNU25 | V2 | Controller and mouse support | |
+| MNU26 | V2 | Hold a game-wide UI/UX revision session | Walk through a full adventure together, from title to recovery and Continue. Revisit touch controls, visual cues, reading and replaying speech, and tablet layouts. Record decisions and prioritize changes. |
 
 [Back to sections](#jump-to-a-section)
 

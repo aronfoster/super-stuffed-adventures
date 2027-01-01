@@ -1,5 +1,5 @@
-import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, SaveFile, Step } from './types.ts';
-import { addItem, addXp, clampHero, covers, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, tappable, tileAt, walkable, wildZone, within, wornItem } from './rules.ts';
+import type { Action, Card, Dir, GameData, GameEvent, GameState, GameView, Goal, Id, Place, Route, RoutePreference, SaveFile, Step } from './types.ts';
+import { addItem, addXp, canStep, clampHero, covers, distanceTo, encounterDue, hasDirectTravel, heroStats, holds, isSlot, isSolid, present, restore, sellPrice, stepCost, stepDirection, tappable, terrainRate, touchSteps, wildZone, wornItem } from './rules.ts';
 import { heroCommand, lessonXp, must, Rejected, runTurns, startBattle } from './battle.ts';
 import type { Context } from './battle.ts';
 import { findRoute } from './route.ts';
@@ -14,7 +14,7 @@ export function newGame(data: GameData, seed = Math.floor(Math.random() * 2 ** 3
   const s: GameState = {
     at: place, safe: { ...place }, gold, bag: { ...items }, flags: [], opened: [], quests: {},
     party: party.map((id) => ({ id, xp: 0, level: 1, hp: 0, mp: 0, gear: {} })),
-    queue: structuredClone(steps), backdrop: null, quiet: 0, seed, battle: null, checkpoint: null,
+    queue: structuredClone(steps), backdrop: null, danger: 0, seed, battle: null, checkpoint: null,
   };
   restore(data, s);
   return s;
@@ -37,8 +37,8 @@ export class Game {
 
   view(): GameView { return buildView(this.data, this.#state); }
 
-  route(x: number, y: number): Route | null {
-    return modeOf(this.#state) === 'explore' ? findRoute(this.data, this.#state, x, y) : null;
+  route(x: number, y: number, preference: RoutePreference = 'roads'): Route | null {
+    return modeOf(this.#state) === 'explore' ? findRoute(this.data, this.#state, x, y, preference) : null;
   }
 
   save(savedAt = new Date().toISOString()): SaveFile { return toSave(this.#state, savedAt); }
@@ -175,40 +175,58 @@ function act(c: Context, a: Action) {
 function endBattle(c: Context) {
   c.s.battle = null;
   c.s.checkpoint = null;
-  settleDown(c);
 }
 
-function settleDown({ data, s }: Context) {
-  s.quiet = wildZone(data.maps[s.at.map], s)?.quiet ?? 6;
+/** A branch or called scene may supply its own fight. Check without running it or changing flags. */
+function mayStartBattle(data: GameData, steps: Step[]): boolean {
+  const seen = new Set<Id>();
+  function check(step: Step): boolean {
+    switch (step.t) {
+      case 'battle': return true;
+      case 'choice': return step.options.some(option => option.steps.some(check));
+      case 'if': return step.then.some(check) || !!step.else?.some(check);
+      case 'run':
+        if (seen.has(step.scene)) return false;
+        seen.add(step.scene);
+        return data.scenes[step.scene].some(check);
+      default: return false;
+    }
+  }
+  return steps.some(check);
 }
 
 function step(c: Context, x: number, y: number) {
   const { data, s } = c;
   const map = data.maps[s.at.map];
-  const dx = x - s.at.x;
-  const dy = y - s.at.y;
-  must(Math.abs(dx) + Math.abs(dy) === 1 && walkable(map, s, x, y), 'That way is blocked.');
-  const dir: Dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+  must(canStep(map, s, s.at, x, y), 'That way is blocked.');
+  const dx = x - s.at.x, dy = y - s.at.y;
+  const dir = stepDirection(dx, dy);
   Object.assign(s.at, { x, y, dir });
   c.events.push({ t: 'moved', to: { x, y }, dir });
 
   for (const e of present(map, s)) {
-    const branch = covers(e, x, y) && e.touch?.find((b) => holds(b.when, s));
-    if (branch) s.queue.push(...structuredClone(branch.steps));
+    if (!covers(e, x, y)) continue;
+    const steps = touchSteps(e, s);
+    if (steps) s.queue.push(...structuredClone(steps));
   }
-  settle(c);
+  // Charge the exit tile on the departing map. If a battle starts, the checkpoint
+  // keeps the crossing queued behind it. Give other scripted touches priority.
+  if (s.queue.length && (!hasDirectTravel(s.queue) || mayStartBattle(data, s.queue))) return;
   const zone = wildZone(map, s);
-  if (modeOf(s) !== 'explore' || data.maps[s.at.map] !== map || !zone || !tileAt(map, x, y).wild) return;
-  if (s.quiet > 0) s.quiet--;
-  else if (c.random() < zone.chance) {
-    s.queue.push({ t: 'battle', encounter: zone.encounters[Math.floor(c.random() * zone.encounters.length)] });
+  if (!zone) return;
+  const before = s.danger;
+  s.danger += stepCost(dx, dy, terrainRate(map, x, y));
+  if (encounterDue(before, s.danger, c.random)) {
+    // Reset before the checkpoint, so Continue and retries keep the same encounter.
+    s.danger = 0;
+    s.queue.unshift({ t: 'battle', encounter: zone.encounters[Math.floor(c.random() * zone.encounters.length)] });
   }
 }
 
 function interact(c: Context, id: Id) {
   const { data, s } = c;
   const e = present(data.maps[s.at.map], s).find((o) => o.id === id);
-  must(e && tappable(e, s) && within(e, s.at.x, s.at.y), 'Too far away.');
+  must(e && tappable(e, s) && distanceTo(e, s.at.x, s.at.y) <= 1, 'Too far away.');
   if (!covers(e, s.at.x, s.at.y)) {
     s.at.dir = s.at.x < e.x ? 'right' : s.at.x >= e.x + (e.w ?? 1) ? 'left' : s.at.y < e.y ? 'down' : 'up';
   }
@@ -230,7 +248,6 @@ function interact(c: Context, id: Id) {
 
 function travel(c: Context, to: Place) {
   c.s.at = { dir: c.s.at.dir, ...to };
-  settleDown(c);
   c.events.push({ t: 'travelled', to: { ...c.s.at } }, { t: 'autosave', reason: 'travel' });
 }
 

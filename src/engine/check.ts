@@ -81,6 +81,13 @@ export function checkData(data: GameData): string[] {
   }
   for (const [id, enemy] of Object.entries(data.enemies)) {
     refs('items', (enemy.drops ?? []).map((d) => d.item), `enemy ${id}`);
+    if (enemy.chargedAttack) {
+      const { every, skill } = enemy.chargedAttack;
+      const move = data.skills[skill];
+      if (!Number.isInteger(every) || every < 2 || move?.target !== 'enemy' || (move.power ?? 0) <= 0 || move.cost > enemy.stats.mp) {
+        problems.push(`enemy ${id}: invalid charged attack`);
+      }
+    }
     for (const rule of enemy.ai ?? []) if (rule.act === 'skill') ref('skills', rule.skill, `enemy ${id}`);
   }
   for (const [id, { enemies }] of Object.entries(data.encounters)) {
@@ -98,6 +105,9 @@ export function checkData(data: GameData): string[] {
       if (row.length !== width) problems.push(`map ${id} row ${y}: ${row.length} wide, expected ${width}`);
       for (const char of new Set(row)) if (!Object.hasOwn(map.legend, char)) problems.push(`map ${id} row ${y}: "${char}" is not in the legend`);
     });
+    for (const [key, tile] of Object.entries(map.legend)) {
+      if (tile.rate !== undefined && tile.rate !== 0.5 && tile.rate !== 1) problems.push(`map ${id} tile "${key}": invalid encounter rate`);
+    }
     for (const zone of map.wild ?? []) {
       condition(zone.when, `map ${id} wild`);
       refs('encounters', zone.encounters, `map ${id} wild`);

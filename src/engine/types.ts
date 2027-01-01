@@ -7,7 +7,14 @@ export const TILE_SIZE = 16;
 export type Id = string;
 /** Semantic asset key. The renderer maps keys to files. */
 export type AssetKey = string;
-export type Dir = 'up' | 'down' | 'left' | 'right';
+export const DIRECTIONS = [
+  { dx: 0, dy: 1, dir: 'down' }, { dx: 1, dy: 0, dir: 'right' },
+  { dx: 0, dy: -1, dir: 'up' }, { dx: -1, dy: 0, dir: 'left' },
+  { dx: 1, dy: 1, dir: 'down-right' }, { dx: 1, dy: -1, dir: 'up-right' },
+  { dx: -1, dy: -1, dir: 'up-left' }, { dx: -1, dy: 1, dir: 'down-left' },
+] as const;
+export type Dir = typeof DIRECTIONS[number]['dir'];
+export type RoutePreference = 'roads' | 'shortest';
 export interface Point { x: number; y: number }
 export interface Place extends Point { map: Id; dir?: Dir }
 
@@ -94,6 +101,8 @@ export interface EnemyDef {
   xp: number;
   gold: number;
   drops?: { item: Id; chance: number }[];
+  /** Guard for one turn, then use this attack on each multiple of `every`. */
+  chargedAttack?: { every: number; skill: Id };
   /** Matching rules are drawn by weight. With no match the enemy attacks. */
   ai?: EnemyRule[];
 }
@@ -156,14 +165,15 @@ export interface MapDef {
   wild?: WildZone[];
 }
 
-export interface TileDef { asset: AssetKey; solid?: boolean; /** Random battles can start here. */ wild?: boolean }
+export interface TileDef {
+  asset: AssetKey;
+  solid?: boolean;
+  /** Danger per tile length, also used by road-preferring routes. Defaults to 1. */
+  rate?: 0.5 | 1;
+}
 
 export interface WildZone {
   when?: Condition;
-  /** Chance per step on a wild tile, 0 to 1. */
-  chance: number;
-  /** Steps guaranteed quiet after a battle or arrival. Default 6. */
-  quiet?: number;
   encounters: Id[];
 }
 
@@ -232,7 +242,8 @@ export interface GameState {
   /** Remaining story steps. The first one is what the player sees. */
   queue: Step[];
   backdrop: AssetKey | null;
-  quiet: number;
+  /** Terrain-weighted distance since the last random encounter. */
+  danger: number;
   seed: number;
   battle: BattleState | null;
   /** State just before the current battle. */
@@ -349,6 +360,7 @@ export type Mode =
 /** Everything the renderer and menus need, already looked up. Rebuilt after each action. */
 export interface GameView {
   mode: Mode;
+  danger: { level: 'calm' | 'rising' | 'near'; rate: 0 | 0.5 | 1 } | null;
   map: { id: Id; name: string; indoor: boolean; width: number; height: number; tiles: string[]; legend: Record<string, TileDef> };
   player: { x: number; y: number; dir: Dir; asset: AssetKey };
   entities: EntityView[];
@@ -392,6 +404,8 @@ export interface BattleView {
   order: Id[];
   /** Hero whose command is awaited. */
   actor: Id | null;
+  /** Name of an attack an enemy has readied for its next turn. */
+  warning: string | null;
   skills: SkillView[];
   items: ItemView[];
   results: { won: boolean; xp: number; gold: number; items: { name: string; count: number }[]; } | null;

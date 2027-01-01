@@ -142,10 +142,20 @@ function targetsOf(b: BattleState, actor: Fighter, skill: SkillDef, chosen?: Fig
   return skill.target === 'ally' ? [actor] : pool.length === 1 ? pool : [];
 }
 
+/** Previewing a charge never rolls the dice or spends MP. */
+export function chargedSkill(data: GameData, enemy: Fighter, turn: number): Id | undefined {
+  const attack = data.enemies[enemy.ref].chargedAttack;
+  if (attack && turn % attack.every === 0 && enemy.mp >= data.skills[attack.skill].cost) return attack.skill;
+}
+
 function enemyTurn(c: Context, actor: Fighter) {
   const b = c.s.battle!;
   const heroes = alive(b, 'hero');
   const victim = heroes[Math.floor(c.random() * heroes.length)];
+  const skillId = chargedSkill(c.data, actor, actor.turns);
+  if (skillId) return useSkill(c, actor, skillId, [victim]);
+  if (chargedSkill(c.data, actor, actor.turns + 1)) return defend(c, actor);
+
   const share = (f: Fighter) => f.hp / fighterStats(c.data, c.s, f).hp;
   const fits = ({ act, skill, when = {} }: EnemyRule) =>
     (act !== 'skill' || actor.mp >= c.data.skills[skill!].cost)

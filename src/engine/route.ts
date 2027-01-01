@@ -1,33 +1,48 @@
-import type { GameData, GameState, Point, Route } from './types.ts';
-import { covers, holds, present, tappable, walkable, within } from './rules.ts';
+import { DIRECTIONS, type GameData, type GameState, type Point, type Route, type RoutePreference } from './types.ts';
+import { canStep, covers, distanceTo, hasDirectTravel, present, stepCost, tappable, terrainRate, touchSteps } from './rules.ts';
 
-const NEIGHBOURS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+interface Node {
+  point: Point;
+  cost: number;
+  remaining: number;
+  previous?: Node;
+}
 
-/** Shortest walk to a tile, or to a tile beside something tappable. */
-export function findRoute(data: GameData, s: GameState, x: number, y: number): Route | null {
+/** A* to a tile, or to the cheapest reachable side of a tappable footprint. */
+export function findRoute(data: GameData, s: GameState, x: number, y: number, preference: RoutePreference): Route | null {
   const map = data.maps[s.at.map];
   const entities = present(map, s);
   const target = entities.find((e) => tappable(e, s) && covers(e, x, y));
-  const arrived = (p: Point) => (target ? within(target, p.x, p.y) : p.x === x && p.y === y);
+  const goal = target ?? { x, y };
+  // Bound the remaining cost even if every step is on a road. Interactions require edge contact.
+  const cheapest = preference === 'roads' ? Math.min(...Object.values(map.legend).map(tile => tile.rate ?? 1)) : 1;
+  const estimate = (p: Point) => cheapest * Math.max(0, distanceTo(goal, p.x, p.y) - (target ? 1 : 0));
   // Never leave the map by accident on the way somewhere else.
-  const exits = entities.filter((e) => e.touch?.find((b) => holds(b.when, s))?.steps.some((step) => step.t === 'travel'));
+  const exits = entities.filter((e) => hasDirectTravel(touchSteps(e, s)));
 
   const start: Point = { x: s.at.x, y: s.at.y };
   const key = (p: Point) => `${p.x},${p.y}`;
-  const from = new Map<string, Point | null>([[key(start), null]]);
-  const open = [start];
-  for (const here of open) {
-    if (arrived(here)) {
+  const best = new Map([[key(start), 0]]);
+  const open: Node[] = [{ point: start, cost: 0, remaining: estimate(start) }];
+  while (open.length) {
+    // Small maps. Break ties toward the goal so walks continue in a straight line.
+    open.sort((a, b) => (b.cost + b.remaining) - (a.cost + a.remaining) || b.remaining - a.remaining);
+    const here = open.pop()!;
+    if (here.cost !== best.get(key(here.point))) continue;
+    if (here.remaining === 0) {
       const steps: Point[] = [];
-      for (let p: Point | null | undefined = here; p && p !== start; p = from.get(key(p))) steps.unshift(p);
+      for (let node = here; node.previous; node = node.previous) steps.unshift(node.point);
       return target ? { steps, interact: target.id } : { steps };
     }
-    for (const [dx, dy] of NEIGHBOURS) {
-      const next = { x: here.x + dx, y: here.y + dy };
-      if (from.has(key(next)) || !walkable(map, s, next.x, next.y)) continue;
-      if (exits.some((e) => covers(e, next.x, next.y)) && (target || !arrived(next))) continue;
-      from.set(key(next), here);
-      open.push(next);
+    for (const { dx, dy } of DIRECTIONS) {
+      const next = { x: here.point.x + dx, y: here.point.y + dy };
+      if (!canStep(map, s, here.point, next.x, next.y)) continue;
+      const rate = preference === 'roads' ? terrainRate(map, next.x, next.y) : 1;
+      const cost = here.cost + stepCost(dx, dy, rate);
+      if (cost >= (best.get(key(next)) ?? Infinity)) continue;
+      if ((target || next.x !== x || next.y !== y) && exits.some((e) => covers(e, next.x, next.y))) continue;
+      best.set(key(next), cost);
+      open.push({ point: next, cost, remaining: estimate(next), previous: here });
     }
   }
   return null;

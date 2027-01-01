@@ -201,6 +201,7 @@ test('renaming the charm while Bee-Bee joins Green Dragon recovers the previous 
   assert.equal(loaded.status, 'ok');
   assert.equal(loaded.recovered, true);
   p.game = new Game(updated, { state: loaded.value });
+  p.settle(); // A battle on the way to Bee-Bee can leave a level-up card in the backup.
   p.visit('lotus_village', 'npc_beebee');
   assert.equal(p.game.state.bag.renamed_charm, 1);
   assert.ok(has(p, 'bee_rescued'));

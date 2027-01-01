@@ -128,7 +128,8 @@ export function drawSprite(p: Pixels, sheets: Sheets, asset: string, x: number, 
   const facing = dir === 'up' ? 3 : dir === 'down' ? (stepping ? 1 : 0) : (stepping ? 2 : 7)
   p.ctx.save()
   p.ctx.translate(x, y - Number(stepping))
-  if (dir === 'left' || (dir === 'down' && stride === 3)) p.ctx.scale(-1, 1)
+  // The placeholder sheet uses the matching side view for diagonal steps.
+  if (dir.endsWith('left') || (dir === 'down' && stride === 3)) p.ctx.scale(-1, 1)
   paint(p, sheets, 'field', facing, 0, 0, size)
   p.ctx.restore()
 }

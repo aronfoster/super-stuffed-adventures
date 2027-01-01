@@ -5,7 +5,7 @@ import { BattleScreen } from './battle.ts'
 import { button, h, picture } from './dom.ts'
 import { icon } from './icons.ts'
 import { createMenu, createShop } from './menu.ts'
-import { ask, card, dialogue, hud, settingsPanel } from './panels.ts'
+import { ask, card, dangerPanel, dialogue, hud, settingsPanel } from './panels.ts'
 import { pixelText, titleWords } from './pixel-text.ts'
 import { follow, Session, type GameLike } from './session.ts'
 import { emptyBaseline, sameSlot, type SaveBaseline, type SaveResult, type Settings, type Store } from './storage.ts'
@@ -40,6 +40,10 @@ export class App {
   /** Includes a menu requested while the current tile is still animating. */
   private menuOpen = false
   private walking = false
+  private endWarningPause?: () => void
+  private hudResize?: ResizeObserver
+  private heldArrows = new Set<string>()
+  private pendingArrow?: number
   /** Newest tap made during a walk. */
   private redirect: Point | null = null
   private mapId = ''
@@ -50,9 +54,17 @@ export class App {
   constructor(parts: AppParts, state?: GameState) {
     this.parts = parts
     this.settings = parts.settings
-    parts.renderer.onTap(tile => void this.tap(tile))
+    parts.renderer.onTap(tile => {
+      this.clearArrows()
+      void this.tap(tile)
+    })
     lessMotion.addEventListener('change', () => this.applySettings())
     document.addEventListener('keydown', event => this.key(event))
+    document.addEventListener('keyup', event => {
+      if (this.heldArrows.has(event.key) && this.pendingArrow !== undefined) this.walkArrows()
+      this.heldArrows.delete(event.key)
+    })
+    window.addEventListener('blur', () => this.clearArrows())
     // Focus rings appear only once somebody uses a keyboard.
     document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys }, true)
     const refreshTitle = () => {
@@ -63,6 +75,7 @@ export class App {
     })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        this.clearArrows()
         const session = this.session
         if (session && !session.savingStopped && !this.walking && !document.querySelector('dialog[open]') && session.view().canSave) {
           this.autosaved(session.save())
@@ -94,6 +107,8 @@ export class App {
   }
 
   private mount(...content: (Node | null)[]) {
+    this.hudResize?.disconnect()
+    this.hudResize = undefined
     this.parts.ui.replaceChildren(...content.filter(node => node !== null))
     this.shownAt = performance.now()
   }
@@ -240,20 +255,25 @@ export class App {
     this.render()
   }
 
-  private async tap(to: Point) {
+  private async tap(to: Point, singleStep = false) {
     const session = this.session
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     if (this.walking) {
       this.redirect = to
+      this.endWarningPause?.()
       return
     }
     this.walking = true
     try {
       for (let goal: Point | null = to; goal; goal = this.redirect) {
         this.redirect = null
-        const route = session.game.route(goal.x, goal.y)
+        const route = session.game.route(goal.x, goal.y, singleStep && goal === to ? 'shortest' : this.settings.route)
         if (!route) break
-        await follow(session, this.parts.renderer, route, () => this.redirect !== null || this.menuOpen)
+        // A blocked diagonal key press must not start a detour. Taps can still redirect us.
+        if (singleStep && goal === to && route.steps.length && (route.steps[0].x !== to.x || route.steps[0].y !== to.y)) break
+        await follow(session, this.parts.renderer, route,
+          () => this.redirect !== null || this.menuOpen,
+          ({ danger }, more) => this.updateDanger(danger, more))
         if (this.session !== session || session.view().mode !== 'explore') break
         // Put the picture back in step with the engine before the next leg.
         this.parts.renderer.showMap(session.view())
@@ -269,6 +289,51 @@ export class App {
     this.render()
   }
 
+  /** A long walk can change terrain and warning level before the next full render. */
+  private updateDanger(danger: GameView['danger'], more: boolean) {
+    const panel = this.parts.ui.querySelector<HTMLElement>('.hud .danger')
+    if (!panel || !danger || (panel.dataset.level === danger.level && Number(panel.dataset.rate) === danger.rate)) return
+    panel.replaceWith(dangerPanel(danger))
+    // At one tile per frame the whole warning could disappear before the player can react.
+    if (!more || danger.level !== 'near' || panel.dataset.level === 'near' || !wantsLessMotion(this.settings)) return
+    return new Promise<void>(resolve => {
+      let timer: number
+      const done = () => {
+        clearTimeout(timer)
+        document.removeEventListener('visibilitychange', restart)
+        this.endWarningPause = undefined
+        resolve()
+      }
+      // Give the player time to see the warning again after returning to the game.
+      const restart = () => {
+        clearTimeout(timer)
+        if (!document.hidden) timer = window.setTimeout(done, 1200)
+      }
+      this.endWarningPause = done
+      document.addEventListener('visibilitychange', restart)
+      restart()
+    })
+  }
+
+  private clearArrows() {
+    clearTimeout(this.pendingArrow)
+    this.pendingArrow = undefined
+    this.heldArrows.clear()
+  }
+
+  private walkArrows() {
+    clearTimeout(this.pendingArrow)
+    this.pendingArrow = undefined
+    if (this.walking || !this.session || document.querySelector('dialog[open]')) return
+    let dx = 0, dy = 0
+    for (const key of this.heldArrows) {
+      dx += arrows[key].x
+      dy += arrows[key].y
+    }
+    const { x, y } = this.session.view().player
+    if (dx || dy) void this.tap({ x: x + dx, y: y + dy }, true)
+  }
+
   private key(event: KeyboardEvent) {
     document.documentElement.dataset.keys = ''
     if (document.querySelector('dialog[open]')) return
@@ -280,11 +345,13 @@ export class App {
       return
     }
     if (!this.session) return
-    const direction = arrows[event.key]
-    if (direction && !this.menuOpen && this.session.view().mode === 'explore') {
+    if (Object.hasOwn(arrows, event.key) && !this.menuOpen && this.session.view().mode === 'explore') {
       event.preventDefault()
-      const { x, y } = this.session.view().player
-      if (!this.walking) void this.tap({ x: x + direction.x, y: y + direction.y })
+      this.heldArrows.add(event.key)
+      if (this.walking) return
+      // Allow a second arrow to join the first. A quick single tap commits on keyup.
+      if (event.repeat || this.heldArrows.size > 1) this.walkArrows()
+      else this.pendingArrow = window.setTimeout(() => this.walkArrows(), 50)
     }
   }
 
@@ -318,11 +385,28 @@ export class App {
     renderer.setInputEnabled(view.mode === 'explore' && !this.menuOpen)
     // Talking covers more of the screen, so whoever is speaking moves up into view.
     const talking = view.mode === 'say' || view.mode === 'choice'
-    renderer.setInsets({ top: talking ? 0 : 88, right: 0, bottom: talking ? Math.min(300, innerHeight * 0.36) : 84, left: 0 })
+    if (view.mode !== 'explore') {
+      renderer.setInsets({ top: talking ? 0 : 88, right: 0, bottom: talking ? Math.min(300, innerHeight * 0.36) : 84, left: 0 })
+    }
     const next = () => this.advance({ t: 'next' })
     const backdrop = view.backdrop ? picture(art.getBattleBackdrop(view.backdrop), 'cutscene') : null
     switch (view.mode) {
-      case 'explore': this.mount(hud(view, art, () => this.menu()), this.arrival(view)); break
+      case 'explore': {
+        const overlay = hud(view, art, () => this.menu())
+        this.mount(overlay, this.arrival(view))
+        // Large text can push the warning onto a second row or wrap the goal.
+        const header = overlay.querySelector('.hud-top')!
+        const goal = overlay.querySelector('.goal')!
+        const fit = () => renderer.setInsets({
+          top: Math.ceil(header.getBoundingClientRect().bottom), right: 0,
+          bottom: Math.ceil(innerHeight - goal.getBoundingClientRect().top), left: 0,
+        })
+        fit()
+        this.hudResize = new ResizeObserver(fit)
+        this.hudResize.observe(header)
+        this.hudResize.observe(goal)
+        break
+      }
       case 'card': this.mount(backdrop, card(view.card!, next)); this.focus('.next'); break
       case 'shop':
         this.mount(createShop({ view: () => session.view(), send: action => session.send(action), notify: text => this.notify(text) },
@@ -342,9 +426,12 @@ export class App {
   }
 
   private menu() {
+    if (this.pendingArrow !== undefined) this.walkArrows()
+    this.clearArrows()
     const session = this.session
     if (!session || this.menuOpen || session.view().mode !== 'explore') return
     this.menuOpen = true
+    this.endWarningPause?.()
     if (!this.walking) this.showMenu(session)
   }
 
