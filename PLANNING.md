@@ -50,12 +50,13 @@ Show both equipped items together. Tap either slot to open the same inventory pi
 ### Party and status
 
 - Use the same interface across adventures. Keep Menu visible, including in battles with multiple enemies. The existing ban on saving during battle still applies.
-- Let the player check the whole active party and open an individual hero's details. Distinguish MP from Magic wherever both appear.
+- Use a roster for Party. Give each active hero a row with their portrait, name, level, HP, MP and equipped Gem and Ribbon. Tap anywhere on the row to open that hero's Status screen.
+- Show all six stats on Status and let players inspect them individually. Distinguish MP from Magic wherever both appear.
 - Always show numeric values. For changes, show the old and new numbers and a signed difference alongside green/up or red/down indicators. Color alone cannot convey direction.
 - Tap or click a stat to see what it does and how its value was calculated. Keep the arithmetic in that explanation. For example, show Attack rising from 13 to 16 with ↑ +3 in a comparison. The explanation can show 11 base + 5 from the Gem = 16.
 - A beginning reader needs to identify each hero, recognize low HP or MP, understand an item's effects and hear a stat explanation again offline. Keep the words visible. V1 has no narration.
 
-**Still open.** Compare Party layouts and navigation in both orientations before choosing one. The enemy limit, reserve party rules, stat growth, skill classifications, exact damage and healing formulas, item balance and migration of existing equipment are separate decisions.
+**Still open.** Test navigation among Party, Items, Adventure and System, and where players enter the equipment picker. Tablet orientations are still under review. The enemy limit, reserve party rules, stat growth, skill classifications, exact damage and healing formulas, item balance and migration of existing equipment are separate decisions.
 
 ## Existing constraints
 
