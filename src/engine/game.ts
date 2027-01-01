@@ -190,15 +190,17 @@ function step(c: Context, x: number, y: number) {
     const branch = covers(e, x, y) && e.touch?.find((b) => holds(b.when, s));
     if (branch) s.queue.push(...structuredClone(branch.steps));
   }
-  settle(c);
+  // Charge the exit tile on the departing map. If a battle starts, the checkpoint
+  // keeps the crossing queued behind it. Give other scripted touches priority.
+  if (s.queue.length && s.queue[0].t !== 'travel') return;
   const zone = wildZone(map, s);
-  if (modeOf(s) !== 'explore' || data.maps[s.at.map] !== map || !zone) return;
+  if (!zone) return;
   const before = s.danger;
   s.danger += stepCost(dx, dy, terrainRate(map, x, y));
   if (encounterDue(before, s.danger, c.random)) {
     // Reset before the checkpoint, so Continue and retries keep the same encounter.
     s.danger = 0;
-    s.queue.push({ t: 'battle', encounter: zone.encounters[Math.floor(c.random() * zone.encounters.length)] });
+    s.queue.unshift({ t: 'battle', encounter: zone.encounters[Math.floor(c.random() * zone.encounters.length)] });
   }
 }
 

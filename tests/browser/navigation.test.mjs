@@ -91,6 +91,29 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280
   })
 }
 
+test('an encounter at the Boathouse door resumes offline and finishes the walk inside', async t => {
+  const save = lotusGame({ level: 4, gear: { tool: 'sunbeam_bell_staff' } }).save()
+  save.state.at = { map: 'lotus_village', x: 8, y: 7, dir: 'up' }
+  save.state.flags = ['met_nori']
+  save.state.danger = 47
+  const page = await openGame(t, { save })
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button(/^Continue/).tap()
+  await page.getByText('Battle soon!').waitFor()
+  await page.keyboard.press('ArrowUp')
+  await button('Ready').waitFor()
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.context().setOffline(true)
+  assert.ok((await page.reload()).fromServiceWorker())
+  await button(/^Continue/).tap()
+  await button('Ready').tap()
+  await button('Attack').tap()
+  await page.locator('.figure-enemy').tap()
+  await button('Next').tap()
+  await page.locator('.hud .danger').getByText('Paused').waitFor()
+  assert.deepEqual(await savedPosition(page), { map: 'teahouse_interior', x: 7, y: 9, dir: 'up' })
+})
+
 test('two arrows together take one diagonal step and never detour around a blocked corner', async t => {
   const save = lotusGame().save()
   save.state.at = { map: 'harbor_cove', x: 8, y: 11, dir: 'up' }

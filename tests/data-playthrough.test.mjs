@@ -37,6 +37,7 @@ function walkTo(game, x, y, onWild = fightToWin) {
       if (game.view().mode === 'battle') {
         onWild(game)
         drainStory(game)
+        if (game.state.at.map !== startMap) return evs
         interrupted = true
         break
       }
@@ -95,6 +96,28 @@ function fightToWin(game) {
 
 test('engine checkData reports zero problems', () => {
   assert.deepEqual(checkData(data), [])
+})
+
+test('crossings count as road steps and Continue completes an interrupted crossing exactly once', () => {
+  const game = new Game(data, { random: () => 0.999 })
+  drainStory(game)
+  const state = structuredClone(game.state)
+  state.at = { map: 'lotus_village', x: 1, y: 10, dir: 'left' }
+  state.flags.push('met_nori')
+  state.danger = 47
+  const walking = new Game(data, { state, random: () => 0.999 })
+  walking.dispatch({ t: 'step', to: { x: 0, y: 10 } })
+  assert.equal(walking.state.at.map, 'sunlit_meadow')
+  assert.equal(walking.state.danger, 47.5)
+  walking.dispatch({ t: 'step', to: { x: 27, y: 10 } })
+  assert.equal(walking.state.at.map, 'sunlit_meadow')
+  assert.ok(data.maps.sunlit_meadow.wild[0].encounters.includes(walking.state.battle.encounter))
+  const continued = new Game(data, { state: loadSave(walking.save(), data), random: () => 0.5 })
+  assert.equal(continued.state.battle.encounter, walking.state.battle.encounter)
+  fightToWin(continued)
+  assert.deepEqual(continued.state.at, { map: 'lotus_village', x: 1, y: 10, dir: 'right' })
+  assert.equal(continued.state.danger, 0)
+  assert.equal(continued.view().mode, 'explore')
 })
 
 test('even the early-repair route with the latest possible rolls meets an enemy before the Gate', () => {

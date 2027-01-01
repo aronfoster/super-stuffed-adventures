@@ -359,7 +359,7 @@ test('danger carries through travel, safe walking, rest and Continue', () => {
   assert.deepEqual(game.view().danger, { level: 'near', rate: 0 });
   go(game, 0, 0);
   assert.equal(game.state.gold, 5);
-  assert.equal(loadSave(game.save(), game.data).danger, 30.5);
+  assert.equal(loadSave(game.save(), game.data).danger, 31.5);
 });
 
 test('battle turns, targets, skills, items and guarding', () => {
