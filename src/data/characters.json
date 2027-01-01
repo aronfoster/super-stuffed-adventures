@@ -176,9 +176,9 @@
     "boss_lotus_lullaby": {
       "name": "Just One More",
       "description": "A new video and another round start at the same time.",
-      "cost": 5,
+      "cost": 7,
       "target": "enemy",
-      "power": 1.35,
+      "power": 3,
       "element": "sweet",
       "asset": "fx.petal"
     },

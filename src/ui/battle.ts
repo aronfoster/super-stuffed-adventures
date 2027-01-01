@@ -259,11 +259,16 @@ export class BattleScreen {
     this.target(null)
     const command = (name: IconName, label: string, act: () => void, disabled = false) =>
       button([icon(name), h('span', {}, label)], act, { class: 'button command', disabled })
+    const defend = command('shield', 'Defend', () => void this.perform({ t: 'command', command: { kind: 'defend' } }))
+    if (battle.warning) {
+      this.message.prepend(h('strong', { class: 'battle-warning' }, icon('shield'), `Next: ${battle.warning}. Defend to take half damage.`))
+      defend.classList.add('primary')
+    }
     this.showCommands([
       command('sword', 'Attack', () => this.choose(battle, 'Attack', 'enemy', target => ({ kind: 'attack', target: target! }))),
       command('star', 'Skills', () => this.skills(battle), !battle.skills.length),
       command('bag', 'Items', () => this.items(battle), !battle.items.some(item => item.usable)),
-      command('shield', 'Defend', () => void this.perform({ t: 'command', command: { kind: 'defend' } })),
+      defend,
     ])
   }
 

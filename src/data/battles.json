@@ -13,10 +13,21 @@
         { "act": "attack", "weight": 3 }
       ]
     },
+    "commercial_tv": {
+      "name": "Commercial TV",
+      "asset": "petal_puff",
+      "stats": { "hp": 27, "mp": 8, "attack": 10, "defense": 3, "speed": 6 },
+      "xp": 10,
+      "gold": 8,
+      "drops": [{ "item": "clover_cookie", "chance": 0.35 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_breeze_bump", "when": { "every": 2 } }
+      ]
+    },
     "clover_hopper": {
       "name": "Gaming Tablet",
       "asset": "clover_hopper",
-      "stats": { "hp": 22, "mp": 8, "attack": 10, "defense": 4, "speed": 9 },
+      "stats": { "hp": 24, "mp": 8, "attack": 10, "defense": 4, "speed": 9 },
       "xp": 14,
       "gold": 11,
       "drops": [{ "item": "mint_tea", "chance": 0.3 }],
@@ -28,7 +39,7 @@
     "tide_pinchy": {
       "name": "Streaming Tablet",
       "asset": "tide_pinchy",
-      "stats": { "hp": 26, "mp": 6, "attack": 11, "defense": 6, "speed": 5 },
+      "stats": { "hp": 32, "mp": 6, "attack": 12, "defense": 6, "speed": 5 },
       "xp": 16,
       "gold": 14,
       "drops": [{ "item": "pearl_pebble", "chance": 0.4 }],
@@ -51,10 +62,21 @@
         { "act": "attack", "weight": 2 }
       ]
     },
+    "hill_ad": {
+      "name": "Ad Tablet",
+      "asset": "drowsy_dew",
+      "stats": { "hp": 70, "mp": 12, "attack": 16, "defense": 6, "speed": 10 },
+      "xp": 26,
+      "gold": 15,
+      "drops": [{ "item": "sun_berry_tart", "chance": 0.25 }],
+      "ai": [
+        { "act": "skill", "skill": "enemy_sweet_mist", "when": { "every": 2 } }
+      ]
+    },
     "sweetvine_snare": {
       "name": "Gaming Tablet",
       "asset": "sweetvine_snare",
-      "stats": { "hp": 34, "mp": 12, "attack": 12, "defense": 6, "speed": 7 },
+      "stats": { "hp": 74, "mp": 12, "attack": 17, "defense": 6, "speed": 7 },
       "xp": 30,
       "gold": 18,
       "drops": [{ "item": "mint_tea", "chance": 0.35 }],
@@ -68,7 +90,7 @@
     "dream_moth": {
       "name": "Streaming Tablet",
       "asset": "dream_moth",
-      "stats": { "hp": 30, "mp": 14, "attack": 11, "defense": 5, "speed": 11 },
+      "stats": { "hp": 48, "mp": 14, "attack": 16, "defense": 5, "speed": 11 },
       "xp": 28,
       "gold": 18,
       "drops": [{ "item": "pearl_pebble", "chance": 0.4 }],
@@ -81,30 +103,22 @@
     "clinging_briar": {
       "name": "Autoplay Gate",
       "asset": "clinging_briar",
-      "stats": { "hp": 44, "mp": 14, "attack": 10, "defense": 5, "speed": 7 },
+      "stats": { "hp": 76, "mp": 6, "attack": 12, "defense": 3, "speed": 7 },
       "xp": 55,
       "gold": 32,
       "drops": [{ "item": "home_bell", "chance": 1 }],
-      "ai": [
-        { "act": "skill", "skill": "enemy_nectar_sip", "weight": 2, "when": { "selfHpBelow": 0.35, "every": 3 } },
-        { "act": "skill", "skill": "enemy_vine_tug", "weight": 3, "when": { "every": 2 } },
-        { "act": "skill", "skill": "enemy_sweet_mist", "weight": 2, "when": { "every": 3 } },
-        { "act": "attack", "weight": 3 }
-      ]
+      "chargedAttack": { "skill": "enemy_vine_tug", "every": 2 }
     },
     "great_lotus": {
       "name": "Giant Lotus Screen",
       "asset": "great_lotus",
-      "stats": { "hp": 96, "mp": 30, "attack": 15, "defense": 8, "speed": 9 },
-      "xp": 80,
+      "stats": { "hp": 188, "mp": 13, "attack": 13, "defense": 6, "speed": 9 },
+      "xp": 160,
       "gold": 60,
       "drops": [{ "item": "sun_berry_tart", "chance": 1 }],
+      "chargedAttack": { "skill": "boss_lotus_lullaby", "every": 3 },
       "ai": [
-        { "act": "skill", "skill": "boss_lotus_lullaby", "weight": 4, "when": { "every": 3 } },
-        { "act": "skill", "skill": "enemy_sweet_mist", "weight": 2, "when": { "every": 4 } },
-        { "act": "skill", "skill": "boss_golden_bloom", "weight": 3, "when": { "selfHpBelow": 0.4, "every": 3 } },
-        { "act": "skill", "skill": "enemy_vine_tug", "weight": 3, "when": { "every": 2 } },
-        { "act": "defend", "weight": 1, "when": { "selfHpBelow": 0.25 } },
+        { "act": "skill", "skill": "boss_golden_bloom", "weight": 2, "when": { "selfHpBelow": 0.4 } },
         { "act": "attack", "weight": 3 }
       ]
     }
@@ -117,13 +131,13 @@
       "practice": true
     },
     "wild_cove_tv": {
-      "enemies": ["petal_puff"],
+      "enemies": ["commercial_tv"],
       "backdrop": "backdrop.cove",
       "intro": "A TV on the beach wants to sell you a boat!",
       "practice": true
     },
     "wild_village_tv": {
-      "enemies": ["petal_puff"],
+      "enemies": ["commercial_tv"],
       "backdrop": "backdrop.meadow",
       "intro": "A shop window blares an ad for the loudest TV in town!",
       "practice": true
@@ -141,7 +155,7 @@
       "practice": true
     },
     "wild_meadow_puff": {
-      "enemies": ["petal_puff"],
+      "enemies": ["commercial_tv"],
       "backdrop": "backdrop.meadow",
       "intro": "We interrupt this walk for a very important commercial!",
       "practice": true
@@ -165,7 +179,7 @@
       "practice": true
     },
     "wild_grove_dew": {
-      "enemies": ["drowsy_dew"],
+      "enemies": ["hill_ad"],
       "backdrop": "backdrop.grove",
       "intro": "An ad says to tap the X. The X keeps moving!"
     },

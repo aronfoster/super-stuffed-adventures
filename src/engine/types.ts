@@ -101,6 +101,8 @@ export interface EnemyDef {
   xp: number;
   gold: number;
   drops?: { item: Id; chance: number }[];
+  /** Guard for one turn, then use this attack on each multiple of `every`. */
+  chargedAttack?: { every: number; skill: Id };
   /** Matching rules are drawn by weight. With no match the enemy attacks. */
   ai?: EnemyRule[];
 }
@@ -402,6 +404,8 @@ export interface BattleView {
   order: Id[];
   /** Hero whose command is awaited. */
   actor: Id | null;
+  /** Name of an attack an enemy has readied for its next turn. */
+  warning: string | null;
   skills: SkillView[];
   items: ItemView[];
   results: { won: boolean; xp: number; gold: number; items: { name: string; count: number }[]; } | null;

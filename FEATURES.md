@@ -169,7 +169,7 @@ These rows apply if the story includes battles.
 | ACT14 | V2 | Lasting conditions, such as asleep or poisoned | |
 | ACT15 | V1 | Characters can be knocked out | |
 | ACT16 | V1 | Knocked-out characters can be revived (related: [ACT15](#battle-actions-and-effects)) | |
-| ACT17 | V1 | Enemies choose actions that suit the situation | |
+| ACT17 | V1 | Enemies choose actions that suit the situation | Provisional: a shield and a highlighted Defend button warn of charged attacks at the Gate and summit. |
 | ACT18 | Maybe | Boss battles with their own special rules | |
 | ACT19 | Maybe | Combined moves with a companion (related: [CHR09](#characters-and-companions)) | |
 | ACT20 | Maybe | Show what an enemy plans to do next | |

@@ -81,6 +81,13 @@ export function checkData(data: GameData): string[] {
   }
   for (const [id, enemy] of Object.entries(data.enemies)) {
     refs('items', (enemy.drops ?? []).map((d) => d.item), `enemy ${id}`);
+    if (enemy.chargedAttack) {
+      const { every, skill } = enemy.chargedAttack;
+      const move = data.skills[skill];
+      if (!Number.isInteger(every) || every < 2 || move?.target !== 'enemy' || (move.power ?? 0) <= 0 || move.cost > enemy.stats.mp) {
+        problems.push(`enemy ${id}: invalid charged attack`);
+      }
+    }
     for (const rule of enemy.ai ?? []) if (rule.act === 'skill') ref('skills', rule.skill, `enemy ${id}`);
   }
   for (const [id, { enemies }] of Object.entries(data.encounters)) {

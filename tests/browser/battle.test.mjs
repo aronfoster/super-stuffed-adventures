@@ -121,7 +121,7 @@ test('capped Small Elixir and targeted Ear Thump show the caster’s MP at impac
 })
 
 test('victory rewards and the map show the same level-up gains after spending the last MP', async t => {
-  const { page, button, hud, atCommands } = await startBattle(t, { encounter: 'wild_grove_dew', mp: 6 })
+  const { page, button, hud, atCommands } = await startBattle(t, { encounter: 'wild_village_ad', mp: 6 })
   async function thump() {
     await button('Skills').tap()
     await button(/^Ear Thump/).tap()
@@ -141,3 +141,48 @@ test('victory rewards and the map show the same level-up gains after spending th
   await card.getByRole('button', { name: 'Next' }).tap()
   assert.deepEqual(await page.locator('.hud').evaluate(readHud), levelTwo)
 })
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1280 }]) {
+  test(`the boss warns before Just One More and Defend halves the hit offline at ${viewport.width}×${viewport.height}`, async t => {
+    const gear = { hat: 'star_bonnet', tool: 'sunbeam_bell_staff', charm: 'patchwork_charm' }
+    const save = lotusGame({ encounter: 'boss_great_lotus', level: 4, gear }).save()
+    const page = await openGame(t, { save, viewport })
+    const button = name => page.getByRole('button', { name, exact: true })
+    await button('Settings').tap()
+    await page.getByRole('radio', { name: 'Largest' }).tap()
+    await button('Back').tap()
+    await page.evaluate(async () => { await navigator.serviceWorker.ready })
+    await page.context().setOffline(true)
+    assert.ok((await page.reload()).fromServiceWorker())
+    await button(/^Continue/).tap()
+    await button('Ready').tap()
+    const warning = page.locator('.battle-warning')
+    for (let i = 0; i < 2; i++) {
+      await button('Skills').tap()
+      await button(/^Brave Chime/).tap()
+      await page.locator('.figure-enemy').tap()
+      await button('Attack').waitFor()
+      assert.equal(await warning.isVisible(), i === 1)
+    }
+    assert.match(await warning.innerText(), /Just One More.*Defend/)
+    assert.ok(await warning.locator('.icon').isVisible())
+    assert.ok(await warning.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      const panel = node.parentElement.getBoundingClientRect()
+      return box.top >= panel.top && box.bottom <= panel.bottom
+    }))
+    await button('Skills').tap()
+    await button('Back').tap()
+    assert.ok(await warning.isVisible())
+    assert.ok(await button('Defend').evaluate(el => el.classList.contains('primary')))
+    const hp = async () => parseInt(await page.locator('.battle-status .meter-hp .meter-value').innerText())
+    const before = await hp()
+    await button('Defend').tap()
+    await button('Attack').waitFor()
+    const damage = before - await hp()
+    assert.ok(damage >= 17 && damage <= 20, `blocked hit: ${damage}`)
+    assert.match(await page.locator('.battle-message').innerText(), /used Just One More/)
+    assert.equal(await warning.count(), 0)
+    assert.equal(await page.locator('.command.primary').count(), 0)
+  })
+}

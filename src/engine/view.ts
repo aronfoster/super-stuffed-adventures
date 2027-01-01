@@ -1,6 +1,6 @@
 import type { BattleState, BattleView, Card, CardView, GameData, GameState, GameView, HeroView, Id, ItemView, Mode, SkillView } from './types.ts';
 import { FIRST_ENCOUNTER, heroSkills, heroStats, isSlot, isSolid, present, sellPrice, tappable, terrainRate, wildZone, wornItem } from './rules.ts';
-import { fighterName, fighterStats, turnOrder } from './battle.ts';
+import { chargedSkill, fighterName, fighterStats, turnOrder } from './battle.ts';
 
 export function modeOf(s: GameState): Mode {
   if (s.battle) return s.battle.results ? 'results' : s.battle.phase === 'defeat' ? 'defeat' : 'battle';
@@ -47,6 +47,8 @@ function battleView(data: GameData, s: GameState, b: BattleState): BattleView {
   const encounter = data.encounters[b.encounter];
   const first = b.phase === 'command' ? b.fighters.find((f) => f.id === b.order[0]) : undefined;
   const hero = first && s.party.find((h) => h.id === first.ref);
+  const incoming = first && b.fighters.filter(f => f.side === 'enemy' && f.hp > 0 && f.guarding)
+    .map(f => chargedSkill(data, f, f.turns + 1)).find(Boolean);
   return {
     phase: b.phase, backdrop: encounter.backdrop ?? null, intro: encounter.intro ?? '',
     fighters: b.fighters.map((f) => {
@@ -64,6 +66,7 @@ function battleView(data: GameData, s: GameState, b: BattleState): BattleView {
     }),
     order: turnOrder(data, s),
     actor: first?.id ?? null,
+    warning: incoming ? data.skills[incoming].name : null,
     skills: hero ? heroSkills(data, hero).map((id) => skillView(data, id, first.mp)) : [],
     items: Object.keys(s.bag).filter((id) => data.items[id].use).map((id) => itemView(data, s, id)),
     results: b.results && {

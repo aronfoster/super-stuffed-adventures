@@ -69,7 +69,7 @@ test('healing checks the actual targets and still allows damage at full health',
   refused(game, cozy); // Only the caster is hurt.
   ok(game, { t: 'command', command: { kind: 'attack', target: 'clover_hopper#1' } });
   const [heal] = ok(game, cozy);
-  assert.deepEqual(heal.beat.hits.map((hit) => hit.hp), [18, 22]);
+  assert.deepEqual(heal.beat.hits.map((hit) => hit.hp), [18, 24]);
   const [mixed] = ok(game, { t: 'command', command: { kind: 'skill', skill: 'burrow_bounce' } });
   assert.ok(mixed.beat.hits.every((hit) => hit.damage > 0));
 });
@@ -115,7 +115,7 @@ test('Cozy Breath spends the last 4 MP once; retry after defeat restores full MP
   const [skill] = ok(game, cozy);
   assert.equal(skill.beat.actorMp, 0);
   assert.partialDeepStrictEqual(skill.beat.hits[0], { heal: 16, hp: 17, mpLeft: 0 });
-  checkFighter(game, 8, 0);
+  checkFighter(game, 3, 0);
   assert.equal(cozyReady(game), false);
   refused(game, cozy);
   const [, enemy] = ok(game, { t: 'command', command: { kind: 'attack', target: 'sweetvine_snare#1' } });
@@ -136,7 +136,7 @@ test('practice defeat still shows the knockout until results close', () => {
 });
 
 test('the winning Ear Thump reports caster MP separately from target MP and level growth', () => {
-  const game = battle({ encounter: 'wild_grove_dew', mp: 6 });
+  const game = battle({ encounter: 'wild_village_ad', mp: 6 });
   const thump = { t: 'command', command: { kind: 'skill', skill: 'ear_thump', target: 'drowsy_dew#1' } };
   assert.equal(ok(game, thump)[0].beat.actorMp, 3);
   assert.equal(cozyReady(game), false);
