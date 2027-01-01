@@ -313,6 +313,8 @@ These rows apply if the story includes battles.
 
 ### Pause menu
 
+The [approved menu behavior](PLANNING.md#menu-navigation) uses Party, Items, Adventure and System. The Group, Bag and Equipment pages below describe V1. In the new menu, Status and Items both lead to the [same equipment comparison](PLANNING.md#equipment-choices).
+
 | ID | Pick | Idea | Notes |
 | --- | --- | --- | --- |
 | MNU06 | V1 | Group page (related: [CHR10](#characters-and-companions)) | |
@@ -338,7 +340,7 @@ These rows apply if the story includes battles.
 | MNU21 | Maybe | Short on-screen notifications | |
 | MNU22 | V1 | "You found..." messages for new items | |
 | MNU23 | V2 | Pause and resume at any time | |
-| MNU24 | Maybe | Layouts for both portrait and landscape | |
+| MNU24 | Maybe | Layouts for both portrait and landscape | The [menu](PLANNING.md#menu-navigation) supports both by design. The game-wide pick is unchanged. |
 | MNU25 | V2 | Controller and mouse support | |
 | MNU26 | V2 | Hold a game-wide UI/UX revision session | Walk through a full adventure together, from title to recovery and Continue. Revisit touch controls, visual cues, reading and replaying speech, and tablet layouts. Record decisions and prioritize changes. |
 

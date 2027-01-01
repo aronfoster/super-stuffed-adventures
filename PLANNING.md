@@ -41,22 +41,41 @@ These are design decisions for future work (SSA-17 and SSA-18). [V1](V1.md) stil
 
 A skill's MP cost and its source of power are separate choices. A physical skill can cost MP and still use Attack. Make healing and applicable utility skills available outside battle.
 
+### Menu navigation
+
+The menu behavior is settled for portrait and landscape. Use the same controls across adventures. Keep **Menu** in reach, including in battles with multiple enemies. Opening it shows the Party roster. Closing it returns to play. The existing ban on saving during battle still applies.
+
+Keep four tabs at the top in this order, even on Status and during equipment comparison. Highlight the active tab. Tapping any tab goes straight to its starting screen. Back or Escape dismisses the current explanation or goes up one level. From a tab’s starting screen, it closes the menu.
+
+| Tab | What the player can do |
+| --- | --- |
+| Party | Check the roster. Tap any hero’s row to open Status. Switch heroes there or return to the roster. |
+| Items | Choose Supplies, Gems or Ribbons. Select a supply and a hero, preview the actual recovery and confirm use. Selecting spare gear and a hero opens the equipment comparison. |
+| Adventure | See the current goal and route, or open the journal to review progress. |
+| System | Save, load or change settings. |
+
+Show how many supplies remain. Cap recovery at the hero’s maximum and disable use if the supply is exhausted or would have no effect. For example, an 18 HP potion takes a hero from 7 to 25 out of 32 HP, but only adds 5 HP at 39 out of 44. Update the roster and the count after use.
+
 ### Equipment choices
 
-Each hero has **one Gem** for Attack and maximum MP bonuses and **one Ribbon** for Defense. Both types can have special effects. A Fire Gem that adds burning to basic attacks is an example. Reserve room for both the effect and the item’s flavor text.
+Each hero has **one Gem** for Attack and maximum MP bonuses and **one Ribbon** for Defense. Both can have special effects. A Fire Gem that adds burning to basic attacks is an example.
 
-Show both equipped items together. Tap either slot to open the same inventory picker filtered to that type. Allow long inventories to scroll while keeping the current item and candidate easy to compare. Preview gains, losses and changes in special effects before committing. Confirm or cancel to return to the same hero.
+Use one comparison screen for both slots. Equipment has no separate tab.
+
+- From **Status**, tap the equipped Gem or Ribbon. List spare items of that type for the current hero.
+- From **Items**, select a spare Gem or Ribbon, then a hero. Start the same comparison with that item selected.
+- Let the spare list scroll independently. Keep the current and prospective items, effects, flavor text and resulting stat changes in view. Show any loss of current MP if the new maximum would be lower.
+- Only **Equip** commits the swap. Return the old item to inventory and refresh the hero’s stats. Equip or Cancel returns to the originating screen, preserving the hero on Status or the category and list position in Items. Back, switching tabs or closing Menu discards an unconfirmed swap.
 
 ### Party and status
 
-- Use the same interface across adventures. Keep Menu visible, including in battles with multiple enemies. The existing ban on saving during battle still applies.
-- Use a roster for Party. Give each active hero a row with their portrait, name, level, HP, MP and equipped Gem and Ribbon. Tap anywhere on the row to open that hero's Status screen.
-- Show all six stats on Status and let players inspect them individually. Distinguish MP from Magic wherever both appear.
+- Give each active hero a row with their portrait, name, level, condition, current and maximum HP and MP, and equipped Gem and Ribbon. The entire row opens Status.
+- Show level, experience, all six stats, both equipment slots with their bonuses and effects, and skills with MP costs on Status. Tap a skill for its effect and how many uses the current MP allows. Distinguish MP from Magic wherever both appear.
 - Always show numeric values. For changes, show the old and new numbers and a signed difference alongside green/up or red/down indicators. Color alone cannot convey direction.
 - Tap or click a stat to see what it does and how its value was calculated. Keep the arithmetic in that explanation. For example, show Attack rising from 13 to 16 with ↑ +3 in a comparison. The explanation can show 11 base + 5 from the Gem = 16.
 - A beginning reader needs to identify each hero, recognize low HP or MP, understand an item's effects and hear a stat explanation again offline. Keep the words visible. V1 has no narration.
 
-**Still open.** Test navigation among Party, Items, Adventure and System, and where players enter the equipment picker. Tablet orientations are still under review. The enemy limit, reserve party rules, stat growth, skill classifications, exact damage and healing formulas, item balance and migration of existing equipment are separate decisions.
+**Menu art direction remains open.** Preserve these interactions when comparing visual treatments. Sample values, temporary demo saves and preview controls are illustrative. Enemy limits, reserve party rules, growth, skill classifications, damage and healing formulas, item balance and equipment migration are separate game decisions.
 
 ## Existing constraints
 
