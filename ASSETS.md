@@ -62,3 +62,12 @@ The icons in `src/ui/menu-icons.ts`, the development fixture's art in `tools/men
 The [art guide](LOTUS-ART.md) covers the provisional Lotus Screens exports. These project illustrations were created with OpenAI image generation from project descriptions. They were cropped, resized and stripped of metadata. The map sheets include packed sprites, texture swatches and masked edges. Only the public game exports belong here. The console and toy bricks are unbranded. No commercial sprite packs were used.
 
 The [OpenAI Services Agreement](https://openai.com/policies/services-agreement/) effective January 1, 2026, section 4.1, covers rights in generated output. These exports are included for this public repository and its downloadable offline game. The project reserves any other rights it holds in the art. The software MIT license does not extend to these exports.
+
+## Map borders and decorations
+
+`lotus-decor.png` and the newer parts of `lotus-edges.png` were drawn pixel by pixel with code written by Claude, Anthropic's AI model, for this project. No image generation model, art pack or private reference was used.
+
+- **Decorations:** All 55 parts are original. The code started from a blank picture.
+- **Borders:** The sides of the first six rows, and the diagonal corner of the sand row, are unchanged [Lotus Screens exports](#lotus-screens-exports). Their other corners are adapted from those sides. The last nine rows are original.
+
+The art was made under an individual Claude plan. Section 4 of Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms), effective October 8, 2025, assigns any rights Anthropic has in the output to the account holder, subject to those terms. The art is provisional. It is included for this public repository and its downloadable offline game. The project reserves any other rights it holds in the art. The software MIT license does not extend to it.

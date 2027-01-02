@@ -568,4 +568,77 @@ describe('painter remount, brush sizes, tilesets and objects mode', { concurrenc
     await page.mouse.move(2, 2)
     assert.ok(await around() === grass)
   })
+
+  test('painting terrain previews borders automatically and decorations render and open in Objects', async t => {
+    const { page } = await openHarness(t)
+    await page.evaluate(async () => {
+      const { mount } = await import('/tools/editor/tiles.mjs')
+      window.__shownObjects = []
+      window.__state = {
+        roomId: 'meadow_room',
+        maps: {
+          meadow_room: {
+            name: 'Synthetic Borders',
+            tileset: 'meadow',
+            tiles: Array.from({ length: 8 }, () => ','.repeat(10)),
+            legend: {
+              ',': { asset: 'tile.grass' },
+              p: { asset: 'tile.path', rate: 0.5 },
+              w: { asset: 'tile.water', solid: true },
+            },
+            decor: [{ id: 'decor_sample_rug', asset: 'decor.rug', x: 6, y: 1, w: 3, h: 2 }],
+            entities: [],
+          },
+        },
+        story: { scenes: {} },
+      }
+      window.__api = {
+        get: () => window.__state,
+        edit(_, fn) { fn({ maps: window.__state.maps, story: window.__state.story }) },
+        selectRoom() {},
+        message() {},
+        showObjects(id) { window.__shownObjects.push(id) },
+      }
+      window.__tab = mount(document.getElementById('host'), window.__api)
+    })
+    await page.locator('[data-tiles-status]').filter({ hasNotText: 'Loading game art' }).waitFor()
+    await waitPaint(page)
+
+    const canvas = page.locator('[data-tiles-canvas]')
+    const readCell = (tx, ty) => canvas.evaluate((el, [x, y]) => {
+      const dpr = window.devicePixelRatio || 1
+      const ox = Number(el.dataset.originX), oy = Number(el.dataset.originY), cell = Number(el.dataset.cell)
+      const sx = Math.round((ox + x * cell) * dpr), sy = Math.round((oy + y * cell) * dpr)
+      const sz = Math.max(4, Math.round(cell * dpr))
+      return Array.from(el.getContext('2d').getImageData(sx, sy, sz, sz).data)
+    }, [tx, ty])
+
+    // Paint a 2-tile path stroke: live drag previews terrain + borders, and extending downward updates (2,3)'s south border.
+    const beforePath = await readCell(2, 3)
+    await page.locator('[data-tiles-swatch="p"]').click()
+    await page.mouse.move(...await cellPoint(canvas, 2, 3))
+    await page.mouse.down()
+    await page.mouse.move(...await cellPoint(canvas, 3, 3), { steps: 2 })
+    await waitPaint(page)
+    const duringDrag = await readCell(2, 3)
+    assert.notDeepEqual(duringDrag, beforePath, 'live brush stroke previews painted terrain and borders')
+    await page.mouse.up()
+    await page.mouse.move(...await cellPoint(canvas, 0, 0))
+    await waitPaint(page)
+
+    // Extending the path downward removes the south border on (2,3), proving borders update automatically.
+    const twoTilePath = await readCell(2, 3)
+    await page.mouse.click(...await cellPoint(canvas, 2, 4))
+    await page.mouse.move(...await cellPoint(canvas, 0, 0))
+    await waitPaint(page)
+    const threeTilePath = await readCell(2, 3)
+    assert.notDeepEqual(threeTilePath, twoTilePath, 'border on (2,3) updates automatically when neighbor (2,4) becomes path')
+
+    // Inspecting a decoration opens its card and routes Edit decoration to Objects.
+    await page.locator('[data-tiles-tool="inspect"]').click()
+    await page.mouse.click(...await cellPoint(canvas, 7, 2))
+    await page.locator('[data-tiles-edit-decor="decor_sample_rug"]').click()
+    assert.deepEqual(await page.evaluate(() => window.__shownObjects), ['decor_sample_rug'])
+    await page.evaluate(() => window.__tab.destroy())
+  })
 })

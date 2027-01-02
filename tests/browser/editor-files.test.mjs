@@ -153,8 +153,8 @@ test('an imported unused tile that takes a saved letter survives switching sets 
   room.legend[';'] = { asset: 'tile.grass', solid: true }
   await page.locator('#file-input').setInputFiles({ name: 'maps.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) })
   await message('Opened. Save keeps it')
-  await setting('Tileset', 'lotus_grove')
-  await setting('Tileset', 'sunlit_meadow')
+  await setting('Tileset', 'ruins')
+  await setting('Tileset', 'meadow')
   await button('Save').tap()
   await message('Saved maps.json.')
   assert.deepEqual(JSON.parse((await read('first')).maps), imported)

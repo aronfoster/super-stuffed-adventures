@@ -79,7 +79,7 @@ test('repairs and putting down a screen switch frames without moving the feet', 
 })
 
 test('each island map uses in-bounds PNG frames for its terrain and scenery', t => {
-  const sheets = { environment: [256, 256], edges: [72, 48], scenery: [128, 128], village: [128, 160], props: [256, 320] }
+  const sheets = { environment: [256, 256], edges: [80, 120], scenery: [128, 128], village: [128, 160], props: [256, 320], decor: [256, 176] }
   const layer = surface()
   const used = new Set()
   globalThis.document = { createElement: () => ({ getContext: () => layer.ctx }) }

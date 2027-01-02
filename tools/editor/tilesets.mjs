@@ -1,9 +1,10 @@
 /**
- * The named sets of tiles a room can be painted with. Fixed here, so editing one room never changes another's palette.
+ * The named sets of tiles a room can be painted with. Categories and labels come from `src/art/lotus/kits.ts`.
  *
  * Each kind of tile has one letter in every set. Switching sets leaves the painted letters alone: a tile the new set
  * lacks keeps its letter, look and rules, so switching back returns the room exactly as it was. No DOM.
  */
+import { kitKey, kits } from '../../src/art/lotus/kits.ts'
 
 const standard = {
   water: { char: 'w', solid: true },
@@ -28,14 +29,20 @@ const standard = {
   petals: { char: '*' },
 }
 
-/** `map.tileset` holds one of these keys. They are permanent. The names match the rooms the tiles came from. */
-export const tilesets = {
-  harbor_cove: { name: 'Driftwood Cove', ground: 'sand', tiles: ['water', 'sand', 'grass', 'path', 'dock', 'cliff', 'tree', 'palm', 'rock', 'flowers'] },
-  lotus_village: { name: 'Honeyblossom Village', ground: 'grass', tiles: ['grass', 'path', 'water', 'bridge', 'cliff', 'tree', 'palm', 'flowers', 'roof', 'wall', 'door', 'counter'] },
-  teahouse_interior: { name: 'The Boathouse', ground: 'floor', indoor: true, tiles: ['wall', 'floor', 'rug', 'counter', 'door'] },
-  sunlit_meadow: { name: 'Breezeclover Meadow', ground: 'grass', tiles: ['grass', 'clover', 'path', 'water', 'bridge', 'cliff', 'tree', 'rock', 'flowers'] },
-  lotus_grove: { name: 'Signal Hill', ground: 'grass', tiles: ['grass', 'marble', 'petals', 'water', 'bridge', 'cliff', 'tree', 'flowers'] },
+const kitTiles = {
+  beach: { ground: 'sand', tiles: ['water', 'sand', 'grass', 'path', 'dock', 'cliff', 'tree', 'palm', 'rock', 'flowers'] },
+  village: { ground: 'grass', tiles: ['grass', 'path', 'water', 'bridge', 'cliff', 'tree', 'palm', 'flowers', 'roof', 'wall', 'door', 'counter'] },
+  interior: { ground: 'floor', indoor: true, tiles: ['wall', 'floor', 'counter', 'door'] },
+  meadow: { ground: 'grass', tiles: ['grass', 'clover', 'path', 'water', 'bridge', 'cliff', 'tree', 'rock', 'flowers'] },
+  ruins: { ground: 'grass', tiles: ['grass', 'marble', 'petals', 'water', 'bridge', 'cliff', 'tree', 'flowers'] },
 }
+const fallbackKit = { ground: 'grass', tiles: ['grass', 'path', 'water', 'cliff', 'tree', 'flowers'] }
+
+/** `map.tileset` holds one of these category keys (or a legacy room key mapped via `kitKey`). */
+export const tilesets = Object.fromEntries(Object.entries(kits).map(([id, kit]) => [
+  id,
+  { name: kit.name, ...(kitTiles[id] ?? fallbackKit) },
+]))
 
 const define = name => {
   const { char, ...rules } = standard[name]
@@ -53,15 +60,21 @@ export const legendOf = id => Object.fromEntries(tilesets[id].tiles.map(name => 
 /** The letter a new room is filled with unless someone picks another. */
 export const groundOf = id => standard[tilesets[id].ground].char
 
-/** Which set a room uses. Rooms made before sets were named are matched by the tiles they list. */
+/** Which set a room uses. Rooms with old keys or no stored key are matched without rewriting them. */
 export function tilesetOf(map) {
-  if (typeof map.tileset === 'string' && Object.hasOwn(tilesets, map.tileset)) return map.tileset
-  if (map.indoor) return 'teahouse_interior'
+  const stored = kitKey(map.tileset)
+  if (stored && Object.hasOwn(tilesets, stored)) return stored
+  if (map.indoor) return 'interior'
   const assets = new Set(Object.values(map.legend).map(tile => tile.asset.replace(/^tile\./, '')))
-  // The game already draws any older room that lists petals at night.
-  if (assets.has('petals')) return 'lotus_grove'
+  // The game already draws any older room that lists petals at dusk.
+  if (assets.has('petals')) return 'ruins'
+  const preferred = ['meadow', 'beach', 'village']
+  const candidates = [
+    ...preferred.filter(id => Object.hasOwn(tilesets, id)),
+    ...Object.keys(tilesets).filter(id => !preferred.includes(id) && !tilesets[id].indoor && kits[id]?.mood !== 'dusk'),
+  ]
   let best
-  for (const id of ['sunlit_meadow', 'harbor_cove', 'lotus_village']) {
+  for (const id of candidates) {
     const { tiles } = tilesets[id]
     const shared = tiles.filter(name => assets.has(name)).length
     const score = shared / (tiles.length + assets.size - shared)
@@ -83,6 +96,32 @@ export function paletteOf(map) {
 
 // No digits: objects sort those keys first, which would reorder the file.
 const spares = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ~!$%&()+-/:<>?@[]_{|}']
+
+const solidChars = { grass: 'G', sand: 'S', floor: 'F', marble: 'M' }
+/** What a tile is apart from its walking rules. */
+const pictureOf = ({ solid, rate, ...tile }) => JSON.stringify(Object.entries(tile).sort(([a], [b]) => a < b ? -1 : 1))
+
+/** The letter of the solid tile that looks the same, added to the legend if the room has none. */
+export function solidTwin(map, char) {
+  const tile = map.legend[char]
+  if (tile.solid) return char
+  const found = Object.keys(map.legend).find(other => map.legend[other].solid && pictureOf(map.legend[other]) === pictureOf(tile))
+  if (found) return found
+  const taken = new Set([...Object.keys(map.legend), ...map.tiles.flatMap(row => [...row])])
+  const usual = new Set(Object.values(standard).map(({ char }) => char))
+  // Leave the usual letters free for a later change of tileset while there are others.
+  const letter = [solidChars[tile.asset.replace(/^tile\./, '')], ...spares.filter(char => !usual.has(char)), ...spares].find(char => char && !taken.has(char))
+  if (!letter) throw new Error('This room has no letters left for more tiles.')
+  const { rate, ...rest } = tile
+  map.legend[letter] = { ...rest, solid: true }
+  return letter
+}
+
+/** Ground that is normally open but blocks here. */
+export const isBlockedGround = tile => {
+  const name = tile?.asset.replace(/^tile\./, '')
+  return !!tile?.solid && Object.hasOwn(standard, name) && !standard[name].solid
+}
 
 /** Only unused standard tiles can be removed or replaced, even when returning to a saved set. */
 function retainedTiles({ legend, tiles }) {

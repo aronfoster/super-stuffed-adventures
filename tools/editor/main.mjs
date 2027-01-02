@@ -119,10 +119,12 @@ const api = {
 }
 
 const findEntity = id => doc.live.maps[roomId].entities.find(e => e.id === id)
+const findObjectOrDecor = id => findEntity(id) ?? doc.live.maps[roomId].decor?.find(d => d.id === id)
 
 function showTab(name, entityId) {
   if (entityId) lastEntity = entityId
-  else if (name !== 'tiles' && lastEntity && findEntity(lastEntity)) entityId = lastEntity
+  else if (name === 'objects' && lastEntity && findObjectOrDecor(lastEntity)) entityId = lastEntity
+  else if (name === 'dialogue' && lastEntity && findEntity(lastEntity)) entityId = lastEntity
   flush()
   try {
     mounted?.destroy()

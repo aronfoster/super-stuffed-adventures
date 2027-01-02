@@ -72,11 +72,19 @@
     "credit": "AI-assisted project art. Attribution optional."
   },
   {
+    "path": "lotus-decor.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "55 map decorations for beaches, villages, interiors, meadows and ruins. Original pixel art drawn with code written by Claude. No source images, image generation model or art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Map borders and decorations)",
+    "evidence": "ASSETS.md#map-borders-and-decorations (Anthropic Consumer Terms of Service, effective 2025-10-08, section 4)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
     "path": "lotus-edges.png",
     "creator": "Super Stuffed Adventures contributors",
-    "source": "Shoreline, riverbank, path and pier transitions. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. No third-party art packs.",
-    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
-    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "source": "Fifteen ground borders with straight sides and corners. The sides of the first six rows, and the diagonal corner of the sand row, are project art made with OpenAI image generation, adapted and packed as a PNG. Their other corners are adapted from those sides, and the last nine rows are original pixel art, both drawn with code written by Claude. No third-party art packs.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports, and Map borders and decorations)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1); ASSETS.md#map-borders-and-decorations (Anthropic Consumer Terms of Service, effective 2025-10-08, section 4)",
     "credit": "AI-assisted project art. Attribution optional."
   },
   {

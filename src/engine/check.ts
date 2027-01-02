@@ -7,6 +7,7 @@ export function checkData(data: GameData): string[] {
   const wanted = new Map<Id, string>();
   const set = new Set<Id>();
   const entities = new Map<Id, EntityDef>();
+  const pictures = new Set<Id>();
 
   const ref = (table: keyof GameData, id: Id | undefined, where: string) => {
     if (id === undefined || !Object.hasOwn(data[table] as object, id)) problems.push(`${where}: no ${table} entry "${id}"`);
@@ -148,6 +149,19 @@ export function checkData(data: GameData): string[] {
         condition(branch.when, where);
         steps(branch.steps, where);
       }
+    }
+  }
+
+  for (const [id, map] of Object.entries(data.maps)) {
+    if (map.decor === undefined) continue;
+    if (!Array.isArray(map.decor)) { problems.push(`map ${id}: decor must be a list`); continue; }
+    for (const d of map.decor) {
+      const where = `map ${id} decor ${d.id}`;
+      if (typeof d.id !== 'string' || !d.id || typeof d.asset !== 'string' || !d.asset) problems.push(`${where}: needs an id and an asset`);
+      if (entities.has(d.id) || pictures.has(d.id)) problems.push(`${where}: id is used twice`);
+      pictures.add(d.id);
+      if (![d.x, d.y, d.w, d.h].every(Number.isInteger) || d.w < 1 || d.h < 1) problems.push(`${where}: invalid box`);
+      else if (!tileAt(map, d.x, d.y) || !tileAt(map, d.x + d.w - 1, d.y + d.h - 1)) problems.push(`${where}: outside the map`);
     }
   }
 

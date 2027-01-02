@@ -1,0 +1,119 @@
+{
+  "harbor_cove": {
+    "tiles": [
+      "^^^^^^^^TTTppppTTT^^^^^^^^",
+      "^^^^TTT,,,,pppp,,,,TTT^^^^",
+      "^^^T,,,f,,,pppp,,,f,,,T^^^",
+      "^^T,,,f,,,,pppp,,,,T,,,T^^",
+      "^T,,,,P,,,,pppp,,,,,,,,R^^",
+      "^T,,,,,,,,,pppp,,,f,,,,R^^",
+      "^R,,f......pppp......,,P^^",
+      "^R........pppppp.......P^^",
+      "~R.......pppppppp.....R~~~",
+      "~~....P.pppppppppp.P..~~~~",
+      "~~~.......pppppp.....~~~~~",
+      "~~~~...P...dddd...P.~~~~~~",
+      "~~~~~....R.dddd.R..~~~~~~~",
+      "~~~~~~.....dddd...~~~~~~~~",
+      "~~~~~~~~...~~~~..~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~"
+    ],
+    "legend": {"~": {"asset": "tile.water", "solid": true}, ".": {"asset": "tile.sand"}, ",": {"asset": "tile.grass"}, "p": {"asset": "tile.path", "rate": 0.5}, "d": {"asset": "tile.dock", "rate": 0.5}, "^": {"asset": "tile.cliff", "solid": true}, "T": {"asset": "tile.tree", "solid": true}, "P": {"asset": "tile.palm", "solid": true}, "R": {"asset": "tile.rock", "solid": true}, "f": {"asset": "tile.flowers"}}
+  },
+  "lotus_village": {
+    "tiles": [
+      "TTTTTTT^^^^^pppp^^^^^TTTTTTT",
+      "TTT,,,,,,,,fppppf,,,,,,,,TTT",
+      "TT,,P,,,f,,,pppp,,w,,,,w,,TT",
+      "T,,T,AAAAAAApppp,,w,ff,w,,,T",
+      "T,,,,AAAAAAApppp,,w,,,,w,,,T",
+      "T,,,,#######pppp,,ww==ww,,,T",
+      "T,,,,###D###pppp,,ww==ww,,,T",
+      "T,,f,,,,p,,,pppp,,,,pp,,,,,T",
+      "T,,,,,,,pppppppppppppp,,,,,T",
+      "ppppppppppppppppppppppppp,,T",
+      "ppppppppppppppppppppppppp,,T",
+      "ppppppppppppppppp,,,,f,,,f,T",
+      "T,,,f,,,,f,,pppp,,,f,,,f,,,T",
+      "T,,T,CCC,,,,pppp,,P,,f,,,f,T",
+      "T,,T,,,,,,,,pppp,,T,f,,P,,,T",
+      "T,,,,,,f,,,,pppp,,,,,f,,,f,T",
+      "TT,,,P,,,,,,pppp,,T,,f,,,,TT",
+      "TTT,,,,,,,,fppppf,,,,,,,,TTT",
+      "TTTTT,,,,T,,pppp,,T,,,,TTTTT",
+      "TTTTTTTTTTTTppppTTTTTTTTTTTT"
+    ],
+    "legend": {",": {"asset": "tile.grass"}, "p": {"asset": "tile.path", "rate": 0.5}, "w": {"asset": "tile.water", "solid": true}, "=": {"asset": "tile.bridge", "rate": 0.5}, "^": {"asset": "tile.cliff", "solid": true}, "T": {"asset": "tile.tree", "solid": true}, "P": {"asset": "tile.palm", "solid": true}, "f": {"asset": "tile.flowers"}, "A": {"asset": "tile.roof", "solid": true}, "#": {"asset": "tile.wall", "solid": true}, "D": {"asset": "tile.door"}, "C": {"asset": "tile.counter", "solid": true}}
+  },
+  "teahouse_interior": {
+    "indoor": true,
+    "tiles": [
+      "##############",
+      "#____________#",
+      "#_CCC____CCC_#",
+      "#____________#",
+      "#__rrrrrrrr__#",
+      "#__rrrrrrrr__#",
+      "#__rrrrrrrr__#",
+      "#____________#",
+      "#____________#",
+      "#____________#",
+      "######DD######"
+    ],
+    "legend": {"#": {"asset": "tile.wall", "solid": true}, "_": {"asset": "tile.floor"}, "r": {"asset": "tile.rug"}, "C": {"asset": "tile.counter", "solid": true}, "D": {"asset": "tile.door"}}
+  },
+  "sunlit_meadow": {
+    "tiles": [
+      "^^^^^^TTTTTTTTTTTTTTTTTTTTTT",
+      "^^^R,,,,,w,,,,,,,f,,,,,f,,TT",
+      "^^R,,ff,,w,,;;;;;,,,f,,,,,,T",
+      "^R,,f,,f,w,,;;;;;,,,,,f,,,,T",
+      "^,,,R,,,,w,,;;;;;,,,ppppp,,T",
+      "^,,,,,,,,==,,;;;,,,,p,,,p,,T",
+      "^,,;;;;,,w,,,,,,,,,,p,,,f,,T",
+      "^,,;;;;,,w,,f,,,,pppp,,,,,,T",
+      "^,,;;;;,,w,,,,,ppp,,,,,,,,,T",
+      "^R,,,,,,,w,,,ppp,,,;;;;;pppp",
+      "^R,f,,,,,w,,pp,,,,,;;;;;pppp",
+      "^,,,,,,,,w,,p,,,,,,;;;;;pppp",
+      "^,,R,,,,,w,,pp,,,f,,,,,,,,,T",
+      "^,,,,,,,,w,,,pp,,,,,,,,,,,,T",
+      "^,,;;;;,,==,,,ppp,,;;;;,,,,T",
+      "^,,;;;;,,w,,,,,pp,,;;;;,,,,T",
+      "^,,f,,,,,w,,f,,,p,,;;;;,,,TT",
+      "^^R,,,,,,w,,,,,,pp,,,,,,,TTT",
+      "^^^RR,,,,w,,,,T,,T,,,,,,TTTT",
+      "^^^^^^^^^wTTTTTTTTTTTTTTTTTT"
+    ],
+    "legend": {",": {"asset": "tile.grass"}, ";": {"asset": "tile.clover"}, "p": {"asset": "tile.path", "rate": 0.5}, "w": {"asset": "tile.water", "solid": true}, "=": {"asset": "tile.bridge", "rate": 0.5}, "^": {"asset": "tile.cliff", "solid": true}, "T": {"asset": "tile.tree", "solid": true}, "R": {"asset": "tile.rock", "solid": true}, "f": {"asset": "tile.flowers"}}
+  },
+  "lotus_grove": {
+    "tiles": [
+      "^^^^^^^wwwwwwwwww^^^^^^^",
+      "^^^^wwwmmmmmmmmmmwww^^^^",
+      "^^^wmmmmmmmmmmmmmmmmw^^^",
+      "^^wmmm**mmmmmmmm**mmmw^^",
+      "^^wmm***mmmmmmmm***mmw^^",
+      "^Tmm****mmm**mmm****mmT^",
+      "^Tm*****mmm**mmm*****mT^",
+      "^Tmm,,***mmmmmm***,,mmT^",
+      "^Tmm,,****mmmm****,,mmT^",
+      "^^T******mmmmmm******T^^",
+      "^^Tw****mmmmmmmm****wT^^",
+      "^^Tww***mm****mm***wwT^^",
+      "^^^Twww**mmmmmm**wwwT^^^",
+      "^^^^wwwwwww==wwwwwww^^^^",
+      "^^^Twww,,,mmmm,,,wwwT^^^",
+      "^^Tww,,,,mmmmmm,,,,wwT^^",
+      "^^T,,f,,,mmmmmm,,,f,,T^^",
+      "^T,,f,,,,mmmmmm,,,,f,,T^",
+      "^T,,,,,,,,mmmm,,,,,,,,T^",
+      "^^T,,,,,,mmmmmm,,,,,,T^^",
+      "^^^TT,,,,mmmmmm,,,,TT^^^",
+      "^^^^^TTTTTmmmmTTTTT^^^^^"
+    ],
+    "legend": {",": {"asset": "tile.grass"}, "m": {"asset": "tile.marble", "rate": 0.5}, "*": {"asset": "tile.petals"}, "w": {"asset": "tile.water", "solid": true}, "=": {"asset": "tile.bridge", "rate": 0.5}, "^": {"asset": "tile.cliff", "solid": true}, "T": {"asset": "tile.tree", "solid": true}, "f": {"asset": "tile.flowers"}}
+  }
+}

@@ -25,7 +25,7 @@ test('the title, story and every sprite sheet are available after an offline rel
   const problems = await page.evaluate(async () => {
     const issues = []
     const rows = { scenery: 4, field: 5, party: 4, villagers: 3, enemies: 3, props: 5, effects: 1, boss: 1 }
-    const landscape = { environment: [256, 256], edges: [72, 48], village: [128, 160] }
+    const landscape = { environment: [256, 256], edges: [80, 120], village: [128, 160], decor: [256, 176] }
     for (const name of [...Object.keys(rows), ...Object.keys(landscape), 'title', 'ending', 'temptation', 'cove', 'meadow', 'grove', 'boathouse']) {
       const image = new Image()
       image.src = '/lotus-' + name + '.png'

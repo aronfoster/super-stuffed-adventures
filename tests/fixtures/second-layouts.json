@@ -1,0 +1,1096 @@
+{
+  "beach_second": {
+    "name": "Tidepool Spit",
+    "tileset": "beach",
+    "tiles": [
+      "~~~~~~~~^^^^^pp^^^^^^^",
+      "~~~~~~^^^,,,,pp,,,,^^^",
+      "~~~~~^^,,,f,,pp,,,f,^^",
+      "~~~~^,,,,P...pp..S...^",
+      "~~~~...SS....pp..SS..^",
+      "~~~..........ppp.....^",
+      "~~~dd........ppppppppp",
+      "~~~dd...S....ppppppppp",
+      "~~~dd........ppppppppp",
+      "~~~~...P.....pp......^",
+      "~~~~~.......S....P..^^",
+      "~~~~~~~.............~~",
+      "~~~~~~~~~~~.......~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~"
+    ],
+    "legend": {
+      "~": {
+        "asset": "tile.water",
+        "solid": true
+      },
+      ".": {
+        "asset": "tile.sand"
+      },
+      "S": {
+        "asset": "tile.sand",
+        "solid": true
+      },
+      ",": {
+        "asset": "tile.grass"
+      },
+      "p": {
+        "asset": "tile.path",
+        "rate": 0.5
+      },
+      "d": {
+        "asset": "tile.dock",
+        "rate": 0.5
+      },
+      "^": {
+        "asset": "tile.cliff",
+        "solid": true
+      },
+      "P": {
+        "asset": "tile.palm",
+        "solid": true
+      },
+      "f": {
+        "asset": "tile.flowers"
+      }
+    },
+    "decor": [
+      {
+        "id": "sl_beach_tidepool",
+        "asset": "decor.tidepool",
+        "x": 5,
+        "y": 9,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_beach_towel",
+        "asset": "decor.towel",
+        "x": 9,
+        "y": 4,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_beach_rope",
+        "asset": "decor.rope",
+        "x": 4,
+        "y": 6,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_beach_seaweed",
+        "asset": "decor.seaweed",
+        "x": 6,
+        "y": 11,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_beach_pebbles",
+        "asset": "decor.pebbles",
+        "x": 11,
+        "y": 6,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_beach_barrel_n",
+        "asset": "decor.barrel",
+        "x": 17,
+        "y": 2,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_beach_parasol",
+        "asset": "decor.parasol",
+        "x": 7,
+        "y": 3,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_beach_driftwood",
+        "asset": "decor.driftwood",
+        "x": 17,
+        "y": 4,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_beach_sandcastle",
+        "asset": "decor.sandcastle",
+        "x": 8,
+        "y": 7,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_beach_barrel_s",
+        "asset": "decor.barrel",
+        "x": 12,
+        "y": 9,
+        "w": 1,
+        "h": 2
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_sl_beach_east",
+        "x": 21,
+        "y": 6,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "village_second",
+                  "x": 1,
+                  "y": 7,
+                  "dir": "right"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_sl_beach_north",
+        "x": 13,
+        "y": 0,
+        "w": 2,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "meadow_second",
+                  "x": 10,
+                  "y": 12,
+                  "dir": "up"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "village_second": {
+    "name": "Lantern Courtyard",
+    "tileset": "village",
+    "tiles": [
+      "TTTTTT^^^^^^TTTTTT^^TT",
+      "TT,,f,,,,,,,,,,,,,,,TT",
+      "T,,GGG,,,,,,AAAAAAA,,T",
+      "T,,CCC,,GG,,AAAAAAA,,T",
+      "T,,,,,,G,,,,#######,,T",
+      "T,,f,,,,,,,,###D###,,T",
+      "pppppppppppppppp,,,,TT",
+      "pppppppppppppppp,,G,,T",
+      "pppppppppppppp,,,,f,,T",
+      "T,,CCC,,GG,,pp,,GGG,,T",
+      "T,,G,,,,,,,,pp,,,,G,,T",
+      "TT,,,f,,,,pppp,,ww,,TT",
+      "TTT,,,,,,,pppp,,wwwTTT",
+      "TTTTTTTTTTppppTTTTTTTT"
+    ],
+    "legend": {
+      ",": {
+        "asset": "tile.grass"
+      },
+      "G": {
+        "asset": "tile.grass",
+        "solid": true
+      },
+      "p": {
+        "asset": "tile.path",
+        "rate": 0.5
+      },
+      "w": {
+        "asset": "tile.water",
+        "solid": true
+      },
+      "^": {
+        "asset": "tile.cliff",
+        "solid": true
+      },
+      "T": {
+        "asset": "tile.tree",
+        "solid": true
+      },
+      "f": {
+        "asset": "tile.flowers"
+      },
+      "A": {
+        "asset": "tile.roof",
+        "solid": true
+      },
+      "#": {
+        "asset": "tile.wall",
+        "solid": true
+      },
+      "D": {
+        "asset": "tile.door"
+      },
+      "C": {
+        "asset": "tile.counter",
+        "solid": true
+      }
+    },
+    "decor": [
+      {
+        "id": "sl_vil_boathouse",
+        "asset": "decor.boathouse",
+        "x": 12,
+        "y": 2,
+        "w": 7,
+        "h": 4
+      },
+      {
+        "id": "sl_vil_stall",
+        "asset": "decor.stall",
+        "x": 3,
+        "y": 7,
+        "w": 3,
+        "h": 3
+      },
+      {
+        "id": "sl_vil_bed_l",
+        "asset": "decor.flower_bed_left",
+        "x": 3,
+        "y": 2,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_bed_m",
+        "asset": "decor.flower_bed_middle",
+        "x": 4,
+        "y": 2,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_bed_r",
+        "asset": "decor.flower_bed_right",
+        "x": 5,
+        "y": 2,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_bench",
+        "asset": "decor.bench",
+        "x": 8,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_lantern_w",
+        "asset": "decor.lantern_post",
+        "x": 7,
+        "y": 3,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_vil_lantern_e",
+        "asset": "decor.lantern_post",
+        "x": 18,
+        "y": 6,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_vil_well",
+        "asset": "decor.well",
+        "x": 8,
+        "y": 8,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_vil_crate",
+        "asset": "decor.crate",
+        "x": 3,
+        "y": 10,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_fence_l",
+        "asset": "decor.fence_left",
+        "x": 16,
+        "y": 9,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_fence_m",
+        "asset": "decor.fence_middle",
+        "x": 17,
+        "y": 9,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_fence_r",
+        "asset": "decor.fence_right",
+        "x": 18,
+        "y": 9,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_vil_fence_s",
+        "asset": "decor.fence_side",
+        "x": 18,
+        "y": 10,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_sl_village_west",
+        "x": 0,
+        "y": 6,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "beach_second",
+                  "x": 20,
+                  "y": 7,
+                  "dir": "left"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_sl_village_door",
+        "x": 15,
+        "y": 5,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "interior_second",
+                  "x": 3,
+                  "y": 10,
+                  "dir": "up"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_sl_village_south",
+        "x": 10,
+        "y": 13,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "ruins_second",
+                  "x": 10,
+                  "y": 2,
+                  "dir": "down"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "interior_second": {
+    "name": "Shipwright's Loft",
+    "indoor": true,
+    "tileset": "interior",
+    "tiles": [
+      "################",
+      "#FF_FF_F_______#",
+      "#________CCC___#",
+      "#F____________F#",
+      "#____#_________#",
+      "#____#_________#",
+      "#______________#",
+      "#__FF__________#",
+      "#__F______CCC__#",
+      "#_____________F#",
+      "#______________#",
+      "###DD###########"
+    ],
+    "legend": {
+      "#": {
+        "asset": "tile.wall",
+        "solid": true
+      },
+      "_": {
+        "asset": "tile.floor"
+      },
+      "F": {
+        "asset": "tile.floor",
+        "solid": true
+      },
+      "C": {
+        "asset": "tile.counter",
+        "solid": true
+      },
+      "D": {
+        "asset": "tile.door"
+      }
+    },
+    "decor": [
+      {
+        "id": "sl_int_rug",
+        "asset": "decor.rug",
+        "x": 6,
+        "y": 5,
+        "w": 8,
+        "h": 3
+      },
+      {
+        "id": "sl_int_rug_round",
+        "asset": "decor.rug_round",
+        "x": 2,
+        "y": 3,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_int_mat",
+        "asset": "decor.mat",
+        "x": 3,
+        "y": 10,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_int_window_w",
+        "asset": "decor.window",
+        "x": 3,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_porthole_m",
+        "asset": "decor.porthole",
+        "x": 6,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_banner",
+        "asset": "decor.workshop_banner",
+        "x": 8,
+        "y": 0,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "sl_int_porthole_e",
+        "asset": "decor.porthole",
+        "x": 14,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_pillar_w",
+        "asset": "decor.pillar",
+        "x": 0,
+        "y": 2,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_lantern_w",
+        "asset": "decor.lantern",
+        "x": 0,
+        "y": 5,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_pillar_div",
+        "asset": "decor.pillar",
+        "x": 5,
+        "y": 4,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_lantern_div",
+        "asset": "decor.lantern",
+        "x": 5,
+        "y": 5,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_lantern_e",
+        "asset": "decor.lantern",
+        "x": 15,
+        "y": 5,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_pillar_e",
+        "asset": "decor.pillar",
+        "x": 15,
+        "y": 9,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_bookshelf",
+        "asset": "decor.bookshelf",
+        "x": 1,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_int_hearth",
+        "asset": "decor.hearth",
+        "x": 4,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_int_cabinet",
+        "asset": "decor.cabinet",
+        "x": 7,
+        "y": 0,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_int_workbench",
+        "asset": "decor.workbench",
+        "x": 9,
+        "y": 1,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "sl_int_bed",
+        "asset": "decor.bed",
+        "x": 1,
+        "y": 2,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_int_plant_ne",
+        "asset": "decor.plant",
+        "x": 14,
+        "y": 2,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_int_table",
+        "asset": "decor.table",
+        "x": 3,
+        "y": 6,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_int_stool",
+        "asset": "decor.stool",
+        "x": 3,
+        "y": 8,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_int_plant_se",
+        "asset": "decor.plant",
+        "x": 14,
+        "y": 8,
+        "w": 1,
+        "h": 2
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_sl_interior_out",
+        "x": 3,
+        "y": 11,
+        "w": 2,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "village_second",
+                  "x": 15,
+                  "y": 6,
+                  "dir": "down"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "meadow_second": {
+    "name": "Clover Creek",
+    "tileset": "meadow",
+    "tiles": [
+      "^^^^^^TTTTTTwwTTTTTTTT",
+      "^^^R,,,,;;,,ww,,,f,,TT",
+      "^^,,,f,;;;;,ww,,,GG,,T",
+      "^,,GG,,;;;;ww,,f,,,,,T",
+      "^,,,,,,,;;,ww,,,,;;;pT",
+      "^,,,f,,,,,==,,,,;;;;pp",
+      "^,,f,,,,,ww,,,;;;;;;pp",
+      "^,,R,,,,ww,,,G,,;;;ppp",
+      "^,,,,,,ww,,,,GG,,,,,TT",
+      "^,,;;,ww,,,f,,,,,,,,TT",
+      "^,;;;ww,,ppppp,,G,,,TT",
+      "^^;;;ww,,pp,,pp,,,,,TT",
+      "^^^R,ww,,pp,,,f,,,,TTT",
+      "^^^^^wwTTppTTTTTTTTTTT"
+    ],
+    "legend": {
+      ",": {
+        "asset": "tile.grass"
+      },
+      "G": {
+        "asset": "tile.grass",
+        "solid": true
+      },
+      ";": {
+        "asset": "tile.clover"
+      },
+      "p": {
+        "asset": "tile.path",
+        "rate": 0.5
+      },
+      "w": {
+        "asset": "tile.water",
+        "solid": true
+      },
+      "=": {
+        "asset": "tile.bridge",
+        "rate": 0.5
+      },
+      "^": {
+        "asset": "tile.cliff",
+        "solid": true
+      },
+      "T": {
+        "asset": "tile.tree",
+        "solid": true
+      },
+      "R": {
+        "asset": "tile.rock",
+        "solid": true
+      },
+      "f": {
+        "asset": "tile.flowers"
+      }
+    },
+    "decor": [
+      {
+        "id": "sl_mdw_flowers_b",
+        "asset": "decor.flowers_blue",
+        "x": 6,
+        "y": 4,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_flowers_g",
+        "asset": "decor.flowers_gold",
+        "x": 15,
+        "y": 3,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_tall_grass",
+        "asset": "decor.tall_grass",
+        "x": 16,
+        "y": 6,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_mushrooms",
+        "asset": "decor.mushrooms",
+        "x": 3,
+        "y": 9,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_stones",
+        "asset": "decor.stones",
+        "x": 12,
+        "y": 5,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_reeds_n",
+        "asset": "decor.reeds",
+        "x": 12,
+        "y": 1,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_mdw_reeds_s",
+        "asset": "decor.reeds",
+        "x": 7,
+        "y": 8,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_mdw_bush",
+        "asset": "decor.bush",
+        "x": 17,
+        "y": 1,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_mdw_log",
+        "asset": "decor.log",
+        "x": 3,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_stump",
+        "asset": "decor.stump",
+        "x": 13,
+        "y": 7,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_bench",
+        "asset": "decor.bench",
+        "x": 13,
+        "y": 8,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_mdw_berry",
+        "asset": "decor.berry_bush",
+        "x": 16,
+        "y": 10,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_sl_meadow_south",
+        "x": 9,
+        "y": 13,
+        "w": 2,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "beach_second",
+                  "x": 13,
+                  "y": 1,
+                  "dir": "down"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_sl_meadow_east",
+        "x": 21,
+        "y": 5,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "ruins_second",
+                  "x": 1,
+                  "y": 6,
+                  "dir": "right"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "ruins_second": {
+    "name": "Sunken Sanctuary",
+    "tileset": "ruins",
+    "tiles": [
+      "^^^^^^^TTmmmmTT^^^^^^^",
+      "^^^^ww,,,mmmm,,MMMww^^",
+      "^^^w,,**mmmmmmmMmM,w^^",
+      "^^w,,***mmmmmmm****,w^",
+      "^^w,M***mm**mmm**M**,T",
+      "mmm*****mmmmmmm*****mT",
+      "mmm,,**MmmmmmmmM**,,mT",
+      "mmm,,***mmmmmmm***,,mT",
+      "^^w,,G**mm**mmm**GG,w^",
+      "^^ww,,,,mmmmmmm,,,,ww^",
+      "^^^ww,GGmmmmmmm,G,ww^^",
+      "^^^^www,,mmmmm,,www^^^",
+      "^^^^^^wwwwwwwwwww^^^^^",
+      "^^^^^^^^^^^^^^^^^^^^^^"
+    ],
+    "legend": {
+      ",": {
+        "asset": "tile.grass"
+      },
+      "G": {
+        "asset": "tile.grass",
+        "solid": true
+      },
+      "m": {
+        "asset": "tile.marble",
+        "rate": 0.5
+      },
+      "M": {
+        "asset": "tile.marble",
+        "solid": true
+      },
+      "*": {
+        "asset": "tile.petals"
+      },
+      "w": {
+        "asset": "tile.water",
+        "solid": true
+      },
+      "^": {
+        "asset": "tile.cliff",
+        "solid": true
+      },
+      "T": {
+        "asset": "tile.tree",
+        "solid": true
+      }
+    },
+    "decor": [
+      {
+        "id": "sl_rui_steps_n",
+        "asset": "decor.steps",
+        "x": 10,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_rui_steps_s",
+        "asset": "decor.steps",
+        "x": 10,
+        "y": 9,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_rui_cracks",
+        "asset": "decor.cracks",
+        "x": 9,
+        "y": 6,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_rui_moss",
+        "asset": "decor.moss",
+        "x": 13,
+        "y": 5,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_rui_rubble",
+        "asset": "decor.rubble",
+        "x": 8,
+        "y": 9,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "sl_rui_arch",
+        "asset": "decor.arch",
+        "x": 15,
+        "y": 0,
+        "w": 3,
+        "h": 3
+      },
+      {
+        "id": "sl_rui_brazier_nw",
+        "asset": "decor.brazier",
+        "x": 4,
+        "y": 3,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_rui_urn_ne",
+        "asset": "decor.urn",
+        "x": 17,
+        "y": 3,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_rui_column_w",
+        "asset": "decor.column",
+        "x": 7,
+        "y": 4,
+        "w": 1,
+        "h": 3
+      },
+      {
+        "id": "sl_rui_col_broken_e",
+        "asset": "decor.column_broken",
+        "x": 15,
+        "y": 5,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_rui_col_broken_w",
+        "asset": "decor.column_broken",
+        "x": 5,
+        "y": 7,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "sl_rui_ruin_wall",
+        "asset": "decor.ruin_wall",
+        "x": 17,
+        "y": 7,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "sl_rui_fallen",
+        "asset": "decor.fallen_column",
+        "x": 6,
+        "y": 10,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sl_rui_brazier_se",
+        "asset": "decor.brazier",
+        "x": 16,
+        "y": 9,
+        "w": 1,
+        "h": 2
+      }
+    ],
+    "entities": [
+      {
+        "id": "exit_sl_ruins_north",
+        "x": 9,
+        "y": 0,
+        "w": 4,
+        "h": 1,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "village_second",
+                  "x": 11,
+                  "y": 12,
+                  "dir": "up"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit_sl_ruins_west",
+        "x": 0,
+        "y": 5,
+        "w": 1,
+        "h": 3,
+        "solid": false,
+        "touch": [
+          {
+            "steps": [
+              {
+                "t": "travel",
+                "to": {
+                  "map": "meadow_second",
+                  "x": 20,
+                  "y": 6,
+                  "dir": "left"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

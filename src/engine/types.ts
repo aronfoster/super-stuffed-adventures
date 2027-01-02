@@ -172,6 +172,8 @@ export interface MapDef {
   /** Equal-length ASCII rows. Each character is a key of `legend`. */
   tiles: string[];
   legend: Record<string, TileDef>;
+  /** Pictures on the ground, in paint order. Leave it out and the renderer may choose its own. An empty list shows none. */
+  decor?: DecorDef[];
   entities: EntityDef[];
   /** Random battles. The first zone whose condition holds is used. No match means no battles. */
   wild?: WildZone[];
@@ -182,6 +184,15 @@ export interface TileDef {
   solid?: boolean;
   /** Danger per tile length, also used by road-preferring routes. Defaults to 1. */
   rate?: 0.5 | 1;
+}
+
+/** Only a picture. Tiles and entities decide where people walk and what they can use. */
+export interface DecorDef {
+  /** Unique across the whole game, among decorations and entities. */
+  id: Id;
+  asset: AssetKey;
+  /** Box in tiles, from its top left. */
+  x: number; y: number; w: number; h: number;
 }
 
 export interface WildZone {
@@ -387,7 +398,7 @@ export type Mode =
 export interface GameView {
   mode: Mode;
   danger: { level: 'calm' | 'rising' | 'near'; rate: 0 | 0.5 | 1 } | null;
-  map: { id: Id; name: string; indoor: boolean; outside?: string; tileset?: string; width: number; height: number; tiles: string[]; legend: Record<string, TileDef> };
+  map: { id: Id; name: string; indoor: boolean; outside?: string; tileset?: string; width: number; height: number; tiles: string[]; legend: Record<string, TileDef>; decor?: DecorDef[] };
   player: { x: number; y: number; dir: Dir; asset: AssetKey };
   entities: EntityView[];
   backdrop: AssetKey | null;

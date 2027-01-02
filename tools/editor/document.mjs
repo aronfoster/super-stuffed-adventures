@@ -7,6 +7,7 @@ import { checkData, Game, newGame } from '../../src/engine/index.ts'
 import { covers, distanceTo, hasDirectTravel, isSolid, walkable } from '../../src/engine/rules.ts'
 import { patchJson } from './json.mjs'
 import { legendOf, tilesets } from './tilesets.mjs'
+import { decorArt, kitKey } from '../../src/art/lotus/kits.ts'
 import { isLotusOutside } from '../../src/art/lotus/lotusEnvironment.ts'
 import { exitArrowDir } from '../../src/art/lotus/world.ts'
 
@@ -78,6 +79,12 @@ function checkRoom(room, where) {
         checkWhen(branch.when, path)
         checkSteps(branch.steps, `${path}.steps`)
       }
+    }
+  }
+  if (room.decor !== undefined) {
+    for (const [i, d] of records(room.decor, `${where}.decor`).entries()) {
+      const here = `${where}.decor[${i}]`
+      if (typeof d.id !== 'string' || typeof d.asset !== 'string' || ![d.x, d.y, d.w, d.h].every(Number.isInteger)) malformed(here)
     }
   }
   if (room.wild !== undefined) for (const zone of records(room.wild, `${where}.wild`)) {
@@ -355,6 +362,32 @@ function access(map, landings) {
   }
 }
 
+/**
+ * Open ground that a change cuts off from ground it was joined to, or undefined. Scenery that comes and goes is tried
+ * both away and in place, so ground behind a story gate counts too. Islands that no exit reaches are left alone.
+ */
+export function newlyCutOff(before, after) {
+  const walk = (map, shut) => {
+    const fixed = new Set(map.entities.filter(e => isSolid(e) && (shut || !e.when)).flatMap(e => [...footprint(map, e)]))
+    const open = (x, y) => {
+      const tile = map.legend[map.tiles[y]?.[x]]
+      return !!tile && !tile.solid && !fixed.has(`${x},${y}`)
+    }
+    return areasOf(map, open)
+  }
+  const exits = before.entities.filter(e => e.touch).flatMap(e => [...footprint(before, e)])
+  const used = new Set(walk(before, false).filter(area => !exits.length || exits.some(key => area.has(key))).flatMap(area => [...area]))
+  for (const shut of [false, true]) {
+    const now = walk(after, shut)
+    for (const area of walk(before, shut)) {
+      const parts = now.map(part => [...part].filter(key => area.has(key) && used.has(key))).filter(part => part.length)
+      if (parts.length < 2) continue
+      const [x, y] = parts.sort((a, b) => a.length - b.length)[0][0].split(',').map(Number)
+      return { x, y }
+    }
+  }
+}
+
 /** Only warn for areas entered by a reachable exit. Keep one actual landing to point to in each. */
 function trappedArrivals(areas, start) {
   const home = areas.get(start)
@@ -374,6 +407,22 @@ function trappedArrivals(areas, start) {
   return [...arrivals].filter(([area]) => !back.has(area)).map(([, to]) => to)
 }
 
+/** Bottom-row tiles of a standing decoration that Baba can still walk through. */
+export function standingWalkable(map, d) {
+  const art = Object.hasOwn(decorArt, d?.asset) ? decorArt[d.asset] : null
+  if (!art || art.flat) return []
+  const y = d.y + (d.h ?? 1) - 1
+  const row = map?.tiles?.[y]
+  if (typeof row !== 'string') return []
+  const cells = []
+  for (let x = d.x; x < d.x + (d.w ?? 1); x++) {
+    if (art.open?.includes(x - d.x)) continue
+    const tile = map.legend?.[row[x]]
+    if (!tile || (!tile.solid && tile.asset !== 'tile.door')) cells.push({ x, y })
+  }
+  return cells
+}
+
 /** Everything that would break the game or strand something, in plain words. */
 export function findProblems(files) {
   const data = gameData(files)
@@ -382,8 +431,13 @@ export function findProblems(files) {
     problems.push(...checkData(data))
     const entries = arrivalsByRoom(data)
     for (const [id, map] of Object.entries(data.maps)) {
-      if (map.tileset !== undefined && !Object.hasOwn(tilesets, map.tileset)) problems.push(`map ${id}: there is no tileset "${map.tileset}". Choose one in Room settings`)
+      if (map.tileset !== undefined && !kitKey(map.tileset)) problems.push(`map ${id}: there is no tileset "${map.tileset}". Choose one in Room settings`)
       if (map.outside !== undefined && !isLotusOutside(map.outside)) problems.push(`map ${id}: there is no outside terrain "${map.outside}". Choose one in Room settings`)
+      for (const d of map.decor ?? []) {
+        if (typeof d.asset === 'string' && d.asset && !Object.hasOwn(decorArt, d.asset)) {
+          problems.push(`map ${id} decor ${d.id}: there is no decoration "${d.asset}". Choose another picture or delete it in Objects`)
+        }
+      }
       if (!entries.has(id)) continue // A new room with no way in yet.
       const { reach, loosely } = access(map, entries.get(id))
       for (const e of map.entities) {
@@ -415,7 +469,7 @@ export function findNotes(files) {
   }
   for (const [id, scene] of Object.entries(data.scenes)) walk(scene, `scene ${id}`)
   if (!Object.values(data.maps).some(map => map.indoor)) {
-    notes.push(`No room is indoors, and the game needs at least one. Choose ${tilesets.teahouse_interior.name} as a room's tileset`)
+    notes.push(`No room is indoors, and the game needs at least one. Choose ${tilesets.interior.name} as a room's tileset`)
   }
   const connected = connectedRooms(data.maps)
   const entries = arrivalsByRoom(data)
@@ -438,6 +492,22 @@ export function findNotes(files) {
       walk([e.use, e.touch], where)
       if (e.touch && reach(e) && !loose(e.x, e.y)) {
         notes.push(`${where}: this exit still works, but npm test needs its first tile open (column ${e.x}, row ${e.y})`)
+      }
+    }
+    for (const d of map.decor ?? []) {
+      const art = Object.hasOwn(decorArt, d.asset) ? decorArt[d.asset] : null
+      if (!art) continue
+      const where = `map ${id} decor ${d.id}`
+      if (d.w !== art.tiles[0] && !art.resize) {
+        notes.push(`${where}: ${art.label} keeps its width of ${art.tiles[0]} tiles. npm test and the build fail until you choose its picture again in Objects`)
+      }
+      if (d.h !== art.tiles[1] && art.resize !== 'both') {
+        notes.push(`${where}: ${art.label} keeps its height of ${art.tiles[1]} tiles. npm test and the build fail until you choose its picture again in Objects`)
+      }
+      const open = standingWalkable(map, d)
+      if (open.length) {
+        const first = open[0]
+        notes.push(`${where}: ${art.label} stands on walkable ground at column ${first.x}, row ${first.y}. npm test and the build fail until it is blocked. Select it in Objects and choose Block ground under it`)
       }
     }
   }
@@ -572,7 +642,7 @@ export function connectRooms(files, { from, x, y, to }) {
   const [door] = exitSpots(files, to).sort((a, b) => far(a) - far(b))
   if (!door) throw new Error(`${map.name} has no free ground for an exit.`)
 
-  const taken = new Set(Object.values(maps).flatMap(({ entities }) => entities.map(e => e.id)))
+  const taken = new Set(Object.values(maps).flatMap(({ entities, decor = [] }) => [...entities, ...decor].map(e => e.id)))
   const exit = (room, spot, target, { x, y, dir }) => {
     let id = `exit_${room}_to_${target}`
     for (let n = 2; taken.has(id); n++) id = `exit_${room}_to_${target}_${n}`
@@ -611,13 +681,13 @@ export function addRoom(files, { name, width, height, tileset, fill, from, x, y 
   const legend = legendOf(tileset)
   if (!Object.hasOwn(legend, fill) || legend[fill].solid) throw new Error('Choose a ground tile that can be walked on.')
 
-  const taken = new Set([...Object.keys(maps), ...Object.values(maps).flatMap(map => map.entities.map(e => e.id))])
+  const taken = new Set([...Object.keys(maps), ...Object.values(maps).flatMap(({ entities, decor = [] }) => [...entities, ...decor].map(e => e.id))])
   const slug = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'new'
   const stem = `room_${slug}`
   let id = stem
   for (let n = 2; taken.has(id); n++) id = `${stem}_${n}`
 
-  maps[id] = { name, ...(indoor && { indoor }), tileset, tiles: Array(height).fill(fill.repeat(width)), legend, entities: [] }
+  maps[id] = { name, ...(indoor && { indoor }), tileset, tiles: Array(height).fill(fill.repeat(width)), legend, decor: [], entities: [] }
   if (from) connectRooms(files, { from, x, y, to: id })
   return id
 }
@@ -634,6 +704,11 @@ export function resizeRoom(files, roomId, { width, height, fill }) {
   if (!Object.hasOwn(map.legend, fill)) throw new Error('Choose a tile for the new space.')
   const lost = map.entities.find(e => e.x + (e.w ?? 1) > width || e.y + (e.h ?? 1) > height)
   if (lost) throw new Error(`That would cut off ${lost.name || lost.id} at column ${lost.x}, row ${lost.y}. Move it first.`)
+  const lostDecor = (map.decor ?? []).find(d => d.x + (d.w ?? 1) > width || d.y + (d.h ?? 1) > height)
+  if (lostDecor) {
+    const label = decorArt[lostDecor.asset]?.label ?? lostDecor.id
+    throw new Error(`That would cut off ${label} at column ${lostDecor.x}, row ${lostDecor.y}. Move or remove it first.`)
+  }
   const landing = arrivals(gameData(files), roomId).find(to => to.x >= width || to.y >= height)
   if (landing) throw new Error(`That would cut off column ${landing.x}, row ${landing.y}, where people arrive.`)
   // Moving an edge can turn an automatic arrow. Pin only the ones that would turn.
