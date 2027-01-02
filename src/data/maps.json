@@ -10,12 +10,12 @@
       "^T,,,,P,,,,pppp,,,,f,,,,R^",
       "^T,,,,,,,,,ppppp,,,,,,,,^R",
       "^R,,f,,,,..pppppG....,,P^^",
-      "^RR......ppppppp...SS.P.^^",
+      "^RR......ppppppp...SS..P^^",
       "~RR.....ppppppppp......P~~",
       "~~......pppppppp........~~",
       "~~........ppppp..S.....~~~",
-      "~~~..SSP..SddddS..P...~~~~",
-      "~~~~.....R.dddd.R....~~~~~",
+      "~~~..SSP..SddddS......~~~~",
+      "~~~~.....R.dddd.R..P.~~~~~",
       "~~~~~~.....dddd....~~~~~~~",
       "~~~~~~~~~..~~~~...~~~~~~~~",
       "~~~~~~~~~~~~~~~~~~~~~~~~~~",
@@ -435,23 +435,23 @@
     "tileset": "village",
     "tiles": [
       "TTTTTTT^^^^^pppp^^^^^TTTTTTT",
-      "TTT,,,^^^,,fppppf,,www,,,TTT",
+      "TTT,,,^^^,,fppppf,,wwwwwwTTT",
       "TT,,P,,,f,,,pppp,,ww,,,ww,TT",
       "T,,T,AAAAAAApppp,,w,,f,,w,,T",
       "T,,,,AAAAAAApppp,,w,,,,,w,,T",
       "T,,G,#######pppp,,ww==www,,T",
       "T,,,,###D###pppp,,ww==ww,,,T",
-      "T,GGG,,,p,,,pppp,,G,pp,GG,,T",
+      "T,GGG,,,p,,,pppp,G,,pp,GG,,T",
       "T,,,,,,,pppppppppppppp,,,,,T",
       "pppppppppppppppppppppppp,,,T",
       "pppppppppppppppppppppppp,,,T",
       "ppppppppppppppppp,GGG,,GGG,T",
-      "T,,,f,,,,f,,pppp,,f,,,f,,G,T",
+      "T,,,f,,,,,,,pppp,,,,,,f,,G,T",
       "T,,G,CCC,G,,pppp,,G,,f,,,G,T",
-      "T,,T,,,,,,,,pppp,,T,f,,P,G,T",
+      "T,,T,,,,,,,,pppp,,,,f,,P,G,T",
       "T,,f,,,f,,GGpppp,,GG,f,,,G,T",
-      "TT,,P,GG,,,,pppp,,T,,GGG,,TT",
-      "TTT,,,,,,f,,pppp,f,,,,,,,,TT",
+      "TT,,P,GG,,,,pppp,,,,,GGG,,TT",
+      "TTT,,,,,,f,,pppp,fT,,,,,,,TT",
       "TTTTT,,,,T,,pppp,,T,,,,TTTTT",
       "TTTTTTTTTTTTppppTTTTTTTTTTTT"
     ],
@@ -566,7 +566,7 @@
       {
         "id": "village_lantern_pond",
         "asset": "decor.lantern_post",
-        "x": 18,
+        "x": 17,
         "y": 6,
         "w": 1,
         "h": 2
@@ -1204,8 +1204,8 @@
       "##############",
       "#_________FF_#",
       "#FCCC________#",
-      "#____________#",
       "#___________F#",
+      "#____________#",
       "#____________#",
       "#____________#",
       "#FFF_________#",
@@ -1406,7 +1406,7 @@
         "id": "boathouse_plant_ne",
         "asset": "decor.plant",
         "x": 12,
-        "y": 3,
+        "y": 2,
         "w": 1,
         "h": 2
       },
@@ -1729,8 +1729,8 @@
       "^,,;;;,,,==,,,ppp,,,;;;,,,,T",
       "^,,;;;;,ww,,,,,pp,,;;;;;,,,T",
       "^,,f,,,,ww,,f,,,p,,;;;;,,,TT",
-      "^^R,,,,ww,,,GG,,pp,,,;;,,TTT",
-      "^^^RR,,ww,,,,T,,,T,,G,,,TTTT",
+      "^^R,,,,ww,,,GG,,pp,,G;;,,TTT",
+      "^^^RR,,ww,,,,,,,,T,,,,,,TTTT",
       "^^^^^^^wwTTTTTTTTTTTTTTTTTTT"
     ],
     "legend": {
@@ -1937,7 +1937,7 @@
         "id": "meadow_berry_se",
         "asset": "decor.berry_bush",
         "x": 20,
-        "y": 18,
+        "y": 17,
         "w": 1,
         "h": 1
       }
@@ -2486,8 +2486,8 @@
       "^^Tww,,G,mmmmmmM,,,wwT^^",
       "^^T,,f,,,mmmmmm,,,f,,T^^",
       "^T,,GG,,,mmmmmm,,GG,,,T^",
-      "^T,,,,,,,,mmmm,,,,,,,,T^",
-      "^^T,,G,,,mmmmmm,,,,G,T^^",
+      "^T,,,,,,,,mmmm,,,,,G,,T^",
+      "^^T,,,G,,mmmmmm,,,,,,T^^",
       "^^^TT,,,,mmmmmm,,,,TT^^^",
       "^^^^^TTTTTmmmmTTTTT^^^^^"
     ],
@@ -2694,7 +2694,7 @@
       {
         "id": "grove_col_broken_sw",
         "asset": "decor.column_broken",
-        "x": 5,
+        "x": 6,
         "y": 18,
         "w": 1,
         "h": 2
@@ -2703,7 +2703,7 @@
         "id": "grove_col_se",
         "asset": "decor.column",
         "x": 19,
-        "y": 17,
+        "y": 16,
         "w": 1,
         "h": 3
       }

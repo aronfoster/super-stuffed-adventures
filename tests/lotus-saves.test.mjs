@@ -61,6 +61,19 @@ test('a save on every old tile opens in the same room, on open ground, on the sa
   }
 })
 
+test('every open tile can be walked to once the gates are open, and the pond chest needs its bridge', () => {
+  const state = { ...lotusState(), flags: stages[2] }
+  for (const id of Object.keys(firstRooms)) {
+    const map = data.maps[id], reached = wayOut(map, state)
+    assert.deepEqual(openTiles(map).filter(([x, y]) => walkable(map, state, x, y) && !reached.has(`${x},${y}`)), [], id)
+  }
+  const village = structuredClone(data.maps.lotus_village)
+  const chest = village.entities.find(e => e.id === 'chest_village_pond')
+  assert.ok(wayOut(village, state).has(`${chest.x},${chest.y + 1}`))
+  Object.values(village.legend).find(tile => tile.asset === 'tile.bridge').solid = true
+  assert.ok(!wayOut(village, state).has(`${chest.x},${chest.y + 1}`))
+})
+
 test('a blocked save moves to the nearest open tile, clear of exits and people', () => {
   const changed = structuredClone(data)
   const cove = changed.maps.harbor_cove
