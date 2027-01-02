@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  BRUSH_SIZES, applyCells, arrivals, blocksWalking, brushCells, commitCells, createStroke, entitiesAt, entityKind, extendStroke,
+  BRUSH_SIZES, applyCells, arrivals, blocksWalking, brushCells, commitCells, createStroke, decorAt, entitiesAt, entityKind, extendStroke,
   findTravel, floodCells, groupByFootprint, legendEntries, lineCells, mapSize, mount,
   previewTiles, swatchTerrainView, terrainView, tileInfo, tileLabel,
 } from '../tools/editor/tiles.mjs'
@@ -202,27 +202,35 @@ test('128x128 synthetic room paints and fills cleanly in one stroke', () => {
   assert.equal(floodCells(map.tiles, 0, 0).length, n)
 })
 
-test('legendEntries respects active api.palette order and terrain views forward tileset and outside', () => {
+test('legendEntries respects active api.palette order and terrain views forward tileset, outside and decor', () => {
+  const decor = [{ id: 'decor_test_rug', asset: 'decor.rug', x: 1, y: 1, w: 3, h: 2 }]
   const map = {
     ...world().maps.alpha,
-    tileset: 'lotus_grove',
+    tileset: 'ruins',
     outside: 'grass',
+    decor,
   }
   const active = legendEntries(map, ['p', ',', 'p', 'missing'])
   assert.deepEqual(active.map(e => e.char), ['p', ','])
   assert.deepEqual(active.map(e => e.count), [2, 3])
+  assert.deepEqual(decorAt(map, 2, 2).map(d => d.id), ['decor_test_rug'])
+  assert.deepEqual(decorAt(map, 0, 0), [])
 
   const view = terrainView(map)
-  assert.equal(view.tileset, 'lotus_grove')
+  assert.equal(view.tileset, 'ruins')
   assert.equal(view.outside, 'grass')
   assert.equal(view.indoor, false)
+  assert.equal(view.decor, decor)
 
   const mini = swatchTerrainView(map, ',')
-  assert.equal(mini.tileset, 'lotus_grove')
+  assert.equal(mini.tileset, 'ruins')
   assert.equal(mini.outside, 'grass')
   assert.deepEqual(mini.tiles, [',,,', ',,,', ',,,'])
+  assert.deepEqual(mini.decor, [], 'explicit-decor rooms render clean swatches without legacy inference')
 
   const plain = terrainView(world().maps.alpha)
   assert.equal('tileset' in plain, false)
   assert.equal('outside' in plain, false)
+  assert.equal('decor' in plain, false, 'legacy rooms omit decor so legacy inference stays active')
+  assert.equal('decor' in swatchTerrainView(world().maps.alpha, ','), false)
 })

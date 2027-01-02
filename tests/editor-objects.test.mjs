@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { sprite } from '../src/art/lotus/characters.ts'
+import { decorArt, legacyDecor } from '../src/art/lotus/kits.ts'
 import { findProblems } from '../tools/editor/document.mjs'
 import {
-  addExit, addObject, autoArrow, deleteBlocks, objectKind, objectsAt, placeObjects, setArrow, setDestination, setSolid, SPRITES, travels, tryChange, versionsOf,
+  addDecor, addExit, addObject, autoArrow, decorAt, decorGroups, decorLabel, deleteBlocks, moveDecorOrder, objectKind, objectsAt, placeDecor, placeObjects, removeDecor, setArrow, setDecorAsset, setDestination, setSolid, SPRITES, travels, tryChange, versionsOf,
 } from '../tools/editor/objects.mjs'
 
 const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, JSON.parse(readFileSync(`src/data/${name}.json`, 'utf8'))]))
@@ -203,4 +204,64 @@ test('objects the story needs cannot be deleted, and others can', () => {
   const id = addObject(all, 'zz_yard', { kind: 'chest', asset: 'chest.closed', name: 'Last Chest', x: 3, y: 7 })
   find(all, 'zz_yard', id).chest.items = { [item]: 1 }
   assert.match(tryChange(all, copy => { find(copy, 'zz_yard', id).chest.items = {} }).join(), /nothing else gives it/)
+})
+
+test('decorations can be added, overlap entities, move, resize per art rules, reorder and delete', () => {
+  const all = files()
+  all.maps.zz_yard.decor = []
+  const groups = decorGroups(all.maps.zz_yard)
+  assert.equal(groups[0].id, 'meadow', 'current room kit appears first')
+  assert.equal(new Set(groups.flatMap(g => g.assets)).size, Object.keys(decorArt).length, 'every decoration is offered')
+
+  // A rug can sit directly under entities and arrivals without blocking anything.
+  const rugId = addDecor(all, 'zz_yard', { asset: 'decor.rug', x: 2, y: 4 })
+  assert.match(rugId, /^decor_zz_yard_rug/)
+  const rug = all.maps.zz_yard.decor.find(d => d.id === rugId)
+  assert.deepEqual(rug, { id: rugId, asset: 'decor.rug', x: 2, y: 4, w: 8, h: 3 })
+  assert.equal(decorLabel(rug), 'Compass rug')
+  assert.deepEqual(findProblems(all), [])
+
+  // Resize rules: 'both' allows width & height, 'width' allows width only, absent keeps fixed size.
+  placeDecor(all, 'zz_yard', rugId, { x: 1, y: 2, w: 5, h: 2 })
+  assert.deepEqual([rug.x, rug.y, rug.w, rug.h], [1, 2, 5, 2])
+  const benchId = addDecor(all, 'zz_yard', { asset: 'decor.workbench', x: 2, y: 2 })
+  placeDecor(all, 'zz_yard', benchId, { w: 5 })
+  assert.equal(all.maps.zz_yard.decor.find(d => d.id === benchId).w, 5)
+  assert.throws(() => placeDecor(all, 'zz_yard', benchId, { h: 3 }), /height stays 2/)
+  const barrelId = addDecor(all, 'zz_yard', { asset: 'decor.barrel', x: 2, y: 2 })
+  assert.throws(() => placeDecor(all, 'zz_yard', barrelId, { w: 2 }), /keeps its 1 by 2 size/)
+  assert.throws(() => placeDecor(all, 'zz_yard', barrelId, { x: 99 }), /does not fit/)
+  assert.throws(() => addDecor(all, 'zz_yard', { asset: 'decor.bogus', x: 1, y: 1 }), /Choose a decoration/)
+
+  // Front-first hit testing and draw-order changes.
+  assert.deepEqual(decorAt(all.maps.zz_yard, 2, 3).map(d => d.id), [barrelId, benchId, rugId])
+  assert.equal(moveDecorOrder(all, 'zz_yard', barrelId, -1), true)
+  assert.deepEqual(decorAt(all.maps.zz_yard, 2, 3).map(d => d.id), [benchId, barrelId, rugId])
+
+  // Changing picture snaps to the new natural size and checks bounds.
+  setDecorAsset(all, 'zz_yard', barrelId, 'decor.towel')
+  assert.deepEqual(all.maps.zz_yard.decor.find(d => d.id === barrelId), { id: barrelId, asset: 'decor.towel', x: 2, y: 2, w: 1, h: 2 })
+  placeDecor(all, 'zz_yard', barrelId, { x: 11, y: 8 })
+  assert.throws(() => setDecorAsset(all, 'zz_yard', barrelId, 'decor.rug'), /does not fit/)
+
+  removeDecor(all, 'zz_yard', barrelId)
+  assert.equal(all.maps.zz_yard.decor.some(d => d.id === barrelId), false)
+  assert.deepEqual(findProblems(all), [])
+})
+
+test('adding the first decoration to a legacy room preserves its automatic decorations', () => {
+  const all = structuredClone(shipped)
+  delete all.maps.teahouse_interior.decor
+  const expectedLegacy = legacyDecor(all.maps.teahouse_interior, 'teahouse_interior')
+  assert.ok(expectedLegacy.length > 0)
+
+  // A refused placement must not materialize map.decor.
+  assert.throws(() => addDecor(all, 'teahouse_interior', { asset: 'decor.mat', x: 99, y: 1 }), /does not fit/)
+  assert.equal(all.maps.teahouse_interior.decor, undefined)
+
+  const id = addDecor(all, 'teahouse_interior', { asset: 'decor.mat', x: 5, y: 7 })
+  assert.equal(all.maps.teahouse_interior.decor.length, expectedLegacy.length + 1)
+  assert.equal(all.maps.teahouse_interior.decor.some(d => d.asset === 'decor.rug'), true)
+  assert.equal(all.maps.teahouse_interior.decor.at(-1).id, id)
+  assert.deepEqual(findProblems(all), [])
 })

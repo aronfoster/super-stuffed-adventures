@@ -13,19 +13,21 @@
  *   api.showObjects?(entityId)            switch to Objects tab focusing entityId
  */
 
+import { decorArt, SHEETS } from '../../src/art/lotus/kits.ts'
 import { exitArrowDir, exitArrowTurn } from '../../src/art/lotus/world.ts'
 import { mountObjects } from './objects.mjs'
 
 export const TILE = 16
 /** Art pixels drawn around the room so tree crowns and the shoreline stay visible. */
 const PAD = 16
+/** Maximum room tile count for live full-border preview while dragging a brush stroke. */
+const LIVE_BORDER_MAX_TILES = 2500
 export const ZOOM_STEPS = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8]
 const MIN_ZOOM = 0.125
 const MAX_ZOOM = 10
 export const BRUSH_SIZES = [1, 3, 5, 7]
 const RULER_TOP = 22
 const RULER_LEFT = 30
-const SHEETS = ['environment', 'edges', 'scenery', 'village', 'field', 'party', 'villagers', 'props', 'enemies', 'boss']
 const FONT = "'Avenir Next', 'Nunito Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
 const ARROW_GLYPHS = { up: '↑', right: '→', down: '↓', left: '←' }
 const cellKey = (x, y) => y * 65536 + x
@@ -51,6 +53,7 @@ const KINDS = {
   chest: { label: 'Chest', color: '#a0522d' },
   prop: { label: 'Object', color: '#2f6f4f' },
   person: { label: 'Character', color: '#0f6f7c' },
+  decor: { label: 'Decoration', color: '#7a542e' },
 }
 
 // ---------------------------------------------------------------- pure helpers (tested without a DOM)
@@ -92,7 +95,7 @@ export function legendEntries(map, activeChars) {
   return chars.map(char => ({ ...tileInfo(map, char), count: counts.get(char) ?? 0 }))
 }
 
-/** Map view matching runtime `buildView`, forwarding optional tileset and outside settings. */
+/** Map view matching runtime `buildView`, forwarding optional tileset, outside and decor settings. */
 export function terrainView(map, tiles = map?.tiles) {
   const rows = Array.isArray(tiles) ? tiles : []
   const { width, height } = mapSize({ tiles: rows })
@@ -104,6 +107,7 @@ export function terrainView(map, tiles = map?.tiles) {
     indoor: !!map?.indoor,
     ...(map?.tileset !== undefined && { tileset: map.tileset }),
     ...(map?.outside !== undefined && { outside: map.outside }),
+    ...(map?.decor !== undefined && { decor: map.decor }),
   }
 }
 
@@ -118,6 +122,7 @@ export function swatchTerrainView(map, char) {
     indoor: !!map?.indoor,
     ...(map?.tileset !== undefined && { tileset: map.tileset }),
     ...(map?.outside !== undefined && { outside: map.outside }),
+    ...(map?.decor !== undefined && { decor: [] }),
   }
 }
 
@@ -286,6 +291,10 @@ export function entitiesAt(map, x, y) {
   return (map?.entities ?? []).filter(e => coversCell(e, x, y))
 }
 
+export function decorAt(map, x, y) {
+  return (map?.decor ?? []).filter(d => coversCell(d, x, y))
+}
+
 /** Mirrors the engine default: solid when it has art and no walk-on trigger. */
 export function blocksWalking(e) {
   return e.solid ?? (!!e.asset && !e.touch)
@@ -385,6 +394,7 @@ function loadArt() {
       }))
       loadedArt = {
         terrain: environment.terrain,
+        drawDecor: environment.drawDecor,
         fixture: environment.fixture,
         drawSprite: characters.drawSprite,
         sprite: characters.sprite,
@@ -487,6 +497,8 @@ export function mount(root, api, { objects = false, entityId } = {}) {
   const missingSprites = new Set()
   const swatchArt = new Map()
   const baseCanvas = document.createElement('canvas')
+  const strokeCanvas = document.createElement('canvas')
+  let strokePreviewKey = ''
   let baseDirty = true
   let hatch = null
 
@@ -584,7 +596,7 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     const chars = api.palette()
     return Array.isArray(chars) ? chars : null
   }
-  const selectedEntityId = () => (objectsMode ? objectsPanel?.selection?.() ?? null : state.selection?.entityId ?? null)
+  const selectedEntityId = () => (objectsMode ? objectsPanel?.selection?.() ?? null : state.selection?.entityId ?? state.selection?.decorId ?? null)
 
   function readTheme() {
     const css = getComputedStyle(el)
@@ -627,30 +639,16 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     }
   }
 
-  function buildBase() {
-    baseDirty = false
-    tilesVersion++
-    fillCache = null
-    missingSprites.clear()
-    unknownCells = []
-    const map = room()
-    if (!map) { shownTiles = []; baseCanvas.width = baseCanvas.height = 1; return }
-    const view = terrainView(map, map.tiles)
+  function renderTerrainCanvas(target, map, tiles, recordMissing) {
+    const view = terrainView(map, tiles)
     const { width, height } = view
-    shownTiles = view.tiles
-    for (let y = 0; y < height; y++) {
-      const row = shownTiles[y] ?? ''
-      for (let x = 0; x < width; x++) {
-        if (!Object.hasOwn(view.legend, row[x])) unknownCells.push([x, y])
-      }
-    }
-    baseCanvas.width = Math.max(1, width * TILE + PAD * 2)
-    baseCanvas.height = Math.max(1, height * TILE + PAD * 2)
-    const ctx = baseCanvas.getContext('2d')
-    const p = { canvas: baseCanvas, ctx }
+    target.width = Math.max(1, width * TILE + PAD * 2)
+    target.height = Math.max(1, height * TILE + PAD * 2)
+    const ctx = target.getContext('2d')
+    const p = { canvas: target, ctx }
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.imageSmoothingEnabled = false
-    ctx.clearRect(0, 0, baseCanvas.width, baseCanvas.height)
+    ctx.clearRect(0, 0, target.width, target.height)
     ctx.setTransform(1, 0, 0, 1, PAD, PAD)
     let drewArt = false
     if (art) {
@@ -677,12 +675,12 @@ export function mount(root, api, { objects = false, entityId } = {}) {
           ctx.save()
           ctx.translate(x, y - f.h * TILE / 2)
           ctx.rotate(turn * Math.PI / 2)
-          try { art.fixture(p, art.sheets.village, 'arrow', -8, -8) } catch { missingSprites.add(e.id) }
+          try { art.fixture(p, art.sheets.village, 'arrow', -8, -8) } catch { if (recordMissing) missingSprites.add(e.id) }
           ctx.restore()
-        } else if (entityKind(e) === 'exit') missingSprites.add(e.id)
+        } else if (entityKind(e) === 'exit' && recordMissing) missingSprites.add(e.id)
         continue
       }
-      if (!drewArt) { missingSprites.add(e.id); continue }
+      if (!drewArt) { if (recordMissing) missingSprites.add(e.id); continue }
       try {
         art.sprite(e.asset)
         ctx.save()
@@ -691,7 +689,28 @@ export function mount(root, api, { objects = false, entityId } = {}) {
         ctx.restore()
         art.drawSprite(p, art.sheets, e.asset, x, y)
       } catch {
-        missingSprites.add(e.id)
+        if (recordMissing) missingSprites.add(e.id)
+      }
+    }
+    return view
+  }
+
+  function buildBase() {
+    baseDirty = false
+    strokePreviewKey = ''
+    tilesVersion++
+    fillCache = null
+    missingSprites.clear()
+    unknownCells = []
+    const map = room()
+    if (!map) { shownTiles = []; baseCanvas.width = baseCanvas.height = 1; return }
+    const view = renderTerrainCanvas(baseCanvas, map, map.tiles, true)
+    const { width, height } = view
+    shownTiles = view.tiles
+    for (let y = 0; y < height; y++) {
+      const row = shownTiles[y] ?? ''
+      for (let x = 0; x < width; x++) {
+        if (!Object.hasOwn(view.legend, row[x])) unknownCells.push([x, y])
       }
     }
   }
@@ -899,7 +918,18 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     ctx.fillStyle = theme.ink
     ctx.fillRect(ox, oy, mw, mh)
     ctx.restore()
-    ctx.drawImage(baseCanvas, ox - PAD * z, oy - PAD * z, baseCanvas.width * z, baseCanvas.height * z)
+    const stroke = state.stroke
+    const liveBorders = !!(stroke && stroke.cells.size && art && width * height <= LIVE_BORDER_MAX_TILES)
+    let sourceCanvas = baseCanvas
+    if (liveBorders) {
+      const key = `${tilesVersion}|${stroke.char}|${stroke.cells.size}`
+      if (strokePreviewKey !== key) {
+        renderTerrainCanvas(strokeCanvas, map, previewTiles(map.tiles, stroke.cells.values()), false)
+        strokePreviewKey = key
+      }
+      sourceCanvas = strokeCanvas
+    }
+    ctx.drawImage(sourceCanvas, ox - PAD * z, oy - PAD * z, sourceCanvas.width * z, sourceCanvas.height * z)
     const pz = PAD * z
     ctx.fillStyle = 'rgba(247, 240, 223, .6)'
     ctx.fillRect(ox - pz, oy - pz, mw + 2 * pz, pz)
@@ -915,9 +945,8 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     ctx.rect(ox, oy, mw, mh)
     ctx.clip()
 
-    // Draw live stroke preview directly over baseCanvas so dragging never rebuilds full terrain.
-    const stroke = state.stroke
-    if (stroke && stroke.cells.size) {
+    // Large rooms (>2500 tiles) stamp swatch tiles directly during drag so 128×128 stays quick.
+    if (stroke && stroke.cells.size && !liveBorders) {
       const swatch = swatchArt.get(stroke.char)
       const fallback = flatColor(map.legend?.[stroke.char]?.asset)
       const visibleCount = Math.max(0, x1 - x0) * Math.max(0, y1 - y0)
@@ -1021,9 +1050,37 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     ctx.strokeRect(ox - 0.75, oy - 0.75, mw + 1.5, mh + 1.5)
 
     const hoverIds = new Set(inside ? entitiesAt(map, hover.x, hover.y).map(e => e.id) : [])
+    const hoverDecorIds = new Set(inside ? decorAt(map, hover.x, hover.y).map(d => d.id) : [])
     const activeEntityId = selectedEntityId()
     if (state.layers.objects || (objectsMode && activeEntityId)) {
       const labels = []
+      for (const d of map.decor ?? []) {
+        const selected = !!activeEntityId && d.id === activeEntityId
+        if (!state.layers.objects && !selected) continue
+        const f = footprint(d)
+        const color = KINDS.decor.color
+        const rx = ox + f.x * cell, ry = oy + f.y * cell, rw = f.w * cell, rh = f.h * cell
+        const hovered = hoverDecorIds.has(d.id)
+        if (selected) {
+          ctx.setLineDash([])
+          ctx.lineWidth = 5
+          ctx.strokeStyle = 'rgba(255, 253, 247, .95)'
+          ctx.beginPath()
+          ctx.roundRect(rx + 1, ry + 1, rw - 2, rh - 2, Math.min(6, cell / 5))
+          ctx.stroke()
+        }
+        ctx.setLineDash(selected ? [] : [4, 3])
+        ctx.lineWidth = selected ? 3 : hovered ? 2.5 : 1.5
+        ctx.strokeStyle = selected ? theme.accent : color
+        ctx.beginPath()
+        ctx.roundRect(rx + 1, ry + 1, rw - 2, rh - 2, Math.min(6, cell / 5))
+        ctx.stroke()
+        ctx.setLineDash([])
+        if (selected || hovered) {
+          const text = decorArt[d.asset]?.label ?? d.id
+          labels[hovered ? 'unshift' : 'push']([rx, ry - 3, text, color, selected])
+        }
+      }
       for (const group of state.groups) {
         const selected = !!activeEntityId && group.some(g => g.id === activeEntityId)
         if (!state.layers.objects && !selected) continue
@@ -1104,7 +1161,7 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     }
 
     const sel = !objectsMode ? state.selection : null
-    if (sel && !sel.entityId && !sel.arrivalKey) {
+    if (sel && !sel.entityId && !sel.decorId && !sel.arrivalKey) {
       ctx.setLineDash([5, 3])
       ctx.lineWidth = 2.5
       ctx.strokeStyle = theme.accent
@@ -1121,13 +1178,17 @@ export function mount(root, api, { objects = false, entityId } = {}) {
           const sw = tw * cell, sh = th * cell
           if (target?.asset && art) {
             try {
-              art.sprite(target.asset)
               ctx.save()
               try {
                 ctx.globalAlpha = 0.65
                 ctx.translate(ox, oy)
                 ctx.scale(z, z)
-                art.drawSprite({ canvas, ctx }, art.sheets, target.asset, (hover.x + tw / 2) * TILE, (hover.y + th) * TILE)
+                if (target.decor) {
+                  art.drawDecor({ canvas, ctx }, art.sheets, { asset: target.asset, x: hover.x, y: hover.y, w: tw, h: th })
+                } else {
+                  art.sprite(target.asset)
+                  art.drawSprite({ canvas, ctx }, art.sheets, target.asset, (hover.x + tw / 2) * TILE, (hover.y + th) * TILE)
+                }
               } finally {
                 ctx.restore()
               }
@@ -1339,6 +1400,26 @@ export function mount(root, api, { objects = false, entityId } = {}) {
       findTravel(e).map(to => goButton(`To ${maps[to.map]?.name ?? to.map} · ${to.x}, ${to.y}`, to.map, { x: to.x, y: to.y })))
   }
 
+  function decorCard(d) {
+    const f = footprint(d)
+    const art = Object.hasOwn(decorArt, d.asset) ? decorArt[d.asset] : null
+    const rows = [
+      ['Name', art?.label ?? d.id],
+      ['Art', d.asset ?? 'None'],
+      ['Position', `${f.x}, ${f.y} · ${f.w}×${f.h} tiles`],
+      ['Type', art ? (art.flat ? 'Walkable (flat)' : 'Standing (paint solid tiles under it)') : 'Unknown'],
+    ]
+    return h('div', { class: 'st-card', 'data-tiles-decor-card': d.id },
+      h('div', { class: 'st-card-head' },
+        h('span', { class: 'st-kind st-kind-decor', text: KINDS.decor.label }),
+        h('code', { class: 'st-id', text: d.id })),
+      h('dl', { class: 'st-facts' }, rows.map(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
+      typeof api.showObjects === 'function'
+        ? h('button', { type: 'button', class: 'st-btn st-edit-object', 'data-tiles-edit-decor': d.id, onclick: () => api.showObjects(d.id) },
+            h('span', { text: 'Edit decoration' }), icon('go'))
+        : null)
+  }
+
   function arrivalCard(a) {
     const maps = data().maps ?? {}
     const from = a.fromMap ? `${maps[a.fromMap]?.name ?? a.fromMap}` : 'Story scene'
@@ -1374,12 +1455,17 @@ export function mount(root, api, { objects = false, entityId } = {}) {
         ? h('button', { type: 'button', class: 'st-btn', 'data-tiles-use-tile': char, onclick: () => selectChar(char, true) }, icon('brush'), h('span', { text: 'Paint with this' }))
         : null))
     const here = entitiesAt(map, sel.x, sel.y)
+    const decors = decorAt(map, sel.x, sel.y)
     const arr = state.arrivals.filter(a => a.x === sel.x && a.y === sel.y)
-    if (here.length + arr.length > 1) {
+    if (here.length + decors.length + arr.length > 1) {
       inspector.append(h('div', { class: 'st-chips', role: 'group', 'aria-label': 'Also here' },
         here.map(e => h('button', {
           type: 'button', class: 'st-chip', 'aria-pressed': String(e.id === sel.entityId), 'data-tiles-pick-entity': e.id,
           onclick: () => selectEntity(e, false), text: e.id,
+        })),
+        decors.map(d => h('button', {
+          type: 'button', class: 'st-chip', 'aria-pressed': String(d.id === sel.decorId), 'data-tiles-pick-decor': d.id,
+          onclick: () => selectDecor(d, false), text: decorArt[d.asset]?.label ?? d.id,
         })),
         arr.map(a => h('button', {
           type: 'button', class: 'st-chip', 'aria-pressed': String(a.key === sel.arrivalKey),
@@ -1388,6 +1474,8 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     }
     const entity = here.find(e => e.id === sel.entityId)
     if (entity) inspector.append(entityCard(entity))
+    const decor = decors.find(d => d.id === sel.decorId)
+    if (decor) inspector.append(decorCard(decor))
     const arrival = arr.find(a => a.key === sel.arrivalKey)
     if (arrival) inspector.append(arrivalCard(arrival))
   }
@@ -1398,7 +1486,8 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     objectList.replaceChildren()
     if (!map) { objectCount.textContent = ''; return }
     const entities = map.entities ?? []
-    objectCount.textContent = String(entities.length + state.arrivals.length)
+    const decor = map.decor ?? []
+    objectCount.textContent = String(entities.length + decor.length + state.arrivals.length)
     const row = (e) => {
       const kind = entityKind(e)
       const f = footprint(e)
@@ -1416,6 +1505,17 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     objectList.append(
       ...section('Entrances', exits.map(row)),
       ...section('Characters & objects', others.map(row)),
+      ...section('Decorations', decor.map(d => {
+        const f = footprint(d)
+        const label = decorArt[d.asset]?.label ?? d.id
+        return h('li', {}, h('button', {
+          type: 'button', class: 'st-object', 'data-tiles-decor': d.id,
+          'aria-current': String(state.selection?.decorId === d.id), onclick: () => selectDecor(d, true),
+        },
+        h('span', { class: 'st-dot st-kind-decor', title: KINDS.decor.label }),
+        h('span', { class: 'st-object-text' }, h('code', { text: d.id }), h('span', { class: 'st-muted', text: label })),
+        h('span', { class: 'st-object-pos', text: `${f.x},${f.y}` })))
+      })),
       ...section('Arrivals', state.arrivals.map(a => h('li', {}, h('button', {
         type: 'button', class: 'st-object', 'data-tiles-arrival': a.key,
         'aria-current': String(state.selection?.arrivalKey === a.key), onclick: () => selectArrival(a, true),
@@ -1423,11 +1523,12 @@ export function mount(root, api, { objects = false, entityId } = {}) {
       h('span', { class: 'st-dot st-kind-arrival' }),
       h('span', { class: 'st-object-text' }, h('code', { text: a.fromId }), h('span', { class: 'st-muted', text: a.fromMap ? `from ${data().maps?.[a.fromMap]?.name ?? a.fromMap}` : 'story scene' })),
       h('span', { class: 'st-object-pos', text: `${a.x},${a.y}` }))))))
-    if (!entities.length && !state.arrivals.length) objectList.append(h('p', { class: 'st-muted', text: 'Nothing placed in this room.' }))
+    if (!entities.length && !decor.length && !state.arrivals.length) objectList.append(h('p', { class: 'st-muted', text: 'Nothing placed in this room.' }))
   }
 
   function markObjects() {
     for (const b of objectList.querySelectorAll('[data-tiles-entity]')) b.setAttribute('aria-current', String(b.dataset.tilesEntity === state.selection?.entityId))
+    for (const b of objectList.querySelectorAll('[data-tiles-decor]')) b.setAttribute('aria-current', String(b.dataset.tilesDecor === state.selection?.decorId))
     for (const b of objectList.querySelectorAll('[data-tiles-arrival]')) b.setAttribute('aria-current', String(b.dataset.tilesArrival === state.selection?.arrivalKey))
   }
 
@@ -1441,6 +1542,12 @@ export function mount(root, api, { objects = false, entityId } = {}) {
   function selectEntity(e, scroll) {
     const f = footprint(e)
     select({ x: f.x, y: f.y, entityId: e.id })
+    if (scroll) reveal(f.x, f.y, f.w, f.h)
+  }
+
+  function selectDecor(d, scroll) {
+    const f = footprint(d)
+    select({ x: f.x, y: f.y, decorId: d.id })
     if (scroll) reveal(f.x, f.y, f.w, f.h)
   }
 
@@ -1468,8 +1575,9 @@ export function mount(root, api, { objects = false, entityId } = {}) {
         parts.push(h('span', { class: 'st-status-tile' }, h('kbd', { class: 'st-key', text: char ?? '?' }), ` ${info.label}`))
         parts.push(...badges(info))
         const ids = entitiesAt(map, c.x, c.y).map(e => e.id)
+        const decs = decorAt(map, c.x, c.y).map(d => decorArt[d.asset]?.label ?? d.id)
         const arr = state.arrivals.filter(a => a.x === c.x && a.y === c.y).map(a => `from ${a.fromId}`)
-        if (ids.length || arr.length) parts.push(h('span', { class: 'st-status-ids', text: [...ids, ...arr].join(' · ') }))
+        if (ids.length || decs.length || arr.length) parts.push(h('span', { class: 'st-status-ids', text: [...ids, ...decs, ...arr].join(' · ') }))
       } else if (objectsMode) {
         const target = objectsPanel?.target?.()
         const hint = target ? `Tap the map to place ${target.label}.` : 'Tap an object on the map to select it. Drag to pan.'
@@ -1547,6 +1655,7 @@ export function mount(root, api, { objects = false, entityId } = {}) {
   function commitStroke() {
     const stroke = state.stroke
     state.stroke = null
+    strokePreviewKey = ''
     if (!stroke) return
     const map = room()
     const cells = [...stroke.cells.values()]
@@ -1558,6 +1667,7 @@ export function mount(root, api, { objects = false, entityId } = {}) {
   function cancelStroke(notify) {
     if (!state.stroke) return
     state.stroke = null
+    strokePreviewKey = ''
     if (gesture?.type === 'stroke') gesture = null
     if (notify) say('Stroke cancelled. Nothing changed.')
     updateStatus()
@@ -1588,12 +1698,20 @@ export function mount(root, api, { objects = false, entityId } = {}) {
   function inspectAt(c) {
     const map = room()
     const here = entitiesAt(map, c.x, c.y)
+    const decors = decorAt(map, c.x, c.y)
     const arr = state.arrivals.filter(a => a.x === c.x && a.y === c.y)
-    const choices = [...here.map(e => ({ entityId: e.id })), ...arr.map(a => ({ arrivalKey: a.key }))]
+    const choices = [
+      ...here.map(e => ({ entityId: e.id })),
+      ...decors.map(d => ({ decorId: d.id })),
+      ...arr.map(a => ({ arrivalKey: a.key })),
+    ]
     const sel = state.selection
     let next = choices[0] ?? {}
     if (sel && sel.x === c.x && sel.y === c.y && choices.length) {
-      const i = choices.findIndex(k => (k.entityId && k.entityId === sel.entityId) || (k.arrivalKey && k.arrivalKey === sel.arrivalKey))
+      const i = choices.findIndex(k =>
+        (k.entityId && k.entityId === sel.entityId)
+        || (k.decorId && k.decorId === sel.decorId)
+        || (k.arrivalKey && k.arrivalKey === sel.arrivalKey))
       next = i < 0 ? choices[0] : i + 1 < choices.length ? choices[i + 1] : {}
     }
     select({ x: c.x, y: c.y, ...next })
@@ -1894,11 +2012,12 @@ export function mount(root, api, { objects = false, entityId } = {}) {
     if (!objectsMode) {
       const paletteChars = activePalette()
       const legendKey = map
-        ? `${d.roomId}|${map.indoor ? 1 : 0}|${map.tileset ?? ''}|${map.outside ?? ''}|${JSON.stringify(paletteChars)}|${JSON.stringify(map.legend ?? {})}`
+        ? `${d.roomId}|${map.indoor ? 1 : 0}|${map.tileset ?? ''}|${map.outside ?? ''}|${map.decor !== undefined ? 1 : 0}|${JSON.stringify(paletteChars)}|${JSON.stringify(map.legend ?? {})}`
         : ''
       if (changed || legendKey !== state.legendKey) { state.legendKey = legendKey; renderPalette() } else { updateCounts(); updateCurrent() }
       const sel = state.selection
       if (sel && (!map || (sel.entityId && !(map.entities ?? []).some(e => e.id === sel.entityId)) ||
+        (sel.decorId && !(map.decor ?? []).some(d => d.id === sel.decorId)) ||
         (sel.arrivalKey && !state.arrivals.some(a => a.key === sel.arrivalKey)))) state.selection = null
     }
     const focus = state.focus
