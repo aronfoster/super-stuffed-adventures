@@ -70,9 +70,9 @@ Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without
 - **Check the way back, too.** A one-way exit needs a free tile to land on. The editor warns if a room can be entered but has no route back to the starting room. Add an exit in **Objects**.
 - **Not in the editor yet:** deleting rooms, conditions, battles and the opening scene.
 
-**Tilesets** are named after the rooms they came from: Driftwood Cove, Honeyblossom Village, The Boathouse, Breezeclover Meadow and Signal Hill. A tileset sets the tiles you can paint with, the mood (night on Signal Hill) and whether the room is indoors.
+**Tilesets** are general categories: Beach, Village, Interior, Meadow and Ruins. A tileset sets the tiles you can paint with, the mood (dusk in Ruins) and whether the room is indoors. Borders between kinds of ground are drawn for you, and one-off pictures such as rugs are placed as decorations. See [Building a room from shared parts](TILES.md).
 
-- `maps.json` stores the choice as `tileset`: `harbor_cove`, `lotus_village`, `teahouse_interior`, `sunlit_meadow` or `lotus_grove`. Rooms without one are matched by the tiles in their `legend`. The sets are fixed in `tools/editor/tilesets.mjs`, so editing one room never changes what another offers.
+- `maps.json` stores the choice as `tileset`: `beach`, `village`, `interior`, `meadow` or `ruins`. [The first names](TILES.md#older-rooms-and-saves) still work. Rooms without one are matched by the tiles in their `legend`.
 - Each kind of tile has one letter in every set, such as `w` for water and `p` for path. A room that already uses another letter keeps it, as Driftwood Cove does with `~` for water. If an imported tile has taken a letter, the new tile gets a free one.
 - Switching never repaints anything. Tiles the new set lacks keep their letter, look and walking rules, and stay in the palette while the room uses them. Hand-made tiles always stay. If you paint nothing in between, switching back leaves nothing to save.
 - `outside` is `water`, `grass`, `sand`, `darkness` or `floor`. Leave it out for the usual: darkness indoors, water elsewhere.
@@ -121,7 +121,7 @@ A save is a small JSON file with a format version. It holds the game state, such
 
 ### Replacing art
 
-- **Tiles and scenery** use [four PNG sheets](LOTUS-ART.md#map-art). The renderer selects ground, edge and object frames from the map legend. The 16 px movement grid is independent of the art.
+- **Tiles and scenery** use [four PNG sheets](LOTUS-ART.md#map-art). The renderer selects ground and edge frames from the map legend, and draws each room's [decorations](TILES.md#decorations). The 16 px movement grid is independent of the art.
 - **Lotus Screens placeholders:** The [PNG gallery and key guide](LOTUS-ART.md) covers the cast, screen enemies, repair pairs, effects and scene art. The story flags switch the pictures as the crew fixes the playground and ship and the islanders put down their screens.
 - **Gear** has no graphics in V1. It changes stats only.
 - Before adding or replacing any file, follow [ASSETS.md](ASSETS.md), add a record to the [asset register](assets/manifest.json), and run `npm run check`.
