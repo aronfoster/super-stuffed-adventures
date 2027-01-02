@@ -155,7 +155,7 @@ describe('room editor', { concurrency: 1 }, () => {
     const { page, button, message, open, read, addRoom, pickWayIn, disk, tab, middle, tapMap, addCharacter } = await editor(t)
     assert.equal(await page.locator('#room').inputValue(), 'sunlit_meadow')
     await page.evaluate(key => localStorage.setItem(key, 'family save'), storageKeys.save)
-    await addRoom('Zz Test Hill', { tileset: 'Breezeclover Meadow' })
+    await addRoom('Zz Test Hill', { tileset: 'Meadow' })
     assert.equal(await page.locator('#room').inputValue(), 'room_zz_test_hill')
 
     // A drag is one stroke and one undo step. A tap paints one tile.
@@ -244,7 +244,7 @@ describe('room editor', { concurrency: 1 }, () => {
 
   test('painting works again after every change of tab, in the same room', async t => {
     const { page, message, tab, tapMap, colour, addRoom, read } = await editor(t)
-    await addRoom('Zz Tabs', { tile: wayIn, tileset: 'Breezeclover Meadow' })
+    await addRoom('Zz Tabs', { tile: wayIn, tileset: 'Meadow' })
     let x = 2
     for (const away of ['Dialogue', 'Objects', 'Dialogue']) {
       await tab(away)
@@ -267,7 +267,7 @@ describe('room editor', { concurrency: 1 }, () => {
 
   test('a connected room gains a character, and both survive a save and reopen', async t => {
     const { page, button, message, open, read, disk, tab, addRoom, addCharacter } = await editor(t)
-    await addRoom('Zz Friends', { tile: wayIn, tileset: 'Driftwood Cove' })
+    await addRoom('Zz Friends', { tile: wayIn, tileset: 'Beach' })
     await tab('Objects')
     await addCharacter(9, 5, { name: 'Captain Zz', says: 'Ahoy there!' })
     await button('Save').tap()
@@ -277,7 +277,7 @@ describe('room editor', { concurrency: 1 }, () => {
     const maps = JSON.parse(disk.maps)
     const room = maps.room_zz_friends
     const person = room.entities.find(e => e.name === 'Captain Zz')
-    assert.equal(room.tileset, 'harbor_cove')
+    assert.equal(room.tileset, 'beach')
     assert.deepEqual([person.x, person.y, person.use[0].steps[0].text], [9, 5, 'Ahoy there!'])
     for (const [id, map] of Object.entries(JSON.parse(project.maps))) assert.deepEqual(maps[id].entities.slice(0, map.entities.length), map.entities)
 
@@ -292,7 +292,7 @@ describe('room editor', { concurrency: 1 }, () => {
     assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
   })
 
-  test('a room switches tileset and back with nothing left to save, and keeps tiles painted from both', async t => {
+  test('a room switches tileset and back with nothing left to save, keeps decor, and supports old keys', async t => {
     const { page, button, message, read, tab, tapMap, colour, settings } = await editor(t, { initial: field.texts })
     await page.locator('#room').selectOption(field.id)
     const swatch = char => page.locator(`[data-tiles-swatch="${char}"]`)
@@ -301,23 +301,29 @@ describe('room editor', { concurrency: 1 }, () => {
     await swatch(';').waitFor()
     assert.equal(await swatch('m').count(), 0)
     const day = await colour(x, y)
-    await use('Signal Hill')
-    await message('Use Signal Hill tiles.')
+    await use('Ruins')
+    await message('Use Ruins tiles.')
     await swatch('m').waitFor()
     await swatch(';').waitFor() // Clover is still in the room, so it can still be painted.
     const night = await colour(x, y)
     assert.ok(day[0] + day[1] > night[0] + night[1] + 40, `the mood changes: ${day} to ${night}`)
-    await use('Breezeclover Meadow')
+    await use('Meadow')
     await swatch('m').waitFor({ state: 'detached' })
     assert.deepEqual(await colour(x, y), day)
     assert.equal(await page.locator('#saved').innerText(), 'No unsaved changes')
 
-    await use('Signal Hill')
+    await use('Ruins')
     await swatch('m').tap()
     await tapMap(x, y)
     await settings(panel => panel.getByLabel('Outside the room').selectOption({ label: 'Grass' }))
-    await use('Breezeclover Meadow')
+    await use('Meadow')
     await tab('Objects')
+    await page.locator('[data-add=decor]').tap()
+    await page.locator('[data-decor="decor.mushrooms"]').tap()
+    await tapMap(6, 6)
+    await message('Added Mushrooms at column 6, row 6.')
+    await use('Beach')
+    await use('Meadow')
     await tab('Tiles')
     await swatch('m').waitFor()
     await button('Save').tap()
@@ -325,7 +331,48 @@ describe('room editor', { concurrency: 1 }, () => {
     const before = JSON.parse(field.texts.maps)[field.id]
     const room = JSON.parse((await read()).maps)[field.id]
     before.tiles[y] = before.tiles[y].slice(0, x) + 'm' + before.tiles[y].slice(x + 1)
-    assert.deepEqual(room, { ...before, outside: 'grass', legend: { ...before.legend, m: { asset: 'tile.marble', rate: 0.5 } } })
+    assert.equal(room.decor.length, 1)
+    assert.equal(room.decor[0].asset, 'decor.mushrooms')
+    const { decor: _, ...withoutDecor } = room
+    assert.deepEqual(withoutDecor, { ...before, outside: 'grass', legend: { ...before.legend, m: { asset: 'tile.marble', rate: 0.5 } } })
+
+    // Shrinking refuses to cut off a decoration.
+    await settings(async panel => {
+      await panel.getByLabel('Tiles wide').fill('23')
+      await button('Change size').tap()
+      await panel.getByText('cut off exit_zz_east').waitFor()
+    })
+
+    // Opening a room with an old tileset key selects the general category without marking unsaved.
+    const oldKeyMaps = edited(await read().then(r => r.maps), maps => { maps[field.id].tileset = 'harbor_cove' })
+    await page.locator('#file-input').setInputFiles({ name: 'maps.json', mimeType: 'application/json', buffer: Buffer.from(oldKeyMaps) })
+    await message('Opened.')
+    await settings(async panel => {
+      assert.equal(await panel.getByLabel('Tileset').inputValue(), 'beach')
+    })
+  })
+
+  test('new room offers general categories, Interior omits rug tile, and resize refuses to cut off a decoration', async t => {
+    const { page, button, message, addRoom, tab, tapMap, settings } = await editor(t)
+    await button('New room').tap()
+    const options = await page.locator('#room-dialog select[name="tileset"] option').allTextContents()
+    assert.deepEqual(options, ['Beach', 'Village', 'Interior', 'Meadow', 'Ruins'])
+    await button('Cancel').tap()
+
+    await addRoom('Zz Cabin', { tileset: 'Interior', width: 12, height: 10 })
+    assert.equal(await page.locator('[data-tiles-swatch="r"]').count(), 0, 'new Interior room omits legacy rug tile')
+    await tab('Objects')
+    await page.locator('[data-add=decor]').tap()
+    await page.locator('[data-decor="decor.rug"]').tap()
+    await tapMap(3, 6)
+    await message('Added Compass rug at column 3, row 6.')
+
+    await settings(async panel => {
+      await panel.getByLabel('Tiles wide').fill('10')
+      await panel.getByLabel('Tiles high').fill('10')
+      await button('Change size').tap()
+      await panel.getByText('cut off Compass rug').waitFor()
+    })
   })
 
   test('the largest rooms can be made, connected and painted, and a room grows without moving anything', async t => {
@@ -339,7 +386,7 @@ describe('room editor', { concurrency: 1 }, () => {
     await page.getByText('A room can have up to 16,384').waitFor()
     await button('Cancel').tap()
 
-    await addRoom('Zz Plains', { width: 128, height: 128, tile: wayIn, tileset: 'Breezeclover Meadow' })
+    await addRoom('Zz Plains', { width: 128, height: 128, tile: wayIn, tileset: 'Meadow' })
     await page.locator('[data-tiles-swatch="T"]').tap()
     const started = Date.now()
     await tapMap(64, 64)
@@ -810,7 +857,7 @@ describe('room editor', { concurrency: 1 }, () => {
     })
 
     // Add a room, Save As to side-copy, then edit again in that room and reload (served project unchanged).
-    await addRoom('Side Room', { tile: wayIn, tileset: 'Breezeclover Meadow' })
+    await addRoom('Side Room', { tile: wayIn, tileset: 'Meadow' })
     await button('Files').tap()
     await button('Save As…').tap()
     await button('Create files').tap()

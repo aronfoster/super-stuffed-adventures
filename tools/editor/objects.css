@@ -34,6 +34,12 @@
 .ssa-objects .so-sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: .4rem; }
 .ssa-objects .so-sprites button { display: grid; place-items: center; min-height: 60px; padding: 4px; }
 .ssa-objects .so-sprites canvas { width: 48px; height: 48px; }
+.ssa-objects .so-decor-groups { display: grid; gap: .75rem; }
+.ssa-objects .so-decor-group { display: grid; gap: .35rem; }
+.ssa-objects .so-decor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .4rem; }
+.ssa-objects .so-decor-btn { display: grid; justify-items: center; align-content: center; gap: .25rem; min-height: 76px; padding: .35rem; font-size: .8rem; line-height: 1.15; text-align: center; }
+.ssa-objects .so-decor-btn canvas { max-width: 56px; max-height: 44px; width: auto; height: auto; }
+.ssa-objects .so-warn { padding: .6rem .75rem; border: 2px solid var(--accent); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: .9rem; font-weight: 600; }
 .ssa-objects .so-arrows { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: .35rem; }
 .ssa-objects .so-arrows button { padding-inline: 0; font-size: 1.2rem; }
 .ssa-objects .so-arrows [data-arrow=auto] { font-size: 1rem; }
@@ -52,6 +58,7 @@
 .ssa-objects .so-delete ul { padding-left: 1.1rem; list-style: disc; }
 
 @container ssa-objects (min-width: 560px) {
-  .ssa-objects .so-add, .ssa-objects .so-pair { grid-template-columns: repeat(4, 1fr); }
+  .ssa-objects .so-add { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+  .ssa-objects .so-pair { grid-template-columns: repeat(4, 1fr); }
   .ssa-objects ul:has(.so-row) { grid-template-columns: 1fr 1fr; }
 }

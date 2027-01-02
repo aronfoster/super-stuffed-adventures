@@ -25,10 +25,27 @@ test('an unused imported tile keeps its letter and rules when returning to the s
   imported.tiles = imported.tiles.map(row => row.replaceAll(';', 'c'))
   imported.legend.c = imported.legend[';']
   imported.legend[';'] = { asset: 'tile.grass', solid: true }
-  const hill = withTileset(imported, 'lotus_grove', original)
-  const back = withTileset(hill, 'sunlit_meadow', original)
+  const hill = withTileset(imported, 'ruins', original)
+  const back = withTileset(hill, 'meadow', original)
   assert.deepEqual(back.tiles, imported.tiles)
   assert.deepEqual(back.legend, imported.legend)
+})
+
+test('legacy drafts with old tileset keys, custom letters and no decor restore cleanly', () => {
+  const projectDoc = createDocument(shipped)
+  const legacyLive = JSON.parse(shipped.maps)
+  legacyLive.harbor_cove.tileset = 'harbor_cove'
+  legacyLive.harbor_cove.name = 'Old Cove Draft'
+  delete legacyLive.harbor_cove.decor
+  const restored = readDraft(projectDoc, {
+    base: shipped,
+    live: { maps: legacyLive, story: JSON.parse(shipped.story) },
+    roomId: 'harbor_cove',
+  })
+  assert.ok(restored)
+  assert.equal(restored.doc.live.maps.harbor_cove.tileset, 'harbor_cove', 'opening a legacy draft keeps its old tileset key')
+  assert.equal(restored.doc.live.maps.harbor_cove.decor, undefined, 'opening a legacy draft keeps decor omitted')
+  assert.ok(Object.hasOwn(restored.doc.live.maps.harbor_cove.legend, '~'), 'custom water letter stays intact')
 })
 
 test('patchJson omits undefined object properties and writes null for undefined array entries and holes', () => {

@@ -10,7 +10,7 @@ import { withTestField } from './helpers/editor.mjs'
 
 const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, readFileSync(`src/data/${name}.json`, 'utf8')]))
 const { id: field, texts } = withTestField(shipped)
-const size = { width: 24, height: 14, tileset: 'sunlit_meadow', fill: ',' }
+const size = { width: 24, height: 14, tileset: 'meadow', fill: ',' }
 
 function pocket() {
   const files = createDocument(texts).live

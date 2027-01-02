@@ -673,6 +673,7 @@
 .ssa-tiles .st-kind-chest { background-color: #a0522d; }
 .ssa-tiles .st-kind-prop { background-color: #2f6f4f; }
 .ssa-tiles .st-kind-person { background-color: #0f6f7c; }
+.ssa-tiles .st-kind-decor { background-color: #7a542e; }
 .ssa-tiles .st-kind-arrival { background-color: var(--st-accent); }
 
 .ssa-tiles .st-facts {

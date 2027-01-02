@@ -6,11 +6,14 @@
 import cast from '../../src/data/characters.json' with { type: 'json' }
 import goods from '../../src/data/items.json' with { type: 'json' }
 import { drawSprite, sprite } from '../../src/art/lotus/characters.ts'
+import { decorArt, kits, legacyDecor, SHEETS } from '../../src/art/lotus/kits.ts'
+import { drawDecor } from '../../src/art/lotus/lotusEnvironment.ts'
 import { exitArrowDir } from '../../src/art/lotus/world.ts'
 import { checkData } from '../../src/engine/index.ts'
 import { covers, isSolid, tileAt } from '../../src/engine/rules.ts'
 import { describeCondition, formatTitle } from './dialogue.mjs'
-import { connectedRooms, gameData, roomsWithWayBack } from './document.mjs'
+import { connectedRooms, gameData, roomsWithWayBack, standingWalkable } from './document.mjs'
+import { tilesetOf } from './tilesets.mjs'
 
 // ---------------------------------------------------------------- data helpers
 
@@ -54,6 +57,27 @@ export function objectName(e, maps) {
   if (e.name) return e.name
   const [to] = travels(e.touch)
   return to ? `Exit to ${maps[to.map]?.name ?? to.map}` : formatTitle(e.id)
+}
+export function decorLabel(d) {
+  if (d?.asset && Object.hasOwn(decorArt, d.asset)) return decorArt[d.asset].label
+  const raw = String(d?.asset ?? d?.id ?? '').replace(/^decor\./, '')
+  return formatTitle(raw || 'decoration')
+}
+/** Decorations covering a tile, front (drawn last) first. */
+export const decorAt = (map, x, y) => (map?.decor ?? []).filter(d => covers(d, x, y)).reverse()
+
+/** Decorations grouped by kit, with the current room's kit first. */
+export function decorGroups(map) {
+  const preferred = map ? tilesetOf(map) : null
+  const order = [...new Set([preferred, ...Object.keys(kits)].filter(id => id && Object.hasOwn(kits, id)))]
+  const byGroup = new Map(order.map(id => [id, []]))
+  for (const [asset, art] of Object.entries(decorArt)) {
+    if (!byGroup.has(art.group)) byGroup.set(art.group, [])
+    byGroup.get(art.group).push(asset)
+  }
+  return [...byGroup.entries()]
+    .filter(([, assets]) => assets.length > 0)
+    .map(([id, assets]) => ({ id, name: kits[id]?.name ?? formatTitle(id), assets }))
 }
 
 const box = ({ x, y, w = 1, h = 1 }) => ({ x, y, w, h })
@@ -123,12 +147,109 @@ export function placeObjects(files, roomId, id, { x, y, w, h }, together = true)
 }
 
 function newId({ maps, story }, stem) {
-  const taken = new Set([...Object.keys(maps), ...Object.keys(story.scenes), ...Object.values(maps).flatMap(map => map.entities.map(e => e.id))])
+  const taken = new Set([
+    ...Object.keys(maps),
+    ...Object.keys(story.scenes),
+    ...Object.values(maps).flatMap(map => [...map.entities, ...(map.decor ?? [])].map(e => e.id)),
+  ])
   let id = stem
   for (let n = 2; taken.has(id); n++) id = `${stem}_${n}`
   return id
 }
 const slug = text => text.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'new'
+
+/** Seed `map.decor` from legacy automatic graphics when a legacy room gets its first decoration. */
+export function ensureDecorList(files, roomId) {
+  const map = files.maps[roomId]
+  if (map.decor !== undefined) return map.decor
+  const taken = new Set([
+    ...Object.keys(files.maps),
+    ...Object.keys(files.story.scenes),
+    ...Object.values(files.maps).flatMap(room => [...room.entities, ...(room.decor ?? [])].map(e => e.id)),
+  ])
+  const seeded = legacyDecor(map, roomId).map(d => {
+    let id = d.id
+    for (let n = 2; taken.has(id); n++) id = `${d.id}_${n}`
+    taken.add(id)
+    return { ...d, id }
+  })
+  map.decor = seeded
+  return seeded
+}
+
+/** Validate a decoration's position and size. Decorations never block and may overlap entities or arrivals. */
+function checkDecorSpot(files, roomId, d, spot) {
+  const map = files.maps[roomId]
+  const next = { ...d, ...spot }
+  const { x, y, w, h } = next
+  if (![x, y, w, h].every(Number.isInteger) || w < 1 || h < 1) throw new Error('Use whole numbers.')
+  const width = map.tiles[0].length, height = map.tiles.length
+  if (x < 0 || y < 0 || x + w > width || y + h > height) {
+    throw new Error(`That does not fit. The room has columns 0 to ${width - 1} and rows 0 to ${height - 1}.`)
+  }
+  const art = Object.hasOwn(decorArt, next.asset) ? decorArt[next.asset] : null
+  if (art) {
+    if (!art.resize && (w !== art.tiles[0] || h !== art.tiles[1])) {
+      throw new Error(`${art.label} keeps its ${art.tiles[0]} by ${art.tiles[1]} size.`)
+    }
+    if (art.resize === 'width' && h !== art.tiles[1]) {
+      throw new Error(`${art.label} can change width, while its height stays ${art.tiles[1]}.`)
+    }
+  }
+}
+
+/** Add a decoration to a room and return its permanent ID. */
+export function addDecor(files, roomId, { asset, x, y, w, h }) {
+  if (!Object.hasOwn(decorArt, asset)) throw new Error('Choose a decoration.')
+  const art = decorArt[asset]
+  const boxSize = { w: w ?? art.tiles[0], h: h ?? art.tiles[1] }
+  checkDecorSpot(files, roomId, { asset, x, y, ...boxSize }, {})
+  const list = ensureDecorList(files, roomId)
+  const id = newId(files, `decor_${slug(roomId)}_${slug(asset.replace(/^decor\./, ''))}`)
+  list.push({ id, asset, x, y, ...boxSize })
+  return id
+}
+
+/** Move or resize an existing decoration. */
+export function placeDecor(files, roomId, id, { x, y, w, h }) {
+  const d = (files.maps[roomId].decor ?? []).find(item => item.id === id)
+  if (!d) throw new Error('Decoration not found.')
+  const spot = { x: x ?? d.x, y: y ?? d.y, w: w ?? d.w, h: h ?? d.h }
+  checkDecorSpot(files, roomId, d, spot)
+  Object.assign(d, spot)
+}
+
+/** Change a decoration's picture, using the new decoration's natural size. */
+export function setDecorAsset(files, roomId, id, asset) {
+  if (!Object.hasOwn(decorArt, asset)) throw new Error('Choose a decoration.')
+  const d = (files.maps[roomId].decor ?? []).find(item => item.id === id)
+  if (!d) throw new Error('Decoration not found.')
+  const [w, h] = decorArt[asset].tiles
+  checkDecorSpot(files, roomId, { ...d, asset }, { x: d.x, y: d.y, w, h })
+  d.asset = asset
+  d.w = w
+  d.h = h
+}
+
+/** Move a decoration earlier (-1) or later (+1) in draw order. */
+export function moveDecorOrder(files, roomId, id, delta) {
+  const list = files.maps[roomId].decor
+  if (!Array.isArray(list)) return false
+  const i = list.findIndex(item => item.id === id)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= list.length) return false
+  const [item] = list.splice(i, 1)
+  list.splice(j, 0, item)
+  return true
+}
+
+/** Delete a decoration from a room. */
+export function removeDecor(files, roomId, id) {
+  const list = files.maps[roomId].decor
+  if (!Array.isArray(list)) return
+  const i = list.findIndex(item => item.id === id)
+  if (i >= 0) list.splice(i, 1)
+}
 
 export function checkName(name) {
   name = name.trim()
@@ -351,9 +472,9 @@ export const deleteBlocks = (files, roomId, id) => tryChange(files, copy => remo
 // ---------------------------------------------------------------- pictures
 
 let sheets
-/** Only the sheets used for objects on the map. */
+/** The cleared public sheets used for objects and decorations on the map. */
 function loadSheets() {
-  return sheets ??= Promise.all(['scenery', 'field', 'props', 'enemies', 'boss'].map(async name => {
+  return sheets ??= Promise.all(SHEETS.map(async name => {
     const image = new Image()
     image.src = `${import.meta.env?.BASE_URL ?? '/'}lotus-${name}.png`
     await image.decode()
@@ -388,6 +509,27 @@ function picture(asset) {
   return canvas
 }
 
+function decorPicture(asset) {
+  const canvas = h('canvas', { 'aria-hidden': 'true' })
+  const art = Object.hasOwn(decorArt, asset) ? decorArt[asset] : null
+  if (!art) return canvas
+  const [pw, ph] = art.size ?? [art.rect[2], art.rect[3]]
+  const drop = art.drop ?? 0
+  const bw = art.tiles[0] * 16, bh = art.tiles[1] * 16
+  const cw = Math.max(16, pw, bw), ch = Math.max(16, ph, bh + drop)
+  canvas.width = cw
+  canvas.height = ch
+  loadSheets().then(sheets => {
+    const ctx = canvas.getContext('2d')
+    ctx.imageSmoothingEnabled = false
+    ctx.save()
+    ctx.translate((cw - bw) / 2, ch - bh - drop)
+    drawDecor({ canvas, ctx }, sheets, { asset, x: 0, y: 0, w: art.tiles[0], h: art.tiles[1] })
+    ctx.restore()
+  }).catch(error => console.warn('Objects: no decoration pictures', error))
+  return canvas
+}
+
 // ---------------------------------------------------------------- panel
 
 export function mountObjects(panel, api, options = {}) {
@@ -404,6 +546,7 @@ export function mountObjects(panel, api, options = {}) {
   const files = () => api.get()
   const room = () => files().maps[files().roomId]
   const current = () => room()?.entities.find(e => e.id === selected) ?? null
+  const currentDecor = () => (room()?.decor ?? []).find(d => d.id === selected) ?? null
   const redraw = () => options.redraw?.()
   const center = e => options.focusCell?.(e.x + Math.floor((e.w ?? 1) / 2), e.y + Math.floor((e.h ?? 1) / 2))
 
@@ -442,8 +585,8 @@ export function mountObjects(panel, api, options = {}) {
     together = true
     fail('')
     show(focus)
-    const e = current()
-    if (reveal && e) center(e)
+    const item = current() ?? currentDecor()
+    if (reveal && item) center(item)
   }
   function start(next) {
     mode = { room: files().roomId, ...next }
@@ -492,20 +635,51 @@ export function mountObjects(panel, api, options = {}) {
     return group
   }
 
+  function decorPicker(map, chosen, onpick) {
+    const container = h('div', { className: 'so-decor-groups', role: 'group', 'aria-label': 'Decoration' })
+    for (const group of decorGroups(map)) {
+      const buttons = group.assets.map(asset => {
+        const art = decorArt[asset]
+        return h('button', {
+          type: 'button', className: 'so-decor-btn', 'data-decor': asset,
+          title: `${art.label} (${art.tiles[0]}×${art.tiles[1]}, ${art.flat ? 'walkable' : 'standing'})`,
+          'aria-label': `${art.label}, ${art.tiles[0]} by ${art.tiles[1]}, ${art.flat ? 'walkable' : 'standing'}`,
+          'aria-pressed': String(asset === chosen),
+          onclick(event) {
+            if (onpick(asset) === false) return
+            for (const other of container.querySelectorAll('[data-decor]')) {
+              other.setAttribute('aria-pressed', String(other === event.currentTarget))
+            }
+          },
+        }, decorPicture(asset), h('span', { textContent: art.label }))
+      })
+      container.append(h('section', { className: 'so-decor-group' }, h('h3', { textContent: group.name }), h('div', { className: 'so-decor-grid' }, buttons)))
+    }
+    return container
+  }
+
   // ------------------------------ views
 
   function listView() {
     const { maps } = files()
-    const { entities } = room()
+    const map = room()
+    const { entities } = map
+    const decor = map.decor ?? []
     const groups = Object.keys(KINDS).map(kind => [kind, entities.filter(e => objectKind(e) === kind)]).filter(([, list]) => list.length)
     const plural = { character: 'Characters', prop: 'Props', chest: 'Chests', exit: 'Exits', trigger: 'Hidden triggers' }
+    const hasLegacy = map.decor === undefined && legacyDecor(map).length > 0
     return [
       h('h2', { textContent: 'Add an object' }),
-      h('div', { className: 'so-add' }, ['character', 'prop', 'chest', 'exit'].map((kind, i) =>
-        button(`+ ${KINDS[kind]}`, () => startAdding(kind), { className: i ? '' : 'so-first', 'data-add': kind }))),
+      h('div', { className: 'so-add' }, [
+        ...['character', 'prop', 'chest', 'exit'].map((kind, i) =>
+          button(`+ ${KINDS[kind]}`, () => startAdding(kind), { className: i ? '' : 'so-first', 'data-add': kind })),
+        button('+ Decoration', startAddingDecor, { 'data-add': 'decor' }),
+      ]),
       h('h2', { textContent: 'In this room' }),
-      h('p', { className: 'so-hint', textContent: entities.length ? 'Tap an object here or on the map. Tap the map again for another one in the same place.' : 'Nothing here yet.' }),
+      h('p', { className: 'so-hint', textContent: entities.length || decor.length ? 'Tap an object or decoration here or on the map. Tap the map again for another one in the same place.' : 'Nothing here yet.' }),
       groups.map(([kind, list]) => h('section', {}, h('h3', { textContent: plural[kind] }), h('ul', {}, list.map(e => h('li', {}, objectRow(e, maps)))))),
+      decor.length > 0 && h('section', {}, h('h3', { textContent: 'Decorations' }), h('ul', {}, decor.map(d => h('li', {}, decorRow(d, map))))),
+      hasLegacy && h('p', { className: 'so-hint', textContent: 'This room uses automatic decorations from its tiles. Adding a decoration keeps them as editable decorations.' }),
     ]
   }
   function objectRow(e, maps) {
@@ -513,6 +687,14 @@ export function mountObjects(panel, api, options = {}) {
     return h('button', { type: 'button', className: 'so-row', 'data-object': e.id, onclick: () => select(e.id, { focus: '.so-first', reveal: true }) },
       e.asset ? picture(e.asset) : h('i', { 'aria-hidden': 'true', textContent: objectKind(e) === 'exit' ? ARROWS[e.arrow] ?? ARROWS[autoArrow(room(), e)] : '?' }),
       h('span', {}, h('strong', { textContent: objectName(e, maps) }), h('small', { textContent: `Column ${e.x}, row ${e.y}${when ? `. When: ${when}` : ''}` })))
+  }
+  function decorRow(d, map) {
+    const open = standingWalkable(map, d).length > 0
+    return h('button', { type: 'button', className: 'so-row', 'data-decor-item': d.id, onclick: () => select(d.id, { focus: '.so-first', reveal: true }) },
+      decorPicture(d.asset),
+      h('span', {},
+        h('strong', { textContent: decorLabel(d) }),
+        h('small', { textContent: `Column ${d.x}, row ${d.y} · ${d.w}×${d.h}${open ? ' · Walkable ground under it' : ''}` })))
   }
 
   function startAdding(kind) {
@@ -523,6 +705,45 @@ export function mountObjects(panel, api, options = {}) {
       t: 'add', kind, asset, name: asset && spriteName(asset), text: kind === 'character' ? 'Hello!' : '',
       to: Object.keys(maps).find(id => id !== roomId), back: true,
     })
+  }
+  function startAddingDecor() {
+    selected = null
+    const first = decorGroups(room())[0]?.assets[0] ?? Object.keys(decorArt)[0]
+    start({ t: 'add-decor', asset: first })
+  }
+  function addDecorView() {
+    const map = room()
+    const draft = mode
+    const art = decorArt[draft.asset]
+    const sizeText = art ? `${art.tiles[0]}×${art.tiles[1]} ${art.tiles[0] === 1 && art.tiles[1] === 1 ? 'tile' : 'tiles'}` : ''
+    const hint = h('p', { className: 'so-hint' })
+    const describe = asset => {
+      const a = decorArt[asset]
+      if (!a) return ''
+      const tiles = `${a.tiles[0]}×${a.tiles[1]} ${a.tiles[0] === 1 && a.tiles[1] === 1 ? 'tile' : 'tiles'}`
+      return a.flat
+        ? `${a.label} (${tiles}). Walkable floor decoration; never blocks walking.`
+        : `${a.label} (${tiles}). Standing decoration; does not block walking on its own, so place on solid tiles.`
+    }
+    hint.textContent = describe(draft.asset)
+    const notice = map.decor === undefined && legacyDecor(map).length > 0
+      ? h('p', { className: 'so-hint', textContent: 'Placing this also turns the room’s existing automatic decorations into editable items.' })
+      : null
+    return [
+      h('h2', { textContent: 'New decoration' }),
+      banner(sizeText && art.tiles[0] * art.tiles[1] > 1 ? 'Tap the map for its top left tile.' : 'Tap the map where it should go.'),
+      errorLine,
+      hint,
+      notice,
+      decorPicker(map, draft.asset, asset => {
+        draft.asset = asset
+        hint.textContent = describe(asset)
+        const bannerText = root.querySelector('.so-banner strong')
+        const a = decorArt[asset]
+        if (bannerText && a) bannerText.textContent = a.tiles[0] * a.tiles[1] > 1 ? 'Tap the map for its top left tile.' : 'Tap the map where it should go.'
+        redraw()
+      }),
+    ]
   }
   function addView() {
     const { maps, roomId } = files()
@@ -708,16 +929,82 @@ export function mountObjects(panel, api, options = {}) {
       }, { className: 'so-danger' })))
   }
 
+  function decorDetailView(d) {
+    const map = room()
+    const art = Object.hasOwn(decorArt, d.asset) ? decorArt[d.asset] : null
+    const name = decorLabel(d)
+    const open = standingWalkable(map, d)
+    const list = map.decor ?? []
+    const index = list.findIndex(item => item.id === d.id)
+    const place = change => commit('Move decoration', next => placeDecor(next, files().roomId, d.id, change))
+    const canWidth = art?.resize === 'width' || art?.resize === 'both'
+    const canHeight = art?.resize === 'both'
+    const sizeHint = !art ? '' : canHeight
+      ? 'Resizes to fit its box.'
+      : canWidth
+        ? `Width can change. Height stays ${art.tiles[1]} ${art.tiles[1] === 1 ? 'tile' : 'tiles'}.`
+        : `Size is fixed at ${art.tiles[0]}×${art.tiles[1]} ${art.tiles[0] === 1 && art.tiles[1] === 1 ? 'tile' : 'tiles'}.`
+    const openList = open.slice(0, 4).map(({ x, y }) => `${x}, ${y}`).join('; ') + (open.length > 4 ? '…' : '')
+    return [
+      button('← All objects', () => { const id = selected; select(null, { focus: `[data-decor-item="${CSS.escape(id)}"]` }) }, { className: 'so-first so-back' }),
+      h('header', {}, decorPicture(d.asset), h('div', {},
+        h('h2', { textContent: name }),
+        h('small', { textContent: `Decoration · ${art ? (art.flat ? 'Walkable' : 'Standing') : 'Unknown art'} · ${d.w}×${d.h}` }))),
+      mode?.t === 'move-decor' && banner(`Tap the new ${d.w * d.h > 1 ? 'top left tile' : 'place'} on the map.`),
+      errorLine,
+      open.length > 0 && h('p', { className: 'so-warn', role: 'status', textContent: `Walkable ground under this standing decoration (${openList}). Decorations do not block walking on their own; paint solid tiles along the bottom row in Tiles.` }),
+      h('fieldset', {}, h('legend', { textContent: 'Place' }),
+        h('div', { className: 'so-pair' },
+          number('Column', () => currentDecor().x, x => place({ x })),
+          number('Row', () => currentDecor().y, y => place({ y })),
+          canWidth && number('Tiles wide', () => currentDecor().w, w => place({ w }), 1),
+          canHeight && number('Tiles high', () => currentDecor().h, h => place({ h }), 1)),
+        sizeHint && h('p', { className: 'so-hint', textContent: sizeHint }),
+        button('Move on map', () => start({ t: 'move-decor' })),
+        list.length > 1 && h('div', { className: 'so-actions' },
+          button('Send backward', () => {
+            if (commit('Reorder decoration', next => moveDecorOrder(next, files().roomId, d.id, -1))) show()
+          }, { disabled: index <= 0 }),
+          button('Bring forward', () => {
+            if (commit('Reorder decoration', next => moveDecorOrder(next, files().roomId, d.id, 1))) show()
+          }, { disabled: index >= list.length - 1 }))),
+      h('details', {}, h('summary', { textContent: 'Change picture' }),
+        decorPicker(map, d.asset, asset => {
+          const done = commit('Change decoration', next => setDecorAsset(next, files().roomId, d.id, asset))
+          if (done) show()
+          return done
+        })),
+      decorDeletion(d),
+    ]
+  }
+
+  function decorDeletion(d) {
+    if (!confirming) return button('Delete…', () => { confirming = true; fail(''); show('.so-delete button') }, { className: 'so-danger' })
+    const name = decorLabel(d)
+    const keep = button('Keep it', () => { confirming = false; show('.so-danger') })
+    return h('div', { className: 'so-delete', role: 'group', 'aria-label': 'Delete' },
+      h('strong', { textContent: `Delete ${name}?` }),
+      h('p', { textContent: 'Decorations are paint only. Undo brings it back.' }),
+      h('div', { className: 'so-actions' }, keep, button('Delete', () => {
+        const { roomId } = files()
+        if (!commit('Delete decoration', next => removeDecor(next, roomId, d.id))) return
+        select(null, { focus: '.so-first' })
+        api.message(`Deleted ${name}. Undo brings it back.`)
+      }, { className: 'so-danger' })))
+  }
+
   function render() {
     if (destroyed) return
     const scroll = root.scrollTop
     const view = `${mode?.t ?? ''} ${selected ?? ''}`
     const e = current()
+    const d = !e ? currentDecor() : null
     root.replaceChildren(...[
       !room() ? h('p', { textContent: 'Choose a room first.' })
         : mode?.t === 'add' ? addView()
-          : mode?.t === 'arrive' ? [h('h2', { textContent: `Arrive in ${room().name}` }), banner('Tap where Baba should arrive.'), errorLine]
-            : e ? detailView(e) : [errorLine, ...listView()],
+          : mode?.t === 'add-decor' ? addDecorView()
+            : mode?.t === 'arrive' ? [h('h2', { textContent: `Arrive in ${room().name}` }), banner('Tap where Baba should arrive.'), errorLine]
+              : e ? detailView(e) : d ? decorDetailView(d) : [errorLine, ...listView()],
     ].flat(2).filter(Boolean))
     root.scrollTop = root.dataset.view === view ? scroll : 0
     root.dataset.view = view
@@ -730,8 +1017,8 @@ export function mountObjects(panel, api, options = {}) {
     const { maps, roomId } = files()
     fail('')
     if (!mode) {
-      const hits = objectsAt(room(), x, y)
-      const next = hits[(hits.findIndex(e => e.id === selected) + 1) % hits.length]
+      const hits = [...objectsAt(room(), x, y), ...decorAt(room(), x, y)]
+      const next = hits[(hits.findIndex(item => item.id === selected) + 1) % hits.length]
       return select(next?.id ?? null)
     }
     let done
@@ -743,6 +1030,14 @@ export function mountObjects(panel, api, options = {}) {
         select(id)
         api.message(`Added ${objectName(current(), files().maps)} at ${at(x, y)}.`)
       }
+    } else if (mode.t === 'add-decor') {
+      const asset = mode.asset
+      let id
+      done = commit('Add decoration', next => { id = addDecor(next, roomId, { asset, x, y }) })
+      if (done) {
+        select(id)
+        api.message(`Added ${decorLabel(currentDecor())} at ${at(x, y)}.`)
+      }
     } else if (mode.t === 'move') {
       const old = box(current())
       const wasExit = objectKind(current()) === 'exit'
@@ -753,6 +1048,13 @@ export function mountObjects(panel, api, options = {}) {
         const near = { x: old.x - 1, y: old.y - 1, w: old.w + 2, h: old.h + 2 }
         const landing = wasExit && arrivals(gameData(files()), roomId).find(to => covers(near, to.x, to.y))
         api.message(`Moved ${objectName(current(), files().maps)} to ${at(x, y)}.${landing ? ` Baba still arrives at ${at(landing.x, landing.y)}.` : ''}`)
+      }
+    } else if (mode.t === 'move-decor') {
+      done = commit('Move decoration', next => placeDecor(next, roomId, selected, { x, y }))
+      if (done) {
+        mode = null
+        show()
+        api.message(`Moved ${decorLabel(currentDecor())} to ${at(x, y)}.`)
       }
     } else {
       const { home, id } = mode
@@ -774,8 +1076,9 @@ export function mountObjects(panel, api, options = {}) {
     if (mode && mode.room !== roomId) mode = null
     if (mode?.t === 'arrive' && !maps[mode.home]?.entities.some(e => e.id === mode.id)) mode = null
     if (mode?.t === 'arrive') selected = mode.id
-    else if (!current()) selected = null
-    if (mode?.t === 'move' && !selected) mode = null
+    else if (!current() && !currentDecor()) selected = null
+    if (mode?.t === 'move' && !current()) mode = null
+    if (mode?.t === 'move-decor' && !currentDecor()) mode = null
     confirming = false
     fail('')
     render()
@@ -790,20 +1093,30 @@ export function mountObjects(panel, api, options = {}) {
   }
   document.addEventListener('keydown', onkeydown)
 
-  if (options.entityId && room()?.entities.some(e => e.id === options.entityId)) selected = options.entityId
+  if (options.entityId && (room()?.entities.some(e => e.id === options.entityId) || (room()?.decor ?? []).some(d => d.id === options.entityId))) {
+    selected = options.entityId
+  }
   render()
   // The map is laid out after this returns.
-  if (selected) requestAnimationFrame(() => { const e = !destroyed && current(); if (e) center(e) })
+  if (selected) requestAnimationFrame(() => { const item = !destroyed && (current() ?? currentDecor()); if (item) center(item) })
 
   return {
     pick,
     refresh,
-    selection: () => current()?.id ?? null,
+    selection: () => current()?.id ?? currentDecor()?.id ?? null,
     /** What the next tap places, for a ghost on the map. Null when a tap selects. */
     target() {
       if (!mode) return null
       if (mode.t === 'add') return { label: `New ${KINDS[mode.kind].toLowerCase()}`, w: 1, h: 1, asset: mode.asset ?? null }
+      if (mode.t === 'add-decor') {
+        const art = decorArt[mode.asset]
+        return { label: art?.label ?? 'New decoration', w: art?.tiles[0] ?? 1, h: art?.tiles[1] ?? 1, asset: mode.asset, decor: true }
+      }
       if (mode.t === 'arrive') return { label: 'Arrival', w: 1, h: 1, asset: null }
+      if (mode.t === 'move-decor') {
+        const d = currentDecor()
+        return d && { label: decorLabel(d), w: d.w, h: d.h, asset: d.asset, decor: true }
+      }
       const e = current()
       return e && { label: objectName(e, files().maps), w: e.w ?? 1, h: e.h ?? 1, asset: e.asset ?? null }
     },

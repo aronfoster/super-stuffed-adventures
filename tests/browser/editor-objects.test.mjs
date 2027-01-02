@@ -245,4 +245,58 @@ describe('objects', { concurrency: 1 }, () => {
     await button('Delete').tap()
     await page.locator('#message').filter({ hasText: 'Deleted Yard Sign.' }).waitFor()
   })
+
+  test('decorations can be added over entities, resized, reordered, deleted, undone and warn on walkable ground', async t => {
+    const { page, panel, button, label, message, title, error, tap, commitNumber } = await objects(t)
+    const decorOf = async (id = 'zz_yard') => {
+      await page.locator('#saved.dirty').waitFor()
+      await page.waitForTimeout(400)
+      return page.evaluate(id => JSON.parse(localStorage.getItem('ssa-room-editor.draft')).live.maps[id].decor, id)
+    }
+
+    // Place a Compass rug overlapping Yard Sign (18, 4) — decorations never block entities.
+    await button('+ Decoration').tap()
+    await panel.locator('[data-decor="decor.rug"]').tap()
+    await tap(14, 3)
+    await message('Added Compass rug at column 14, row 3.')
+    await title('Compass rug')
+    let list = await decorOf()
+    assert.equal(list.length, 1)
+    assert.deepEqual([list[0].asset, list[0].x, list[0].y, list[0].w, list[0].h], ['decor.rug', 14, 3, 8, 3])
+
+    // Resize the rug (resize: 'both') and move it on the map.
+    await commitNumber('Tiles wide', 6)
+    await commitNumber('Tiles high', 2)
+    await button('Move on map').tap()
+    await tap(10, 5)
+    await message('Moved Compass rug to column 10, row 5.')
+    list = await decorOf()
+    assert.deepEqual([list[0].x, list[0].y, list[0].w, list[0].h], [10, 5, 6, 2])
+
+    // Place a standing decoration on walkable grass -> panel warns about walkable ground and fixed size.
+    await button('← All objects').tap()
+    await button('+ Decoration').tap()
+    await panel.locator('[data-decor="decor.barrel"]').tap()
+    await tap(12, 5)
+    await message('Added Barrel at column 12, row 5.')
+    await title('Barrel')
+    await panel.locator('.so-warn').filter({ hasText: 'Walkable ground under this standing decoration' }).waitFor()
+    assert.equal(await label('Tiles wide').count(), 0, 'fixed-size decoration does not offer width input')
+    await commitNumber('Column', 99)
+    await error('That does not fit.')
+
+    // Reorder draw order and delete with undo/redo.
+    await button('Send backward').tap()
+    list = await decorOf()
+    assert.equal(list[0].asset, 'decor.barrel')
+    await button('Delete…').tap()
+    await panel.getByText('Delete Barrel?').waitFor()
+    await button('Delete').tap()
+    await message('Deleted Barrel. Undo brings it back.')
+    assert.equal((await decorOf()).length, 1)
+    await page.getByRole('button', { name: 'Undo', exact: true }).tap()
+    assert.equal((await decorOf()).length, 2)
+    await page.getByRole('button', { name: 'Redo', exact: true }).tap()
+    assert.equal((await decorOf()).length, 1)
+  })
 })
