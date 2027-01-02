@@ -72,9 +72,17 @@
     "credit": "AI-assisted project art. Attribution optional."
   },
   {
+    "path": "lotus-decor.png",
+    "creator": "Super Stuffed Adventures contributors",
+    "source": "Decorations for beaches, villages, interiors, meadows and ruins. Blank placeholder at the agreed size until the original project art is added.",
+    "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
+    "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
+    "credit": "AI-assisted project art. Attribution optional."
+  },
+  {
     "path": "lotus-edges.png",
     "creator": "Super Stuffed Adventures contributors",
-    "source": "Shoreline, riverbank, path and pier transitions. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. No third-party art packs.",
+    "source": "Shoreline, riverbank, path and pier transitions. Provisional project art made with OpenAI image generation, adapted and packed as a PNG. New rows and corners are provisional and derived from the project terrain swatches. No third-party art packs.",
     "license": "Project artwork, rights reserved (ASSETS.md, Lotus Screens exports)",
     "evidence": "ASSETS.md#lotus-screens-exports (OpenAI Services Agreement, effective 2026-01-01, section 4.1)",
     "credit": "AI-assisted project art. Attribution optional."

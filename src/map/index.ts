@@ -52,7 +52,7 @@ function scroll(focus: number, size: number, visible: number, inset: number) {
 
 function sameMap(a: MapView['map'] | undefined, b: MapView['map']) {
   return !!a && a.id === b.id && a.indoor === b.indoor && a.outside === b.outside && a.tileset === b.tileset &&
-    a.width === b.width && a.height === b.height && a.tiles === b.tiles && a.legend === b.legend
+    a.width === b.width && a.height === b.height && a.tiles === b.tiles && a.legend === b.legend && a.decor === b.decor
 }
 
 export async function createMapRenderer(container: HTMLElement, opts: { reducedMotion: boolean; art: GameArt }): Promise<MapRenderer> {

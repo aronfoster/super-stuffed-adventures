@@ -1,5 +1,5 @@
-import { DIRECTIONS, type Dir, type GameData, type GameState, type HeroState, type Id, type Place, type SaveFile, type Slot, type Step } from './types.ts';
-import { clampHero, LAST_ENCOUNTER, levelFor, tileAt, wornItem } from './rules.ts';
+import { DIRECTIONS, type Dir, type GameData, type GameState, type HeroState, type Id, type MapDef, type Place, type SaveFile, type Slot, type Step } from './types.ts';
+import { clampHero, covers, isSolid, LAST_ENCOUNTER, levelFor, tileAt, wornItem } from './rules.ts';
 import { stepsFit } from './check.ts';
 
 export const SAVE_VERSION = 3;
@@ -34,6 +34,20 @@ function need(ok: unknown, part: string): asserts ok {
 }
 
 /**
+ * The closest open ground to a tile that an update has blocked. Nothing may stand there at any point in the story,
+ * and it can't be an exit, so loading never travels.
+ */
+function nearestOpen(map: MapDef, x: number, y: number) {
+  let best: { x: number; y: number; far: number } | undefined;
+  map.tiles.forEach((row, v) => [...row].forEach((_, u) => {
+    const far = (u - x) ** 2 + (v - y) ** 2;
+    if ((best && best.far <= far) || tileAt(map, u, v).solid) return;
+    if (!map.entities.some((e) => (isSolid(e) || e.touch) && covers(e, u, v))) best = { x: u, y: v, far };
+  }));
+  return best;
+}
+
+/**
  * Upgrades and checks a parsed save. Obsolete inventory and gear can be dropped,
  * but skipping pending story steps could strand the player. Reject that checkpoint.
  */
@@ -57,7 +71,8 @@ export function loadSave(file: unknown, data: GameData, migrations = MIGRATIONS,
     need(DIRECTIONS.some(({ dir }) => dir === v.dir), part);
     const map = Object.hasOwn(data.maps, v.map) ? data.maps[v.map] : undefined;
     const tile = map && tileAt(map, v.x, v.y);
-    return tile && !tile.solid ? { map: v.map, x: v.x, y: v.y, dir: v.dir as Dir } : null;
+    const spot = tile?.solid ? nearestOpen(map!, v.x, v.y) : tile && { x: v.x, y: v.y };
+    return spot ? { map: v.map, x: spot.x, y: spot.y, dir: v.dir as Dir } : null;
   };
 
   need(isCount(raw.gold) && isCount(raw.seed), 'numbers');

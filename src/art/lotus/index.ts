@@ -2,6 +2,7 @@ import './effects.css'
 import type { GameArt } from '../../map/index.ts'
 import { pictures } from './characters.ts'
 import { getBattleBackdrop } from './scenery.ts'
+import { SHEETS, type SheetKey } from './kits.ts'
 import { createHitMask, drawActors } from './world.ts'
 import { terrain } from './lotusEnvironment.ts'
 
@@ -19,12 +20,9 @@ export const lotusArt: GameArt = {
   getPortrait: asset => ui.getPortrait(asset),
   getBattleSprite: (asset, pose) => ui.getBattleSprite(asset, pose),
   async loadMapArt() {
-    const [environment, edges, scenery, village, title, field, party, villagers, props, enemies, boss] = await Promise.all([
-      load('environment'), load('edges'), load('scenery'), load('village'),
-      load('title'), load('field'), load('party'), load('villagers'),
-      load('props'), load('enemies'), load('boss'),
-    ])
-    const sheets = { environment, edges, scenery, village, field, party, villagers, props, enemies, boss }
+    const images = await Promise.all(SHEETS.map(async name => [name, await load(name)] as const))
+    const sheets = Object.fromEntries(images) as Record<SheetKey, HTMLImageElement>
+    const title = await load('title')
     ui = pictures(sheets)
     return {
       hitMask: createHitMask(sheets),

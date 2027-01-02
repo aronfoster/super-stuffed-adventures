@@ -30,11 +30,12 @@ const ARROW = [112, 49, 16, 15]
 
 const SHEETS = {
   environment: [256, 256],
-  edges: [72, 48],
+  edges: [80, 120],
   scenery: [128, 128],
   village: [128, 160],
   props: [256, 320],
   field: [128, 160],
+  decor: [256, 176],
 }
 
 function surface(width = 320, height = 240) {
@@ -268,7 +269,7 @@ test('map.tileset controls Lotus dusk palette explicitly and preserves tile.peta
   assert.deepEqual(LOTUS_TILESETS, [
     'harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'lotus_grove',
   ])
-  for (const id of LOTUS_TILESETS) assert.equal(isLotusTileset(id), true)
+  for (const id of [...LOTUS_TILESETS, 'beach', 'village', 'interior', 'meadow', 'ruins']) assert.equal(isLotusTileset(id), true)
   assert.equal(isLotusTileset('unknown_zone'), false)
 
   const envAt = (calls, tx, ty) => {
@@ -296,8 +297,8 @@ test('map.tileset controls Lotus dusk palette explicitly and preserves tile.peta
   assert.deepEqual(envAt(legacyDusk.layerCalls, 3, 1), SWATCH.night)
   assert.deepEqual(envAt(legacyDusk.layerCalls, 1, 2), SWATCH.crag)
 
-  // Explicit tileset 'lotus_grove' activates dusk even without tile.petals, including grass/water surrounds.
-  const groveNoPetals = renderTerrain(t, smallMap({ tileset: 'lotus_grove', outside: 'grass' }))
+  // Explicit tileset 'ruins', or its first name 'lotus_grove', activates dusk even without tile.petals, including grass/water surrounds.
+  const groveNoPetals = renderTerrain(t, smallMap({ tileset: 'ruins', outside: 'grass' }))
   assert.deepEqual(envAt(groveNoPetals.layerCalls, 0, 0), SWATCH.shade)
   assert.deepEqual(envAt(groveNoPetals.layerCalls, 3, 1), SWATCH.night)
   assert.deepEqual(envAt(groveNoPetals.layerCalls, 1, 2), SWATCH.crag)
@@ -307,7 +308,7 @@ test('map.tileset controls Lotus dusk palette explicitly and preserves tile.peta
   assert.deepEqual(envAt(groveWater.layerCalls, -1, 0), SWATCH.night)
 
   // The other 4 explicit tilesets stay daytime even if tile.petals is in the legend.
-  for (const id of ['harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow']) {
+  for (const id of ['harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'beach', 'village', 'interior', 'meadow']) {
     const day = renderTerrain(t, { ...withPetals, tileset: id })
     assert.deepEqual(envAt(day.layerCalls, 0, 0), SWATCH.grass, id)
     assert.deepEqual(envAt(day.layerCalls, 3, 1), SWATCH.water, id)

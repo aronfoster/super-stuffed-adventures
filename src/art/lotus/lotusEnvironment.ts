@@ -1,23 +1,22 @@
 import { TILE_SIZE as T } from '../../engine/types.ts'
 import type { MapView } from '../../map/index.ts'
+import { resolveEdges } from '../../map/autotile.ts'
 import { noise, pixels, type Pixels } from '../../map/pixels.ts'
-import { drawSprite, type Sheets } from './characters.ts'
+import { counterArt, decorArt, edgeBetween, edgeRows, kitKey, kits, legacyDecor, oldKits, type EdgeKey, type Mood, type SheetKey } from './kits.ts'
 
 type Island = MapView['map']
-type Landscape = Sheets & Record<'environment' | 'edges' | 'village', HTMLImageElement>
+type Landscape = Record<SheetKey, HTMLImageElement>
 
 export const LOTUS_OUTSIDES = ['water', 'grass', 'sand', 'darkness', 'floor'] as const
 export type LotusOutside = typeof LOTUS_OUTSIDES[number]
-export const LOTUS_TILESETS = ['harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'lotus_grove'] as const
-export type LotusTileset = typeof LOTUS_TILESETS[number]
+/** The first tileset names. `kits` has the current ones. */
+export const LOTUS_TILESETS = Object.keys(oldKits)
 
 export function isLotusOutside(value: unknown): value is LotusOutside {
   return typeof value === 'string' && (LOTUS_OUTSIDES as readonly string[]).includes(value)
 }
 
-export function isLotusTileset(value: unknown): value is LotusTileset {
-  return typeof value === 'string' && (LOTUS_TILESETS as readonly string[]).includes(value)
-}
+export const isLotusTileset = (value: unknown) => kitKey(value) !== undefined
 
 // The ground sheet has four columns of 64 px swatches. Sample at world
 // coordinates so the pattern continues over tile boundaries as the camera pans.
@@ -31,9 +30,7 @@ type Ground = keyof typeof ground
 const swatch = 4 * T
 
 const fixtures = {
-  boathouse: [0, 0, 112, 64], porthole: [112, 0, 16, 16], lantern: [112, 16, 16, 16],
-  pillar: [112, 32, 8, 16], post: [120, 38, 8, 10], arrow: [112, 49, 16, 15],
-  rug: [0, 64, 128, 48], workbench: [0, 120, 48, 24], workshop: [48, 112, 80, 32],
+  post: [120, 38, 8, 10], arrow: [112, 49, 16, 15],
   surround: [50, 42, 12, 8], wave: [0, 146, 14, 6], sparkle: [16, 146, 10, 10], shadow: [32, 146, 18, 5],
 } as const
 
@@ -78,62 +75,44 @@ function surface(id: string, indoor: boolean, dusk: boolean): Ground {
   throw Error('Missing Lotus terrain: ' + id)
 }
 
-function neighborAt(map: Island, i: number, j: number, outside: LotusOutside) {
-  return baseAt(map, i, j) || (outside === 'darkness' || outside === 'water' ? '' : outside)
+// Borders care about the ground, whatever stands on it.
+function materialOf(id: string, indoor: boolean) {
+  if (id === 'rug' || (id === 'counter' && indoor)) return 'floor'
+  if (id === 'clover') return id
+  if (lawn(id)) return 'grass'
+  return deck(id) ? 'deck' : id
 }
 
-// Each row has four north-facing 16×8 edges followed by a northwest 8×8
-// corner. Rotate those PNG frames for the other sides. A diagonal gets a
-// rounded corner only when neither of its two bordering sides is present.
-function borders(p: Pixels, sheet: HTMLImageElement, map: Island, i: number, j: number, id: string, dusk: boolean, outside: LotusOutside) {
-  function row(neighbor: string) {
-    if (!neighbor || water(neighbor)) return -1
-    if (id === 'path' && neighbor === 'sand') return 5
-    if (!water(id)) return lawn(neighbor) ? 1 : -1
-    if (deck(neighbor)) return 4
-    if (dusk) return 3
-    return id === 'lotus_water' || lawn(neighbor) ? 2 : 0
-  }
-  const sides = directions.map(([dx, dy]) => row(neighborAt(map, i + dx, j + dy, outside)))
-  directions.forEach(([dx, dy], turn) => {
-    const previous = (turn + 3) % 4
-    const corner = sides[turn] < 0
-    if (corner && sides[previous] >= 0) return
-    const [px, py] = directions[previous]
-    const edge = corner ? row(neighborAt(map, i + dx + px, j + dy + py, outside)) : sides[turn]
-    if (edge < 0) return
-    const width = corner ? T / 2 : T
-    const u = corner ? swatch : (Math.abs(dx ? j : i) % 4) * T
+// Art faces north, or northwest for a corner. Turn it for the other sides.
+function borders(p: Pixels, sheet: HTMLImageElement, i: number, j: number, edgeAt: (dx: number, dy: number) => EdgeKey | null) {
+  for (const { shape, turn, edge, trimStart, trimEnd } of resolveEdges(edgeAt)) {
+    const half = T / 2
+    const start = shape === 'side' && trimStart ? half : 0
+    const width = shape === 'side' ? T - start - (trimEnd ? half : 0) : half
+    if (!width) continue
+    const u = shape === 'side' ? (turn % 2 ? j : i) : 0
+    const frame = shape === 'side' ? (u % 4 + 4) % 4 * T : swatch + (shape === 'outer' ? half : 0)
     p.ctx.save()
-    p.ctx.translate(i * T + T / 2, j * T + T / 2)
+    p.ctx.translate(i * T + half, j * T + half)
     p.ctx.rotate(turn * Math.PI / 2)
-    p.ctx.drawImage(sheet, u, edge * 8, width, 8, -T / 2, -T / 2, width, 8)
+    p.ctx.drawImage(sheet, frame + start, edgeRows.indexOf(edge as EdgeKey) * half, width, half, start - half, -half, width, half)
     p.ctx.restore()
-  })
+  }
 }
 
-// Fit a complete prop to its rectangle in the map, anchored to its bottom edge.
-function building(p: Pixels, sheets: Landscape, map: Island, i: number, j: number, id: string) {
-  if (tileAt(map, i - 1, j) === id || tileAt(map, i, j - 1) === id) return
-  let w = 1, h = 1
-  while (tileAt(map, i + w, j) === id) w++
-  while (tileAt(map, i, j + h) === id) h++
-  const x = i * T, y = j * T
-  if (id === 'roof') {
-    while (tileAt(map, i, j + h) === 'wall') h++
-    // Keep the modular roof and wall tiles for buildings without a central entrance.
-    if (tileAt(map, i + Math.floor(w / 2), j + h - 1) !== 'door') return
-    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
-      texture(p, sheets.environment, 'grass', x + dx * T, y + dy * T)
-    }
-    fixture(p, sheets.village, 'boathouse', x, y, w * T, h * T)
-  } else if (id === 'rug') {
-    fixture(p, sheets.village, 'rug', x, y, w * T, h * T)
-  } else if (map.indoor) {
-    fixture(p, sheets.village, 'workbench', x, y + h * T - 24, w * T)
-  } else {
-    drawSprite(p, sheets, 'prop.stall', x + w * T / 2, y + h * T)
-  }
+type Decor = NonNullable<Island['decor']>[number]
+function artOf(d: Pick<Decor, 'asset'>) {
+  if (!Object.hasOwn(decorArt, d.asset)) throw Error('Missing Lotus decoration: ' + d.asset)
+  return decorArt[d.asset]
+}
+
+/** Draw one decoration in its box. The editor uses this for previews too. */
+export function drawDecor(p: Pixels, sheets: Pick<Landscape, 'village' | 'props' | 'decor'>, d: Pick<Decor, 'asset' | 'x' | 'y' | 'w' | 'h'>) {
+  const { sheet, rect, size, tiles, drop = 0, resize } = artOf(d)
+  let [w, h] = size ?? [rect[2], rect[3]]
+  if (resize) w *= d.w / tiles[0]
+  if (resize === 'both') h *= d.h / tiles[1]
+  p.ctx.drawImage(sheets[sheet as 'decor'], ...rect, (d.x + d.w / 2) * T - w / 2, (d.y + d.h) * T - h + drop, w, h)
 }
 
 function decorate(p: Pixels, sheets: Landscape, map: Island, i: number, j: number, id: string, dusk: boolean) {
@@ -150,13 +129,6 @@ function decorate(p: Pixels, sheets: Landscape, map: Island, i: number, j: numbe
   if (id === 'flowers') plant(8 + n % 2, 14, 13)
   if (id === 'lotus_water' && n % 3 === 0) plant(10, dusk ? 16 : 12, 13)
   if (id === 'sand' && n % 11 === 0) plant(11, 12, 12)
-  if (id === 'roof' || id === 'counter' || id === 'rug') building(p, sheets, map, i, j, id)
-  if (id === 'wall' && map.indoor) {
-    if (j === 0 || j === map.height - 1) {
-      if (i % 3 === 0) fixture(p, sheets.village, i % 2 ? 'porthole' : 'lantern', x, y)
-    } else if (j % 3 === 0) fixture(p, sheets.village, 'lantern', x, y)
-    else fixture(p, sheets.village, 'pillar', x + 4, y)
-  }
   if (deck(id)) {
     for (const dx of [-1, 1]) {
       if (tileAt(map, i + dx, j) === id) continue
@@ -169,30 +141,45 @@ export function terrain(map: Island, sheets: Landscape) {
   const indoor = !!map.indoor
   if (map.tileset !== undefined && !isLotusTileset(map.tileset)) throw Error('Missing Lotus tileset: ' + map.tileset)
   if (map.outside !== undefined && !isLotusOutside(map.outside)) throw Error('Missing Lotus outside: ' + map.outside)
-  const dusk = map.tileset !== undefined
-    ? map.tileset === 'lotus_grove'
-    : Object.values(map.legend).some(tile => tile.asset === 'tile.petals')
+  const kit = kitKey(map.tileset)
+  const mood: Mood = kit ? kits[kit].mood : Object.values(map.legend).some(tile => tile.asset === 'tile.petals') ? 'dusk' : 'day'
+  const dusk = mood === 'dusk'
   const outside: LotusOutside = map.outside ?? (indoor ? 'darkness' : 'water')
   const surroundGround = outside === 'darkness' ? null : surface(outside, indoor, dusk)
   // Leave space for the tree crowns and shoreline at the outer map boundary.
   const pad = indoor ? 0 : T
   const layer = pixels(map.width * T + pad * 2, map.height * T + pad * 2)
   layer.ctx.translate(pad, pad)
+  const decor = map.decor ?? legacyDecor(map)
+  // A whole building or bench stands in for the plain tiles that carry its walking rules.
+  const replaced = new Set<string>()
+  for (const d of decor) {
+    if (!artOf(d).replaces) continue
+    for (let j = d.y; j < d.y + d.h; j++) for (let i = d.x; i < d.x + d.w; i++) replaced.add(i + ',' + j)
+  }
+  const around = (i: number, j: number) => baseAt(map, i, j) || (outside === 'darkness' || outside === 'water' ? '' : outside)
   const waves: { x: number, y: number, offset: number }[] = []
   const margin = pad / T
   for (let j = -margin; j < map.height + margin; j++) for (let i = -margin; i < map.width + margin; i++) {
     const id = baseAt(map, i, j) || (outside === 'darkness' ? '' : outside)
     if (!id) continue
-    texture(layer, sheets.environment, surface(id, indoor, dusk), i * T, j * T)
-    if (water(id) || id === 'path' || id === 'sand') borders(layer, sheets.edges, map, i, j, id, dusk, outside)
+    const plain = replaced.has(i + ',' + j) && ['roof', 'wall', 'door'].includes(id)
+    texture(layer, sheets.environment, surface(plain ? indoor ? 'floor' : 'grass' : id, indoor, dusk), i * T, j * T)
+    const self = materialOf(id, indoor)
+    borders(layer, sheets.edges, i, j, (dx, dy) => edgeBetween(mood, self, materialOf(around(i + dx, j + dy), indoor)))
     if (id === 'water') waves.push({ x: i * T, y: j * T, offset: noise(i, j) })
   }
   for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) {
     decorate(layer, sheets, map, i, j, tileAt(map, i, j), dusk)
   }
-  if (indoor && map.width >= 5 && tileAt(map, Math.floor(map.width / 2), 0) === 'wall') {
-    fixture(layer, sheets.village, 'workshop', (map.width * T - 80) / 2, 0, 80, 20)
+  // A counter with nothing on it. Older rooms always got a stall or bench instead.
+  if (map.decor) for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) {
+    if (tileAt(map, i, j) !== 'counter' || replaced.has(i + ',' + j)) continue
+    const joined = (dx: number) => tileAt(map, i + dx, j) === 'counter' && !replaced.has(i + dx + ',' + j)
+    const x = counterArt.x[joined(-1) ? joined(1) ? 2 : 3 : joined(1) ? 1 : 0]
+    layer.ctx.drawImage(sheets.decor, x, counterArt.y, T, T, i * T, j * T, T, T)
   }
+  for (const d of decor) drawDecor(layer, sheets, d)
 
   return (p: Pixels, x: number, y: number, frame: number) => {
     const { width, height } = p.canvas

@@ -139,6 +139,7 @@ export function buildView(data: GameData, s: GameState): GameView {
       id: s.at.map, name: map.name, indoor: !!map.indoor,
       ...(map.outside !== undefined && { outside: map.outside }),
       ...(map.tileset !== undefined && { tileset: map.tileset }),
+      ...(map.decor !== undefined && { decor: map.decor }),
       width: map.tiles[0].length, height: map.tiles.length, tiles: map.tiles, legend: map.legend,
     },
     player: { x: s.at.x, y: s.at.y, dir: s.at.dir, asset: data.heroes[s.party[0].id].asset },
