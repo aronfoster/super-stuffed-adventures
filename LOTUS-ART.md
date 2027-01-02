@@ -52,12 +52,46 @@ The map still uses 16×16 cells. Edit the tile letters and legend in [maps.json]
 | Ground | Transitions | Scenery | Buildings and details |
 | --- | --- | --- | --- |
 | ![Terrain swatches](assets/files/lotus-environment.png) | ![Edges and corners](assets/files/lotus-edges.png) | ![Island scenery](assets/files/lotus-scenery.png) | ![Village and workshop](assets/files/lotus-village.png) |
-| 256×256 | 72×48 | 128×128 | 128×160 |
+| 256×256 | 80×120 | 128×128 | 128×160 |
 
 - **Ground** uses 64×64 swatches. Each continues over four tiles in each direction. The encounter zones include the cove and village grass, meadow clover and Signal Hill petals. Maps with `tile.petals` in the legend use twilight water, cliffs and foliage.
-- **Transitions** have one row each for surf, grassy path, riverbank, marble, pier and sand on a path. Each row holds four 16×8 north edges and one 8×8 northwest corner. The renderer rotates them to fit neighboring tiles.
+- **Transitions** have one 8 px row for each [border](#borders). The renderer picks and rotates them to fit neighboring tiles.
 - **Scenery** uses 32×32 cells. The last row includes `chest.closed`, `chest.open` and `prop.sign`. Their field sprites share the same tap handling as the cast.
-- **Buildings and details** include the boathouse facade, workshop, rug, benches, dock posts, exit arrow, water animation and shadow. For the facade, place a rectangular roof over same-width walls with the door centered in the bottom row. The current footprint is seven tiles wide by four high. Use a three-tile counter for a stall outside or a bench inside. The rug fits a rectangle of rug tiles.
+- **Buildings and details** include the boathouse facade, workshop, rug, benches, dock posts, exit arrow, water animation and shadow. For the facade, place a rectangular roof over same-width walls with the door centered in the bottom row. The current footprint is seven tiles wide by four high. Rooms with a `decor` list place these pictures as [decorations](#decorations). Older rooms without one still get them from their roof, counter and rug tiles.
+
+### Borders
+
+Borders are drawn automatically where two kinds of ground meet. They never change where Baba can walk. Each row of `lotus-edges.png` reads left to right:
+
+| x | Frame | Used for |
+| --- | --- | --- |
+| 0, 16, 32, 48 | Four 16×8 north sides | Straight runs. The four continue into each other. |
+| 64 | 8×8 northwest inner corner | Ground that touches only at a diagonal |
+| 72 | 8×8 northwest outer corner | A rounded corner where two sides meet |
+
+The rows, from the top, are `surf`, `grass`, `riverbank`, `marble_water`, `pier`, `sand`, `grass_clover`, `petals`, `shade`, `cliff`, `crag`, `wall`, `cliff_water`, `crag_water` and `shade_water`. [`kits.ts`](src/art/lotus/kits.ts) says which ground uses each one. `shade` is grass at dusk and `crag` is a cliff at dusk. For a curve, step the ground by one or two tiles at a time. A path beside water has no border of its own. It uses `surf` by day and `marble_water` at dusk.
+
+### Decorations
+
+![Decorations in five bands: beach, village, interior, meadow and ruins](assets/files/lotus-decor.png)
+
+`lotus-decor.png` is 256×176 on a 16 px grid, with one band for each category. Put `decor.` before a name to place it, such as `decor.well`. Any room can use any part.
+
+| Category | Standing | Flat |
+| --- | --- | --- |
+| Beach | `driftwood`, `parasol`, `barrel`, `sandcastle` | `tidepool`, `rope`, `seaweed`, `pebbles`, `towel` |
+| Village | `flower_bed_left`, `flower_bed_middle`, `flower_bed_right`, `fence_left`, `fence_middle`, `fence_right`, `fence_side`, `crate`, `lantern_post`, `bench`, `well` |  |
+| Interior | `table`, `stool`, `bookshelf`, `cabinet`, `plant`, `window`, `bed`, `hearth` | `rug_round`, `mat` |
+| Meadow | `reeds`, `log`, `stump`, `bush`, `berry_bush` | `tall_grass`, `mushrooms`, `stones`, `flowers_blue`, `flowers_gold` |
+| Ruins | `column`, `column_broken`, `arch`, `ruin_wall`, `fallen_column`, `urn`, `brazier` | `steps`, `cracks`, `moss`, `rubble` |
+
+- **Standing** parts need solid tiles under their bottom row, because decorations never block the way. For a part on grass, add a solid grass letter to the room's legend: `{ "asset": "tile.grass", "solid": true }`. Leave the middle of the `arch` open to walk through.
+- **Flat** parts can be walked over.
+- **Flower beds and fences** come in `left`, `middle` and `right` pieces. Repeat the middle for any length. `fence_side` continues a fence up and down.
+- **Counters** are also on this sheet. Counter tiles draw their own plain ends and middles, so they aren't decorations.
+- **Reeds** look best on water, and a `window` or `hearth` against a wall.
+
+The frames and box sizes are listed in [`kits.ts`](src/art/lotus/kits.ts). Each picture is centered in its box and stands on the bottom edge.
 
 ## Island
 
