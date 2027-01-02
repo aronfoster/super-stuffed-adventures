@@ -182,8 +182,9 @@ describe('objects', { concurrency: 1 }, () => {
     await row.tap()
     assert.deepEqual((await room()).at(-1), added)
 
-    await commitNumber('Arrive at column', 13)
+    // Each number is checked on its own, so go by way of open ground.
     await commitNumber('Arrive at row', 9)
+    await commitNumber('Arrive at column', 13)
     await choice('Baba faces').selectOption('left')
     assert.deepEqual((await room()).at(-1).touch[0].steps[0].to, { map: 'sunlit_meadow', x: 13, y: 9, dir: 'left' })
 
