@@ -251,6 +251,9 @@ test('decorations can be added, overlap entities, move, resize per art rules, re
 
 test('adding the first decoration to a legacy room preserves its automatic decorations', () => {
   const all = structuredClone(shipped)
+  // The Boathouse as first made, with its rug painted in tiles.
+  const { tiles, legend } = JSON.parse(readFileSync('tests/fixtures/lotus-first-rooms.json', 'utf8')).teahouse_interior
+  Object.assign(all.maps.teahouse_interior, { tiles, legend })
   delete all.maps.teahouse_interior.decor
   const expectedLegacy = legacyDecor(all.maps.teahouse_interior, 'teahouse_interior')
   assert.ok(expectedLegacy.length > 0)
@@ -264,4 +267,12 @@ test('adding the first decoration to a legacy room preserves its automatic decor
   assert.equal(all.maps.teahouse_interior.decor.some(d => d.asset === 'decor.rug'), true)
   assert.equal(all.maps.teahouse_interior.decor.at(-1).id, id)
   assert.deepEqual(findProblems(all), [])
+})
+
+test('an old picture with an unusual box can still be moved, but not resized', () => {
+  const all = structuredClone(shipped)
+  all.maps.teahouse_interior.decor = [{ id: 'old_banner', asset: 'decor.workshop_banner', x: 0, y: 0, w: 9, h: 1 }]
+  placeDecor(all, 'teahouse_interior', 'old_banner', { x: 2 })
+  assert.equal(all.maps.teahouse_interior.decor[0].x, 2)
+  assert.throws(() => placeDecor(all, 'teahouse_interior', 'old_banner', { w: 8 }), /keeps its 6 by 1 size/)
 })

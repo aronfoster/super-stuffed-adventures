@@ -206,8 +206,14 @@ export function legacyDecor({ indoor, tiles, legend }: DecorRoom, prefix = 'deco
   const width = tiles[0]?.length ?? 0, height = tiles.length
   const at = (x: number, y: number) => legend[tiles[y]?.[x]]?.asset.slice(5) ?? ''
   const list: DecorDef[] = []
-  const add = (name: string, x: number, y: number, w: number, h: number) =>
-    list.push({ id: `${prefix}_${name}_${x}_${y}`, asset: `decor.${name}`, x, y, w, h })
+  const add = (name: string, x: number, y: number, w: number, h: number) => {
+    const asset = `decor.${name}`
+    const { tiles: [natural], resize } = decorArt[asset]
+    // Art that keeps its size gets its usual box, if that has the same center and fits. An odd gap can't.
+    const left = x + (w - natural) / 2
+    const box = resize || !Number.isInteger(left) || left < 0 || left + natural > width ? { x, w } : { x: left, w: natural }
+    list.push({ id: `${prefix}_${name}_${x}_${y}`, asset, x: box.x, y, w: box.w, h })
+  }
 
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const id = at(x, y)

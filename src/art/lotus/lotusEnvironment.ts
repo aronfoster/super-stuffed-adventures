@@ -2,15 +2,13 @@ import { TILE_SIZE as T } from '../../engine/types.ts'
 import type { MapView } from '../../map/index.ts'
 import { resolveEdges } from '../../map/autotile.ts'
 import { noise, pixels, type Pixels } from '../../map/pixels.ts'
-import { counterArt, decorArt, edgeBetween, edgeRows, kitKey, kits, legacyDecor, oldKits, type EdgeKey, type Mood, type SheetKey } from './kits.ts'
+import { counterArt, decorArt, edgeBetween, edgeRows, kitKey, kits, legacyDecor, type EdgeKey, type Mood, type SheetKey } from './kits.ts'
 
 type Island = MapView['map']
 type Landscape = Record<SheetKey, HTMLImageElement>
 
 export const LOTUS_OUTSIDES = ['water', 'grass', 'sand', 'darkness', 'floor'] as const
 export type LotusOutside = typeof LOTUS_OUTSIDES[number]
-/** The first tileset names. `kits` has the current ones. */
-export const LOTUS_TILESETS = Object.keys(oldKits)
 
 export function isLotusOutside(value: unknown): value is LotusOutside {
   return typeof value === 'string' && (LOTUS_OUTSIDES as readonly string[]).includes(value)

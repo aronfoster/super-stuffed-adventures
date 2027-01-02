@@ -189,10 +189,12 @@ function checkDecorSpot(files, roomId, d, spot) {
   }
   const art = Object.hasOwn(decorArt, next.asset) ? decorArt[next.asset] : null
   if (art) {
-    if (!art.resize && (w !== art.tiles[0] || h !== art.tiles[1])) {
+    // An old room's picture can have an unusual box. It may still move.
+    const same = w === d.w && h === d.h && d.id !== undefined
+    if (!art.resize && !same && (w !== art.tiles[0] || h !== art.tiles[1])) {
       throw new Error(`${art.label} keeps its ${art.tiles[0]} by ${art.tiles[1]} size.`)
     }
-    if (art.resize === 'width' && h !== art.tiles[1]) {
+    if (art.resize === 'width' && !same && h !== art.tiles[1]) {
       throw new Error(`${art.label} can change width, while its height stays ${art.tiles[1]}.`)
     }
   }

@@ -41,7 +41,7 @@ Paint the ground you want. Do not pick edge or corner tiles.
 
 - Borders are drawn where two kinds of ground meet: shores, riverbanks, piers, paths, clover, marble, petals, cliffs and walls. Not every pair has one.
 - Straight runs, corners where two sides meet, and diagonal contacts are handled. Where two different borders meet at a corner, both sides are drawn with no corner piece.
-- Trees, flowers and rocks stand on grass, so they get the ground's borders.
+- Trees and flowers stand on grass, so they get its borders. Palms and rocks stand on sand if they touch any, otherwise on grass.
 - For a curve, step the shape by one or two tiles at a time.
 - Borders are only pictures. The tile decides whether Baba can walk there.
 
@@ -65,7 +65,7 @@ Some recipes to reuse:
 - **Building front:** paint a rectangle of `roof` over `wall` with a `door` at the bottom center, then place `decor.boathouse` over the same box.
 - **Market stall or workbench:** paint three `counter` tiles and place `decor.stall` or `decor.workbench` over them. Counters with nothing on them draw as plain counters.
 - **Garden bed or fence:** paint a row of solid ground, then line up the `left`, `middle` and `right` pieces. Repeat the middle for a longer run. Solid grass is a legend entry such as `"g": { "asset": "tile.grass", "solid": true }`.
-- **Ruined arch:** make the two sides solid and leave the middle open.
+- **Ruined arch:** make the whole box solid except the bottom middle tile. Baba is drawn in front of decorations, so the arch is a place to step into, not walk under.
 
 The part names are listed in [`kits.ts`](src/art/lotus/kits.ts), and [LOTUS-ART.md](LOTUS-ART.md) describes the art.
 

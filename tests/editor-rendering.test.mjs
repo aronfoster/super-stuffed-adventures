@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   LOTUS_OUTSIDES,
-  LOTUS_TILESETS,
   isLotusOutside,
   isLotusTileset,
   terrain,
@@ -266,10 +265,7 @@ test('map.outside covers padded rim and all off-map camera area with named Lotus
 })
 
 test('map.tileset controls Lotus dusk palette explicitly and preserves tile.petals legacy fallback', t => {
-  assert.deepEqual(LOTUS_TILESETS, [
-    'harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'lotus_grove',
-  ])
-  for (const id of [...LOTUS_TILESETS, 'beach', 'village', 'interior', 'meadow', 'ruins']) assert.equal(isLotusTileset(id), true)
+  for (const id of ['harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'lotus_grove', 'beach', 'village', 'interior', 'meadow', 'ruins']) assert.equal(isLotusTileset(id), true)
   assert.equal(isLotusTileset('unknown_zone'), false)
 
   const envAt = (calls, tx, ty) => {

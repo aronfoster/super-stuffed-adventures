@@ -86,6 +86,12 @@ test('a room without a decor list keeps its first pictures, and the same list dr
   }
 })
 
+test('old pictures get a box the editor accepts wherever the room allows it', () => {
+  const room = width => ({ indoor: true, tiles: ['#'.repeat(width), '_'.repeat(width)], legend: { '#': { asset: 'tile.wall' }, _: { asset: 'tile.floor' } } })
+  const banner = width => legacyDecor(room(width)).filter(d => d.asset === 'decor.workshop_banner').map(({ x, w }) => [x, w])
+  assert.deepEqual([14, 6, 9, 5, 4].map(banner), [[[4, 6]], [[0, 6]], [[0, 9]], [[0, 5]], []])
+})
+
 test('an empty decor list draws none of the old pictures, and counters get plain art', t => {
   const room = { ...firstRooms.teahouse_interior, decor: [] }
   const calls = draw(t, room)

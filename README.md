@@ -52,7 +52,7 @@ To diagnose a play session, append `#debug` to the game URL, enable **Verbose** 
 
 Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without touching JSON. It opens `/tools/editor.html` in your browser. Chrome or Edge on a computer can save straight into the game.
 
-1. Choose a **Room**, then **Tiles**, **Objects** or **Dialogue**. **New room** makes one from a tileset and size you pick. It can add a way in from a room you choose, with an exit back. Add people and things to it in **Objects**.
+1. Choose a **Room**, then **Tiles**, **Objects** or **Dialogue**. **New room** makes one from a tileset and size you pick. It can add a way in from a room you choose, with an exit back. Add people, things and decorations to it in **Objects**.
 2. Choose **Playtest** to try unsaved changes in the real game. Baba starts in the current room, just after the opening story. Playtest saves are thrown away. **Back to editor** returns to your work.
 3. Choose **Save**. The first time, pick this checkout, its `src/data` folder, or another folder and allow changes. Only `maps.json` and `story.json` are written, and unchanged lines stay as they were. Picking a plain folder without `maps.json` and `story.json` asks before creating a complete pair there; folders with only one file or unrelated JSON are refused so nothing is overwritten by mistake.
 4. Look at the checks in the bottom corner, then run `npm test` before sharing.
@@ -61,6 +61,7 @@ Run `npm run dev:editor` to paint tiles, place objects and edit dialogue without
 
 - **Brush sizes** from 1×1 to 7×7 are beside the paint tools. One drag is one undo step.
 - **Room settings** changes the tileset, the terrain outside the room and the size. Each change shows at once and is one undo step.
+- **Decorations** are in **Objects** too, grouped by category. They never block the way, so the editor warns when a standing one is on ground that can be walked on. Adding the first decoration to an older room turns its automatic pictures, such as a rug, into decorations you can edit.
 - **Undo** covers every edit, including New room and Open JSON files. Ctrl+Z, Ctrl+Shift+Z and Ctrl+S work too.
 - **If either file changed outside the editor,** Save stops and names the changed files, even on the first Save to a different checkout. You can keep editing, download your version or load the changed files. Loading writes nothing. The next Save checks the combined maps and story again.
 - **Open game folder** switches folders and loads changed files. It asks first if that would replace your edits. Loading changed files from a folder clears earlier undo history. Edits to other files stay in place, and one Undo brings back any edits the load replaced.
