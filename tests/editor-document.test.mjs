@@ -448,6 +448,12 @@ test('old tileset keys open and validate unchanged, and choosing a tileset write
     assert.deepEqual(doc.dirty(), [])
     doc.edit('Choose', ({ maps }) => { maps.harbor_cove = withTileset(maps.harbor_cove, newKey, legacy.harbor_cove) })
     assert.equal(doc.live.maps.harbor_cove.tileset, newKey, 'choosing a tileset writes the new key')
+    // Switching away and back also keeps the new key, as the README says. Every tile still means the same.
+    const { maps } = doc.live
+    const back = withTileset(withTileset(maps.harbor_cove, newKey === 'meadow' ? 'beach' : 'meadow', legacy.harbor_cove), newKey, legacy.harbor_cove)
+    assert.equal(back.tileset, newKey)
+    assert.deepEqual(back.tiles, legacy.harbor_cove.tiles)
+    for (const char of new Set(back.tiles.join(''))) assert.deepEqual(back.legend[char], legacy.harbor_cove.legend[char])
   }
 })
 

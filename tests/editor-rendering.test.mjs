@@ -264,6 +264,23 @@ test('map.outside covers padded rim and all off-map camera area with named Lotus
   assert.throws(() => renderTerrain(t, smallMap({ outside: 'lava' })), /Missing Lotus outside: lava/)
 })
 
+test('waves and sparkles never paint over a decoration', t => {
+  const frames = Array.from({ length: 43 }, (_, i) => i)
+  const pond = decor => smallMap({ tiles: ['wwww', 'wwww', 'wwww', 'wwww'], decor })
+  const moving = map => renderTerrain(t, map, { frames }).frameCalls.flat()
+    .filter(c => c[0] === 'drawImage' && c[1] === SHEETS.village && [WAVE, SPARKLE].some(([x, y]) => c[2] === x && c[3] === y))
+    .map(c => c.slice(6, 10))
+  const inside = ([x, y, w, h], [left, top, right, bottom]) => x < right && x + w > left && y < bottom && y + h > top
+  // The barrel's picture is taller than one tile, so it reaches above its bottom row.
+  for (const [asset, w, h, box] of [['decor.reeds', 1, 2, [16, 16, 32, 48]], ['decor.seaweed', 1, 1, [16, 16, 32, 32]], ['decor.barrel', 1, 2, [16, 24, 32, 48]], ['decor.arch', 3, 3, [16, 16, 64, 64]]]) {
+    const covered = c => inside(c, box)
+    assert.ok(moving(pond([])).some(covered), asset)
+    const left = moving(pond([{ id: 'd', asset, x: 1, y: 1, w, h }]))
+    assert.ok(!left.some(covered), asset)
+    assert.ok(left.length, 'open water still moves')
+  }
+})
+
 test('map.tileset controls Lotus dusk palette explicitly and preserves tile.petals legacy fallback', t => {
   for (const id of ['harbor_cove', 'lotus_village', 'teahouse_interior', 'sunlit_meadow', 'lotus_grove', 'beach', 'village', 'interior', 'meadow', 'ruins']) assert.equal(isLotusTileset(id), true)
   assert.equal(isLotusTileset('unknown_zone'), false)

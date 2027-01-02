@@ -29,7 +29,7 @@ Terrain and borders are shared, so a fix to one shows up in every room that uses
 1. Run `npm run dev:editor` and choose **New room**. Pick a tileset and a size. Add a way in from another room.
 2. Plan the exits and the routes between them first.
 3. In **Tiles**, paint the ground. Borders appear on their own. Then add walls, trees and counters.
-4. In **Objects**, place decorations, then people, props, chests and exits.
+4. In **Objects**, place decorations and block the ground under standing ones, then people, props, chests and exits.
 5. **Playtest.** Walk to every exit and back. Check that nothing you can see as solid can be walked through, and the reverse.
 6. Save, then run `npm test`.
 
@@ -57,15 +57,17 @@ A decoration is one picture with a box measured in tiles, counted from the room'
 
 Each `id` must be unique across the whole game, among decorations and entities. Decorations are drawn in list order, above the ground and below Baba and the entities.
 
-Because a decoration never blocks, put solid tiles under anything Baba should walk around. Flat things, such as rugs and moss, go on open ground.
+A decoration never blocks by itself, so anything standing needs solid tiles along its bottom row. In **Objects**, select it and choose **Block ground under it**. The editor swaps the open tiles there for solid ones that look the same, in one undo step. `npm test` and the build fail until this is done. Flat things, such as rugs and moss, go on open ground.
+
+Blocked ground stays when its decoration is moved or deleted. Turn on **Solid** in **Tiles** to see it, and paint over it to open it again.
 
 Some recipes to reuse:
 
 - **Rug:** paint `floor`, then place `decor.rug` or `decor.rug_round` on it.
 - **Building front:** paint a rectangle of `roof` over `wall` with a `door` at the bottom center, then place `decor.boathouse` over the same box.
 - **Market stall or workbench:** paint three `counter` tiles and place `decor.stall` or `decor.workbench` over them. Counters with nothing on them draw as plain counters.
-- **Garden bed or fence:** paint a row of solid ground, then line up the `left`, `middle` and `right` pieces. Repeat the middle for a longer run. Solid grass is a legend entry such as `"g": { "asset": "tile.grass", "solid": true }`.
-- **Ruined arch:** make the whole box solid except the bottom middle tile. Baba is drawn in front of decorations, so the arch is a place to step into, not walk under.
+- **Garden bed or fence:** line up the `left`, `middle` and `right` pieces, and choose **Block ground under it** for each. Repeat the middle for a longer run.
+- **Ruined arch:** **Block ground under it** blocks the two sides and leaves the middle open. Also make the tiles behind the arch solid. Baba is drawn in front of decorations, so the arch is a place to step into, not walk under.
 
 The part names are listed in [`kits.ts`](src/art/lotus/kits.ts), and [LOTUS-ART.md](LOTUS-ART.md) describes the art.
 

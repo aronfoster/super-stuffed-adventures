@@ -589,6 +589,39 @@ describe('room editor', { concurrency: 1 }, () => {
     assert.deepEqual(await read(), project)
   })
 
+  test('a bench in a new room is made ready to build without touching JSON', async t => {
+    const { page, button, message, addRoom, tapMap, tab, read } = await editor(t)
+    await addRoom('Zz Garden', { tile: wayIn, tileset: 'Village' })
+    await tab('Objects')
+    await button('+ Decoration').tap()
+    await page.locator('[data-decor="decor.bench"]').tap()
+    await tapMap(9, 5)
+    await message('Added Bench at column 9, row 5.')
+    const block = button('Block ground under it')
+    await block.waitFor()
+
+    // Save says what is wrong and how to fix it.
+    await button('Save').tap()
+    await page.getByRole('dialog').getByText(/Bench stands on walkable ground.*the build fail until it is blocked.*Block ground under it/).waitFor()
+    await button('Keep editing').tap()
+    assert.deepEqual(await read(), project)
+
+    await block.tap()
+    await message('Baba can no longer walk through Bench.')
+    assert.ok(await block.isHidden())
+    assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo: Block ground')
+    await button('Undo').tap()
+    await block.waitFor()
+    await button('Redo').tap()
+    await block.waitFor({ state: 'hidden' })
+
+    await button('Save').tap()
+    await message('Saved maps.json.')
+    const room = JSON.parse((await read()).maps).room_zz_garden
+    assert.deepEqual([...room.tiles[5].slice(8, 12)].map(char => [room.legend[char].asset, !!room.legend[char].solid]),
+      [false, true, true, false].map(solid => ['tile.grass', solid]))
+  })
+
   test('changes made elsewhere are never overwritten without a choice', async t => {
     const { page, button, message, write, read, addRoom } = await editor(t)
     const theirStory = edited(project.story, story => { story.quests.lotus_island.name = 'Theirs' })

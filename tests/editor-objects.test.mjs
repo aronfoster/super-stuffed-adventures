@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { sprite } from '../src/art/lotus/characters.ts'
 import { decorArt, legacyDecor } from '../src/art/lotus/kits.ts'
-import { findProblems } from '../tools/editor/document.mjs'
+import { addRoom, connectRooms, createDocument, exitSpots, findNotes, findProblems, standingWalkable } from '../tools/editor/document.mjs'
+import { groundOf, tilesets, withTileset } from '../tools/editor/tilesets.mjs'
 import {
-  addDecor, addExit, addObject, autoArrow, decorAt, decorGroups, decorLabel, deleteBlocks, moveDecorOrder, objectKind, objectsAt, placeDecor, placeObjects, removeDecor, setArrow, setDecorAsset, setDestination, setSolid, SPRITES, travels, tryChange, versionsOf,
+  addDecor, addExit, addObject, autoArrow, blockGround, decorAt, decorGroups, decorLabel, deleteBlocks, leavesBlocked, moveDecorOrder, objectKind, objectsAt, placeDecor, placeObjects, removeDecor, setArrow, setDecorAsset, setDestination, setSolid, SPRITES, travels, tryChange, versionsOf,
 } from '../tools/editor/objects.mjs'
 
 const shipped = Object.fromEntries(['maps', 'story'].map(name => [name, JSON.parse(readFileSync(`src/data/${name}.json`, 'utf8'))]))
@@ -275,4 +276,108 @@ test('an old picture with an unusual box can still be moved, but not resized', (
   placeDecor(all, 'teahouse_interior', 'old_banner', { x: 2 })
   assert.equal(all.maps.teahouse_interior.decor[0].x, 2)
   assert.throws(() => placeDecor(all, 'teahouse_interior', 'old_banner', { w: 8 }), /keeps its 6 by 1 size/)
+})
+
+/** A connected new room, made only with what the editor offers. */
+function newRoom(files, tileset) {
+  const id = addRoom(files, { name: `ZZ ${tileset}`, width: 24, height: 16, tileset, fill: groundOf(tileset) })
+  const { x, y } = exitSpots(files, 'sunlit_meadow')[0]
+  connectRooms(files, { from: 'sunlit_meadow', x, y, to: id })
+  return id
+}
+const checks = files => [...findProblems(files), ...findNotes(files)]
+
+test('every standing decoration can be made ready to build in every kind of new room', () => {
+  for (const tileset of Object.keys(tilesets)) {
+    const files = structuredClone(shipped)
+    const room = newRoom(files, tileset)
+    assert.deepEqual(checks(files), [], tileset)
+    const before = structuredClone(files)
+    for (const [asset, art] of Object.entries(decorArt)) {
+      // The ground differs between tilesets and the decorations do not, so one set tries them all.
+      if (art.flat || (tileset !== 'village' && !['decor.bench', 'decor.arch'].includes(asset))) continue
+      Object.assign(files, structuredClone(before))
+      const id = addDecor(files, room, { asset, x: 3, y: 3 })
+      const notes = checks(files)
+      assert.equal(notes.length, 1, `${tileset} ${asset}`)
+      assert.match(notes[0], /npm test and the build fail until it is blocked.*Block ground under it/)
+      blockGround(files, room, id)
+      assert.deepEqual(checks(files), [], `${tileset} ${asset}`)
+      // Only the base changes, and only whether it blocks.
+      const map = files.maps[room], old = before.maps[room]
+      map.tiles.forEach((row, y) => [...row].forEach((char, x) => {
+        const base = y === 3 + art.tiles[1] - 1 && x >= 3 && x < 3 + art.tiles[0] && !art.open?.includes(x - 3)
+        assert.equal(map.legend[char].asset, old.legend[old.tiles[y][x]].asset)
+        assert.equal(!!map.legend[char].solid, base, `${tileset} ${asset} ${x},${y}`)
+      }))
+    }
+  }
+})
+
+test('blocked ground reuses a solid letter, and otherwise takes a free one that is not in use', () => {
+  const files = structuredClone(shipped)
+  const village = files.maps.lotus_village
+  const letters = Object.keys(village.legend)
+  blockGround(files, 'lotus_village', addDecor(files, 'lotus_village', { asset: 'decor.crate', x: 8, y: 14 }))
+  assert.equal(village.tiles[14][8], 'G')
+  assert.deepEqual(Object.keys(village.legend), letters)
+
+  // An imported room with its own letters, where G already means something else.
+  const room = newRoom(files, 'village')
+  const map = files.maps[room]
+  map.legend = { ...map.legend, G: { asset: 'tile.water', solid: true }, '~': { asset: 'tile.sand', rate: 0.5, label: 'mine' } }
+  map.tiles[5] = map.tiles[5].slice(0, 3) + '~' + map.tiles[5].slice(4)
+  const bench = addDecor(files, room, { asset: 'decor.bench', x: 3, y: 5 })
+  blockGround(files, room, bench)
+  const [sand, grass] = map.tiles[5].slice(3, 5)
+  assert.deepEqual(map.legend[sand], { asset: 'tile.sand', label: 'mine', solid: true })
+  assert.deepEqual(map.legend[grass], { asset: 'tile.grass', solid: true })
+  assert.deepEqual(map.legend.G, { asset: 'tile.water', solid: true })
+  assert.deepEqual(map.legend['~'], { asset: 'tile.sand', rate: 0.5, label: 'mine' })
+  assert.equal(new Set(['G', 'S', sand, grass]).size, 3, 'sand gets S, grass gets a spare')
+  // Other tilesets keep the blocked ground.
+  const switched = withTileset(withTileset(map, 'ruins'), 'village')
+  assert.deepEqual(switched.tiles, map.tiles)
+  assert.deepEqual([switched.legend[sand], switched.legend[grass]], [map.legend[sand], map.legend[grass]])
+})
+
+test('blocking ground works in an old room, and refuses to seal anything off', () => {
+  const files = structuredClone(shipped)
+  const old = JSON.parse(readFileSync('tests/fixtures/lotus-first-rooms.json', 'utf8')).lotus_village
+  Object.assign(files.maps.lotus_village, old, { tileset: 'lotus_village' })
+  delete files.maps.lotus_village.decor
+  const crate = addDecor(files, 'lotus_village', { asset: 'decor.crate', x: 8, y: 14 })
+  blockGround(files, 'lotus_village', crate)
+  assert.deepEqual(standingWalkable(files.maps.lotus_village, files.maps.lotus_village.decor.find(d => d.id === crate)), [])
+  assert.equal(files.maps.lotus_village.tileset, 'lotus_village')
+
+  // Two benches that share a tile can each be finished in turn.
+  const shared = structuredClone(shipped)
+  const benches = [8, 9].map(x => addDecor(shared, 'lotus_village', { asset: 'decor.bench', x, y: 14 }))
+  for (const bench of benches) blockGround(shared, 'lotus_village', bench)
+  assert.deepEqual(checks(shared), [])
+
+  // The pond chest is only reached by its two-tile bridge.
+  const now = structuredClone(shipped)
+  const [first, second] = [20, 21].map(x => addDecor(now, 'lotus_village', { asset: 'decor.crate', x, y: 6 }))
+  blockGround(now, 'lotus_village', first)
+  assert.throws(() => blockGround(now, 'lotus_village', second), /cause a problem.*nobody can walk to/)
+})
+
+test('blocking ground is one undo step, and moving away tells when it is left behind', () => {
+  const doc = createDocument(Object.fromEntries(Object.entries(shipped).map(([name, value]) => [name, JSON.stringify(value)])))
+  let room, id
+  doc.edit('New room', files => { room = newRoom(files, 'village'); id = addDecor(files, room, { asset: 'decor.bench', x: 4, y: 4 }) })
+  const before = structuredClone(doc.live)
+  doc.edit('Block ground', files => blockGround(files, room, id))
+  const map = () => doc.live.maps[room]
+  const bench = { ...map().decor[0] }
+  assert.equal(leavesBlocked(map(), bench), false)
+  assert.equal(leavesBlocked(map(), bench, true), true)
+  doc.undo()
+  assert.deepEqual(doc.live, before)
+  doc.redo()
+  doc.edit('Move decoration', files => placeDecor(files, room, id, { x: 10 }))
+  assert.equal(leavesBlocked(map(), bench), true)
+  assert.equal(findNotes(doc.live).length, 1, 'the new place needs blocking too')
 })

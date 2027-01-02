@@ -473,15 +473,15 @@ export function findNotes(files) {
       if (!art) continue
       const where = `map ${id} decor ${d.id}`
       if (d.w !== art.tiles[0] && !art.resize) {
-        notes.push(`${where}: ${art.label} keeps its width of ${art.tiles[0]} tiles`)
+        notes.push(`${where}: ${art.label} keeps its width of ${art.tiles[0]} tiles. npm test and the build fail until you choose its picture again in Objects`)
       }
       if (d.h !== art.tiles[1] && art.resize !== 'both') {
-        notes.push(`${where}: ${art.label} keeps its height of ${art.tiles[1]} tiles`)
+        notes.push(`${where}: ${art.label} keeps its height of ${art.tiles[1]} tiles. npm test and the build fail until you choose its picture again in Objects`)
       }
       const open = standingWalkable(map, d)
       if (open.length) {
         const first = open[0]
-        notes.push(`${where}: ${art.label} stands on walkable ground at column ${first.x}, row ${first.y}. Paint solid tiles under it so Baba cannot walk through it`)
+        notes.push(`${where}: ${art.label} stands on walkable ground at column ${first.x}, row ${first.y}. npm test and the build fail until it is blocked. Select it in Objects and choose Block ground under it`)
       }
     }
   }

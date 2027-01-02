@@ -12,8 +12,8 @@ import { exitArrowDir } from '../../src/art/lotus/world.ts'
 import { checkData } from '../../src/engine/index.ts'
 import { covers, isSolid, tileAt } from '../../src/engine/rules.ts'
 import { describeCondition, formatTitle } from './dialogue.mjs'
-import { connectedRooms, gameData, roomsWithWayBack, standingWalkable } from './document.mjs'
-import { tilesetOf } from './tilesets.mjs'
+import { connectedRooms, findNotes, findProblems, gameData, roomsWithWayBack, standingWalkable } from './document.mjs'
+import { isBlockedGround, solidTwin, tilesetOf } from './tilesets.mjs'
 
 // ---------------------------------------------------------------- data helpers
 
@@ -219,6 +219,32 @@ export function placeDecor(files, roomId, id, { x, y, w, h }) {
   const spot = { x: x ?? d.x, y: y ?? d.y, w: w ?? d.w, h: h ?? d.h }
   checkDecorSpot(files, roomId, d, spot)
   Object.assign(d, spot)
+}
+
+/** Block the walkable ground under a standing decoration. Each tile keeps its look. */
+export function blockGround(files, roomId, id) {
+  // Blocking one decoration's ground can only help another that shares it, though it may reword its note.
+  const checks = () => [...findProblems(files), ...findNotes(files).filter(text => !text.includes('stands on walkable ground'))]
+  const known = new Set(checks())
+  const map = files.maps[roomId]
+  const d = (map.decor ?? []).find(item => item.id === id)
+  if (!d) throw new Error('Decoration not found.')
+  for (const { x, y } of standingWalkable(map, d)) {
+    const char = map.tiles[y][x]
+    if (char === undefined || !Object.hasOwn(map.legend, char)) throw new Error(`Paint the unknown tile at column ${x}, row ${y} first.`)
+    map.tiles[y] = map.tiles[y].slice(0, x) + solidTwin(map, char) + map.tiles[y].slice(x + 1)
+  }
+  const added = checks().find(text => !known.has(text))
+  if (added) throw new Error(`Blocking here would cause a problem, so move the decoration. ${added}.`)
+}
+
+/** Whether blocked ground in this box has nothing standing on it. `gone` leaves out the decoration itself. */
+export function leavesBlocked(map, d, gone = false) {
+  const art = Object.hasOwn(decorArt, d.asset) ? decorArt[d.asset] : null
+  if (!art || art.flat) return false
+  const y = d.y + d.h - 1
+  return Array.from({ length: d.w }, (_, i) => d.x + i).some(x => isBlockedGround(map.legend[map.tiles[y]?.[x]])
+    && !(map.decor ?? []).some(o => !(gone && o.id === d.id) && y === o.y + o.h - 1 && x >= o.x && x < o.x + o.w && decorArt[o.asset]?.flat === false))
 }
 
 /** Change a decoration's picture, using the new decoration's natural size. */
@@ -473,6 +499,8 @@ export const deleteBlocks = (files, roomId, id) => tryChange(files, copy => remo
 
 // ---------------------------------------------------------------- pictures
 
+const LEFT_BLOCKED = 'The ground where it stood still blocks Baba. Paint over it in Tiles to open it.'
+
 let sheets
 /** The cleared public sheets used for objects and decorations on the map. */
 function loadSheets() {
@@ -624,7 +652,7 @@ export function mountObjects(panel, api, options = {}) {
     return field(text, node)
   }
   /** Update numbers in place. Rebuilding here would swallow the tap that ended the typing. */
-  const sync = () => { for (const node of root.querySelectorAll('input[type=number]')) node.sync?.() }
+  const sync = () => { for (const node of root.querySelectorAll('input[type=number], [data-sync]')) node.sync?.() }
 
   function spritePicker(assets, chosen, onpick) {
     const group = h('div', { className: 'so-sprites', role: 'group', 'aria-label': 'Picture' }, assets.map(asset => h('button', {
@@ -725,7 +753,7 @@ export function mountObjects(panel, api, options = {}) {
       const tiles = `${a.tiles[0]}×${a.tiles[1]} ${a.tiles[0] === 1 && a.tiles[1] === 1 ? 'tile' : 'tiles'}`
       return a.flat
         ? `${a.label} (${tiles}). Walkable floor decoration; never blocks walking.`
-        : `${a.label} (${tiles}). Standing decoration; does not block walking on its own, so place on solid tiles.`
+        : `${a.label} (${tiles}). Standing decoration. On open ground, place it and then choose Block ground under it.`
     }
     hint.textContent = describe(draft.asset)
     const notice = map.decor === undefined && legacyDecor(map).length > 0
@@ -935,10 +963,13 @@ export function mountObjects(panel, api, options = {}) {
     const map = room()
     const art = Object.hasOwn(decorArt, d.asset) ? decorArt[d.asset] : null
     const name = decorLabel(d)
-    const open = standingWalkable(map, d)
     const list = map.decor ?? []
     const index = list.findIndex(item => item.id === d.id)
-    const place = change => commit('Move decoration', next => placeDecor(next, files().roomId, d.id, change))
+    const place = change => {
+      const before = { ...currentDecor() }
+      if (!commit('Move decoration', next => placeDecor(next, files().roomId, d.id, change))) return
+      if (leavesBlocked(room(), before)) api.message(`Moved ${name}. ${LEFT_BLOCKED}`)
+    }
     const canWidth = art?.resize === 'width' || art?.resize === 'both'
     const canHeight = art?.resize === 'both'
     const sizeHint = !art ? '' : canHeight
@@ -946,7 +977,6 @@ export function mountObjects(panel, api, options = {}) {
       : canWidth
         ? `Width can change. Height stays ${art.tiles[1]} ${art.tiles[1] === 1 ? 'tile' : 'tiles'}.`
         : `Size is fixed at ${art.tiles[0]}×${art.tiles[1]} ${art.tiles[0] === 1 && art.tiles[1] === 1 ? 'tile' : 'tiles'}.`
-    const openList = open.slice(0, 4).map(({ x, y }) => `${x}, ${y}`).join('; ') + (open.length > 4 ? '…' : '')
     return [
       button('← All objects', () => { const id = selected; select(null, { focus: `[data-decor-item="${CSS.escape(id)}"]` }) }, { className: 'so-first so-back' }),
       h('header', {}, decorPicture(d.asset), h('div', {},
@@ -954,7 +984,7 @@ export function mountObjects(panel, api, options = {}) {
         h('small', { textContent: `Decoration · ${art ? (art.flat ? 'Walkable' : 'Standing') : 'Unknown art'} · ${d.w}×${d.h}` }))),
       mode?.t === 'move-decor' && banner(`Tap the new ${d.w * d.h > 1 ? 'top left tile' : 'place'} on the map.`),
       errorLine,
-      open.length > 0 && h('p', { className: 'so-warn', role: 'status', textContent: `Walkable ground under this standing decoration (${openList}). Decorations do not block walking on their own; paint solid tiles along the bottom row in Tiles.` }),
+      groundWarning(name),
       h('fieldset', {}, h('legend', { textContent: 'Place' }),
         h('div', { className: 'so-pair' },
           number('Column', () => currentDecor().x, x => place({ x })),
@@ -972,12 +1002,34 @@ export function mountObjects(panel, api, options = {}) {
           }, { disabled: index >= list.length - 1 }))),
       h('details', {}, h('summary', { textContent: 'Change picture' }),
         decorPicker(map, d.asset, asset => {
+          const before = { ...currentDecor() }
           const done = commit('Change decoration', next => setDecorAsset(next, files().roomId, d.id, asset))
           if (done) show()
+          if (done && leavesBlocked(room(), before)) api.message(`Changed the picture. ${LEFT_BLOCKED}`)
           return done
         })),
       decorDeletion(d),
     ]
+  }
+
+  /** Shown while Baba can walk through the chosen decoration. */
+  function groundWarning(name) {
+    const text = h('p', { className: 'so-warn', role: 'status' })
+    const node = h('div', { 'data-sync': '' }, text, button('Block ground under it', () => {
+      const { roomId } = files()
+      const id = selected
+      if (!commit('Block ground', next => blockGround(next, roomId, id))) return
+      show('.so-first')
+      api.message(`Baba can no longer walk through ${name}. The ground looks the same.`)
+    }))
+    node.sync = () => {
+      const open = standingWalkable(room(), currentDecor())
+      const list = open.slice(0, 4).map(({ x, y }) => `${x}, ${y}`).join('; ') + (open.length > 4 ? '…' : '')
+      node.hidden = !open.length
+      text.textContent = open.length ? `Walkable ground under this standing decoration (${list}). npm test and the build fail until it is blocked.` : ''
+    }
+    node.sync()
+    return node
   }
 
   function decorDeletion(d) {
@@ -986,7 +1038,7 @@ export function mountObjects(panel, api, options = {}) {
     const keep = button('Keep it', () => { confirming = false; show('.so-danger') })
     return h('div', { className: 'so-delete', role: 'group', 'aria-label': 'Delete' },
       h('strong', { textContent: `Delete ${name}?` }),
-      h('p', { textContent: 'Decorations are paint only. Undo brings it back.' }),
+      h('p', { textContent: `${leavesBlocked(room(), d, true) ? `${LEFT_BLOCKED} ` : ''}Undo brings it back.` }),
       h('div', { className: 'so-actions' }, keep, button('Delete', () => {
         const { roomId } = files()
         if (!commit('Delete decoration', next => removeDecor(next, roomId, d.id))) return
@@ -1052,11 +1104,12 @@ export function mountObjects(panel, api, options = {}) {
         api.message(`Moved ${objectName(current(), files().maps)} to ${at(x, y)}.${landing ? ` Baba still arrives at ${at(landing.x, landing.y)}.` : ''}`)
       }
     } else if (mode.t === 'move-decor') {
+      const before = { ...currentDecor() }
       done = commit('Move decoration', next => placeDecor(next, roomId, selected, { x, y }))
       if (done) {
         mode = null
         show()
-        api.message(`Moved ${decorLabel(currentDecor())} to ${at(x, y)}.`)
+        api.message(`Moved ${decorLabel(currentDecor())} to ${at(x, y)}.${leavesBlocked(room(), before) ? ` ${LEFT_BLOCKED}` : ''}`)
       }
     } else {
       const { home, id } = mode

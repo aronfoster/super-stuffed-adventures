@@ -104,13 +104,20 @@ function artOf(d: Pick<Decor, 'asset'>) {
   return decorArt[d.asset]
 }
 
-/** Draw one decoration in its box. The editor uses this for previews too. */
-export function drawDecor(p: Pixels, sheets: Pick<Landscape, 'village' | 'props' | 'decor'>, d: Pick<Decor, 'asset' | 'x' | 'y' | 'w' | 'h'>) {
-  const { sheet, rect, size, tiles, drop = 0, resize } = artOf(d)
+/** Where a decoration's picture goes, in pixels. It can be larger than its box. */
+function pictureBox(d: Pick<Decor, 'asset' | 'x' | 'y' | 'w' | 'h'>) {
+  const { rect, size, tiles, drop = 0, resize } = artOf(d)
   let [w, h] = size ?? [rect[2], rect[3]]
   if (resize) w *= d.w / tiles[0]
   if (resize === 'both') h *= d.h / tiles[1]
-  p.ctx.drawImage(sheets[sheet as 'decor'], ...rect, (d.x + d.w / 2) * T - w / 2, (d.y + d.h) * T - h + drop, w, h)
+  return { x: (d.x + d.w / 2) * T - w / 2, y: (d.y + d.h) * T - h + drop, w, h }
+}
+
+/** Draw one decoration in its box. The editor uses this for previews too. */
+export function drawDecor(p: Pixels, sheets: Pick<Landscape, 'village' | 'props' | 'decor'>, d: Pick<Decor, 'asset' | 'x' | 'y' | 'w' | 'h'>) {
+  const { sheet, rect } = artOf(d)
+  const { x, y, w, h } = pictureBox(d)
+  p.ctx.drawImage(sheets[sheet as 'decor'], ...rect, x, y, w, h)
 }
 
 function decorate(p: Pixels, sheets: Landscape, map: Island, i: number, j: number, id: string, dusk: boolean) {
@@ -178,6 +185,9 @@ export function terrain(map: Island, sheets: Landscape) {
     layer.ctx.drawImage(sheets.decor, x, counterArt.y, T, T, i * T, j * T, T, T)
   }
   for (const d of decor) drawDecor(layer, sheets, d)
+  // Waves and sparkles move over the finished room, so keep them off anything standing in the water.
+  const covers = decor.map(pictureBox)
+  const ripples = waves.filter(({ x, y }) => !covers.some(box => box.x < x + 14 && box.x + box.w > x && box.y < y + 12 && box.y + box.h > y + 4))
 
   return (p: Pixels, x: number, y: number, frame: number) => {
     const { width, height } = p.canvas
@@ -190,7 +200,7 @@ export function terrain(map: Island, sheets: Landscape) {
           texture(p, sheets.environment, surroundGround, u, v, swatch)
     }
     p.ctx.drawImage(layer.canvas, -pad, -pad)
-    for (const wave of waves) {
+    for (const wave of ripples) {
       const phase = (frame + wave.offset) % 43
       if (phase < 3) fixture(p, sheets.village, 'wave', wave.x + phase, wave.y + 6, 12, 5)
       if (phase === 21 || phase === 22) fixture(p, sheets.village, 'sparkle', wave.x + 4, wave.y + 4, 8, 8)

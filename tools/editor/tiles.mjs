@@ -1407,7 +1407,7 @@ export function mount(root, api, { objects = false, entityId } = {}) {
       ['Name', art?.label ?? d.id],
       ['Art', d.asset ?? 'None'],
       ['Position', `${f.x}, ${f.y} · ${f.w}×${f.h} tiles`],
-      ['Type', art ? (art.flat ? 'Walkable (flat)' : 'Standing (paint solid tiles under it)') : 'Unknown'],
+      ['Type', art ? (art.flat ? 'Walkable (flat)' : 'Standing (needs solid ground under it)') : 'Unknown'],
     ]
     return h('div', { class: 'st-card', 'data-tiles-decor-card': d.id },
       h('div', { class: 'st-card-head' },

@@ -85,7 +85,7 @@ The rows, from the top, are `surf`, `grass`, `riverbank`, `marble_water`, `pier`
 | Meadow | `reeds`, `log`, `stump`, `bush`, `berry_bush` | `tall_grass`, `mushrooms`, `stones`, `flowers_blue`, `flowers_gold` |
 | Ruins | `column`, `column_broken`, `arch`, `ruin_wall`, `fallen_column`, `urn`, `brazier` | `steps`, `cracks`, `moss`, `rubble` |
 
-- **Standing** parts need solid tiles under their bottom row, because decorations never block the way. For a part on grass, add a solid grass letter to the room's legend: `{ "asset": "tile.grass", "solid": true }`. Leave the middle of the `arch` open at the bottom, and keep the tiles above the opening solid. Baba is drawn in front of decorations, so the arch is a place to step into, not walk under.
+- **Standing** parts need solid tiles under their bottom row, because decorations never block the way. In the editor, **Objects › Block ground under it** does this. In JSON, use a solid letter with the same picture, such as `{ "asset": "tile.grass", "solid": true }`. Leave the middle of the `arch` open at the bottom, and keep the tiles above the opening solid. Baba is drawn in front of decorations, so the arch is a place to step into, not walk under.
 - **Flat** parts can be walked over.
 - **Flower beds and fences** come in `left`, `middle` and `right` pieces. Repeat the middle for any length. `fence_side` continues a fence up and down.
 - **Counters** are also on this sheet. Counter tiles draw their own plain ends and middles, so they aren't decorations.

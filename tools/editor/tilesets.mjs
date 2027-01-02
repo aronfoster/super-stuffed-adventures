@@ -97,6 +97,32 @@ export function paletteOf(map) {
 // No digits: objects sort those keys first, which would reorder the file.
 const spares = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ~!$%&()+-/:<>?@[]_{|}']
 
+const solidChars = { grass: 'G', sand: 'S', floor: 'F', marble: 'M' }
+/** What a tile is apart from its walking rules. */
+const pictureOf = ({ solid, rate, ...tile }) => JSON.stringify(Object.entries(tile).sort(([a], [b]) => a < b ? -1 : 1))
+
+/** The letter of the solid tile that looks the same, added to the legend if the room has none. */
+export function solidTwin(map, char) {
+  const tile = map.legend[char]
+  if (tile.solid) return char
+  const found = Object.keys(map.legend).find(other => map.legend[other].solid && pictureOf(map.legend[other]) === pictureOf(tile))
+  if (found) return found
+  const taken = new Set([...Object.keys(map.legend), ...map.tiles.flatMap(row => [...row])])
+  const usual = new Set(Object.values(standard).map(({ char }) => char))
+  // Leave the usual letters free for a later change of tileset while there are others.
+  const letter = [solidChars[tile.asset.replace(/^tile\./, '')], ...spares.filter(char => !usual.has(char)), ...spares].find(char => char && !taken.has(char))
+  if (!letter) throw new Error('This room has no letters left for more tiles.')
+  const { rate, ...rest } = tile
+  map.legend[letter] = { ...rest, solid: true }
+  return letter
+}
+
+/** Ground that is normally open but blocks here. */
+export const isBlockedGround = tile => {
+  const name = tile?.asset.replace(/^tile\./, '')
+  return !!tile?.solid && Object.hasOwn(standard, name) && !standard[name].solid
+}
+
 /** Only unused standard tiles can be removed or replaced, even when returning to a saved set. */
 function retainedTiles({ legend, tiles }) {
   const used = new Set(tiles.flatMap(row => [...row]))
