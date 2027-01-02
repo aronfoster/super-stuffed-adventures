@@ -362,6 +362,32 @@ function access(map, landings) {
   }
 }
 
+/**
+ * Open ground that a change cuts off from ground it was joined to, or undefined. Scenery that comes and goes is tried
+ * both away and in place, so ground behind a story gate counts too. Islands that no exit reaches are left alone.
+ */
+export function newlyCutOff(before, after) {
+  const walk = (map, shut) => {
+    const fixed = new Set(map.entities.filter(e => isSolid(e) && (shut || !e.when)).flatMap(e => [...footprint(map, e)]))
+    const open = (x, y) => {
+      const tile = map.legend[map.tiles[y]?.[x]]
+      return !!tile && !tile.solid && !fixed.has(`${x},${y}`)
+    }
+    return areasOf(map, open)
+  }
+  const exits = before.entities.filter(e => e.touch).flatMap(e => [...footprint(before, e)])
+  const used = new Set(walk(before, false).filter(area => !exits.length || exits.some(key => area.has(key))).flatMap(area => [...area]))
+  for (const shut of [false, true]) {
+    const now = walk(after, shut)
+    for (const area of walk(before, shut)) {
+      const parts = now.map(part => [...part].filter(key => area.has(key) && used.has(key))).filter(part => part.length)
+      if (parts.length < 2) continue
+      const [x, y] = parts.sort((a, b) => a.length - b.length)[0][0].split(',').map(Number)
+      return { x, y }
+    }
+  }
+}
+
 /** Only warn for areas entered by a reachable exit. Keep one actual landing to point to in each. */
 function trappedArrivals(areas, start) {
   const home = areas.get(start)

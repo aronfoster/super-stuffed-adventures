@@ -364,6 +364,28 @@ test('blocking ground works in an old room, and refuses to seal anything off', (
   assert.throws(() => blockGround(now, 'lotus_village', second), /cause a problem.*nobody can walk to/)
 })
 
+test('blocking ground never seals off open ground, and leaves islands and story gates as they are', () => {
+  const block = (files, room, spot) => blockGround(files, room, addDecor(files, room, { asset: 'decor.crate', ...spot }))
+  // Honeyblossom Village, between the barrel and the lamp: nothing but open ground would be cut off.
+  const files = structuredClone(shipped)
+  assert.throws(() => block(files, 'lotus_village', { x: 4, y: 4 }), /would cut off the open ground at column \d+, row \d+/)
+  // Signal Hill is split by its gate until late in the story. Both sides can still be built on.
+  for (const y of [5, 17]) block(files, 'lotus_grove', { x: 10, y })
+
+  const fresh = structuredClone(shipped)
+  const room = newRoom(fresh, 'village')
+  const { tiles } = fresh.maps[room]
+  const paint = (x, y, text) => { tiles[y] = tiles[y].slice(0, x) + text + tiles[y].slice(x + text.length) }
+  // An island that was there before does not get in the way, on it or off it.
+  for (const [i, row] of ['wwwww', 'w,,,w', 'wwwww'].entries()) paint(8, 7 + i, row)
+  block(fresh, room, { x: 9, y: 8 })
+  block(fresh, room, { x: 4, y: 11 })
+  // A nook whose only way in is one tile wide.
+  for (const [i, row] of ['www', 'w,w', 'w,w'].entries()) paint(16, 7 + i, row)
+  assert.throws(() => block(fresh, room, { x: 17, y: 9 }), /cut off the open ground at column 17, row 8/)
+  block(fresh, room, { x: 17, y: 8 })
+})
+
 test('blocking ground is one undo step, and moving away tells when it is left behind', () => {
   const doc = createDocument(Object.fromEntries(Object.entries(shipped).map(([name, value]) => [name, JSON.stringify(value)])))
   let room, id

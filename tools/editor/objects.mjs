@@ -12,7 +12,7 @@ import { exitArrowDir } from '../../src/art/lotus/world.ts'
 import { checkData } from '../../src/engine/index.ts'
 import { covers, isSolid, tileAt } from '../../src/engine/rules.ts'
 import { describeCondition, formatTitle } from './dialogue.mjs'
-import { connectedRooms, findNotes, findProblems, gameData, roomsWithWayBack, standingWalkable } from './document.mjs'
+import { connectedRooms, findNotes, findProblems, gameData, newlyCutOff, roomsWithWayBack, standingWalkable } from './document.mjs'
 import { isBlockedGround, solidTwin, tilesetOf } from './tilesets.mjs'
 
 // ---------------------------------------------------------------- data helpers
@@ -227,6 +227,7 @@ export function blockGround(files, roomId, id) {
   const checks = () => [...findProblems(files), ...findNotes(files).filter(text => !text.includes('stands on walkable ground'))]
   const known = new Set(checks())
   const map = files.maps[roomId]
+  const before = { ...map, tiles: [...map.tiles], legend: { ...map.legend } }
   const d = (map.decor ?? []).find(item => item.id === id)
   if (!d) throw new Error('Decoration not found.')
   for (const { x, y } of standingWalkable(map, d)) {
@@ -236,6 +237,8 @@ export function blockGround(files, roomId, id) {
   }
   const added = checks().find(text => !known.has(text))
   if (added) throw new Error(`Blocking here would cause a problem, so move the decoration. ${added}.`)
+  const cut = newlyCutOff(before, map)
+  if (cut) throw new Error(`Blocking here would cut off the open ground at column ${cut.x}, row ${cut.y}. Move the decoration.`)
 }
 
 /** Whether blocked ground in this box has nothing standing on it. `gone` leaves out the decoration itself. */
